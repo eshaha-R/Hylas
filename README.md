@@ -4,8 +4,6 @@ Predicts tomorrow's maximum temperature in Hong Kong from Hong Kong Observatory 
 
 This repository is the forecasting core of **Hylas HomeHeat**. It is a prototype, not an operational warning service.
 
-> **Note for maintainers.** This README was expanded from the original short README without re-reading `pipeline.py` or `index.html`. Statements about the code are marked **[confirm in code]** wherever they are inferred rather than read. Whoever next opens the code should check those items and remove the markers. See [Section 13](#13-open-questions-to-resolve-in-the-code).
-
 ---
 
 ## Contents
