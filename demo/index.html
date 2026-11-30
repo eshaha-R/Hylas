@@ -58,6 +58,9 @@ h1{font-size:1.25rem;margin:0}
 .lvl.ok{color:var(--safe)}.lvl.watch{color:var(--watch)}.lvl.bad{color:var(--danger)}
 .heat.stale{opacity:.55}
 .age{margin:10px 0 0;padding:8px 10px;border-radius:8px;background:var(--watch-bg);border-left:4px solid var(--watch);font-size:.9rem}
+#accStats{margin:10px 0 0;font-size:.95rem}
+.replay{margin:6px 0 0;font-size:.95rem}
+.replay b.hit{color:var(--safe)}.replay b.miss{color:var(--danger)}
 .note{font-size:.85rem;color:var(--mute);margin:6px 0 0}
 #log{list-style:none;padding:0;margin:0;font-size:.9rem;max-height:220px;overflow:auto}
 #log li{display:grid;grid-template-columns:4.2em 1fr;gap:8px;padding:5px 0;border-bottom:1px solid var(--line)}
@@ -75,8 +78,8 @@ details summary{cursor:pointer;font-weight:700;font-size:1rem}
 .msg.ask{background:var(--watch-bg);font-weight:700;font-size:1.35rem}
 .msg .zh{display:block;font-size:1.05em}
 .msg .en{display:block;font-size:.85em;font-weight:400;margin-top:2px}
-.ok{min-height:150px;font-size:2rem;border:none;border-radius:20px;background:var(--safe);color:#fff;font-weight:700;cursor:pointer;line-height:1.15}
-.ok span,.help span{display:block;font-size:.55em;font-weight:400;margin-top:4px}
+.elder .ok{min-height:150px;font-size:2rem;border:none;border-radius:20px;background:var(--safe);color:#fff;font-weight:700;cursor:pointer;line-height:1.15}
+.elder .ok span,.elder .help span{display:block;font-size:.55em;font-weight:400;margin-top:4px}
 .help{min-height:84px;font-size:1.4rem;border:3px solid var(--danger);border-radius:16px;background:transparent;color:var(--danger);font-weight:700;cursor:pointer}
 .elder.asking .ok{animation:pulse 1.6s ease-in-out infinite}
 @keyframes pulse{50%{box-shadow:0 0 0 10px color-mix(in srgb,var(--safe) 30%,transparent)}}
@@ -116,6 +119,15 @@ footer{font-size:.8rem;color:var(--mute);margin-top:18px}
         <p id="hAge" class="age" hidden></p>
         <p id="hPlan" class="note"></p>
         <p id="hSrc" class="note"></p>
+      </div>
+
+      <div class="sec" id="accSec" hidden>
+        <details id="acc">
+          <summary>How accurate is the forecast?</summary>
+          <p id="accStats"></p>
+          <label class="field">Replay one of the hottest test days <select id="accPick"></select></label>
+          <p id="accOut" class="replay"></p>
+        </details>
       </div>
 
       <div class="sec">
@@ -349,6 +361,32 @@ function renderElder() {
 
 function render() { renderFamily(); renderElder(); }
 
+/* ---------- accuracy (test-set results from pipeline.py) ---------- */
+function setupAccuracy() {
+  const F = window.FORECAST;
+  if (!F || F.mae == null) return;
+  const pct = x => Math.round(Number(x) * 100) + "%";
+  const hot = F.hot_days != null ? ` (${F.hot_days} days)` : "";
+  $("accStats").textContent = `Tested on the last two years of data, which the model never saw in training: ` +
+    `it gave an alert before ${pct(F.recall)} of very hot days${hot}, ${pct(F.false)} of its alerts were false alarms, ` +
+    `and it was off by ${Number(F.mae).toFixed(1)}°C on average. A very hot day is 33°C or more; the alert fires at a forecast of ${F.alert_at ?? 32}°C. ` +
+    `The model was picked using these same two years, so real results may be a little worse.`;
+  const days = (F.replay || []).filter(r => r && r.a != null).slice().sort((x, y) => y.a - x.a).slice(0, 40)
+                .sort((x, y) => x.d < y.d ? -1 : 1);
+  $("accSec").hidden = false;
+  if (!days.length) { $("accPick").closest("label").hidden = true; return; }
+  const yr = d => new Date(d + "T00:00").toLocaleDateString("en-GB", {day: "numeric", month: "short", year: "numeric"});
+  $("accPick").innerHTML = days.map((r, i) => `<option value="${i}">${yr(r.d)} (${Number(r.a).toFixed(1)}°C)</option>`).join("");
+  const show = () => {
+    const r = days[$("accPick").value], at = F.alert_at ?? 32, alerted = r.p >= at, wasHot = r.a >= 33;
+    const verdict = alerted && wasHot ? `<b class="hit">Alert given. Caught.</b>`
+      : !alerted && wasHot ? `<b class="miss">No alert. Missed.</b>`
+      : alerted ? `<b class="miss">Alert given, but it was not a very hot day.</b>` : `<b class="hit">No alert, correctly.</b>`;
+    $("accOut").innerHTML = `Forecast the day before: ${Number(r.p).toFixed(1)}°C. Actual: ${Number(r.a).toFixed(1)}°C. ${verdict}`;
+  };
+  $("accPick").addEventListener("change", show); show();
+}
+
 /* ---------- settings ---------- */
 function fillSettings() {
   $("setName").value = S.name; $("setPhone").value = S.phone; $("setBackup").value = S.backup;
@@ -399,7 +437,7 @@ $("sEld").addEventListener("click", () => show("home"));
 show(view === "home" ? "home" : "family");
 
 window.addEventListener("storage", e => { if (e.key === KEY) { load(); fillSettings(); render(); } });
-load(); fillSettings(); render(); setInterval(tick, 1000);
+load(); fillSettings(); setupAccuracy(); render(); setInterval(tick, 1000);
 })();
 </script>
 </body>

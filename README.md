@@ -484,6 +484,8 @@ Heat levels on the page: **Very hot** at or above `alert_at` (32°C), **Hot** wi
 
 When the forecast is current but built on data two or more days old, the family app says how old the data is. The age is today minus `asof` (or `last_data_date`).
 
+**Forecast accuracy.** When `forecast.js` has test results (`mae`, `recall`, `false`, `hot_days`), the family app shows a collapsed **How accurate is the forecast?** section. It gives the hit rate, false alarm ratio and average error from the two test years, with the caveat from Part A Section 11 that the model was picked on those years. You can replay any of the 40 hottest test days: it shows the forecast from the day before, what actually happened, and whether the alert caught it, missed it or was a false alarm. The section is hidden when there is no forecast file.
+
 ## B.4 Limits of this prototype
 
 - **No server.** State is kept in the browser's local storage, so the two screens only sync when they're open in the same browser on the same device. Real use, with the family's phone and the older person's screen on different devices, needs a small backend and push notifications. Per Part A Section 15.3, the team has to agree before adding one.
@@ -497,3 +499,5 @@ When the forecast is current but built on data two or more days old, the family 
 - Added `.gitignore` with `data/raw/`.
 - Show how old the forecast data is, and stop treating an old forecast as current. Before this, a hot forecast for a past date made the home screen say "Tomorrow will be very hot".
 - Added `CLAUDE.md` with project context for AI coding sessions.
+- Brought back the forecast accuracy figures and the hot-day replay from the old demo page, as a collapsed section in the family app.
+- Fixed a blank green box covering "No heat risk" in the family app: the home screen's I'm OK button styles were also applied to the forecast label.
