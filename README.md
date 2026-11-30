@@ -4,6 +4,19 @@ Predicts tomorrow's maximum temperature in Hong Kong from Hong Kong Observatory 
 
 This repository is the forecasting core of **Hylas HomeHeat**. It is a prototype, not an operational warning service.
 
+The README has two parts, matching the two branches the team works on:
+
+| Part | Covers | Branch |
+|---|---|---|
+| [Part A: AI forecasting](#part-a-ai-forecasting) | Data, `pipeline.py`, model, evaluation, `forecast.js` | `ai` |
+| [Part B: Family app (UI)](#part-b-family-app-ui) | The page families and older people use: heat alerts, check-ins, escalation | `ui` |
+
+Merge each branch into `main` through a pull request when it works.
+
+---
+
+# Part A: AI forecasting
+
 ---
 
 ## Contents
@@ -419,3 +432,9 @@ Read this section before changing anything.
 - Hong Kong Observatory, *Climate Change in Hong Kong: Extreme weather events*. Defines very hot days (maximum of 33°C or above) and hot nights (minimum of 28°C or above). https://www.hko.gov.hk/en/climate_change/obs_hk_extreme_weather.htm (checked 30 November 2026)
 - Hong Kong Observatory, *Knowing more about Very Hot Weather Warning* (blog). https://www.hko.gov.hk/en/Observatorys-Blog/101805/Knowing-more-about-Very-Hot-Weather-Warning (not yet read; listed as the place to check warning criteria)
 - data.gov.hk, HKO daily climate datasets (search "Hong Kong Observatory daily" on https://data.gov.hk).
+
+---
+
+# Part B: Family app (UI)
+
+The family app lives on the `ui` branch. Its section is written there and comes into `main` when that branch is merged.
