@@ -476,6 +476,14 @@ The page loads `demo/forecast.js` written by `pipeline.py` (Part A, Section 9). 
 
 Heat levels on the page: **Very hot** at or above `alert_at` (32°C), **Hot** within 2°C below it, otherwise **No heat risk**.
 
+**Old forecasts.** The HKO daily files update about monthly, so the forecast date is often in the past. The page treats a forecast as current only if it is for today or tomorrow. Otherwise:
+
+- the family app greys out the forecast, labels the date "Past date", and shows how many days old the data is, with a pointer to HKO;
+- automatic check-ins stay off;
+- the home screen does not show a heat warning.
+
+When the forecast is current but built on data two or more days old, the family app says how old the data is. The age is today minus `asof` (or `last_data_date`).
+
 ## B.4 Limits of this prototype
 
 - **No server.** State is kept in the browser's local storage, so the two screens only sync when they're open in the same browser on the same device. Real use, with the family's phone and the older person's screen on different devices, needs a small backend and push notifications. Per Part A Section 15.3, the team has to agree before adding one.
@@ -487,3 +495,5 @@ Heat levels on the page: **Very hot** at or above `alert_at` (32°C), **Hot** wi
 
 - Moved the page to `demo/index.html` and deleted the stray 1-byte `Demo` file, so the page sits next to `demo/forecast.js` written by `pipeline.py`. This fixes items 1 and 2 in Part A Section 12.
 - Added `.gitignore` with `data/raw/`.
+- Show how old the forecast data is, and stop treating an old forecast as current. Before this, a hot forecast for a past date made the home screen say "Tomorrow will be very hot".
+- Added `CLAUDE.md` with project context for AI coding sessions.

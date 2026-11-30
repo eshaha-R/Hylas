@@ -56,6 +56,8 @@ h1{font-size:1.25rem;margin:0}
 .heat .deg{font-size:2.6rem;font-weight:700;line-height:1;min-width:4.2ch}
 .heat .lvl{font-weight:700}
 .lvl.ok{color:var(--safe)}.lvl.watch{color:var(--watch)}.lvl.bad{color:var(--danger)}
+.heat.stale{opacity:.55}
+.age{margin:10px 0 0;padding:8px 10px;border-radius:8px;background:var(--watch-bg);border-left:4px solid var(--watch);font-size:.9rem}
 .note{font-size:.85rem;color:var(--mute);margin:6px 0 0}
 #log{list-style:none;padding:0;margin:0;font-size:.9rem;max-height:220px;overflow:auto}
 #log li{display:grid;grid-template-columns:4.2em 1fr;gap:8px;padding:5px 0;border-bottom:1px solid var(--line)}
@@ -109,8 +111,9 @@ footer{font-size:.8rem;color:var(--mute);margin-top:18px}
 
       <div class="sec">
         <h2>Heat forecast</h2>
-        <div class="heat"><div class="deg" id="hDeg">–</div>
+        <div class="heat" id="heat"><div class="deg" id="hDeg">–</div>
           <div><div class="lvl" id="hLvl"></div><div id="hDate"></div></div></div>
+        <p id="hAge" class="age" hidden></p>
         <p id="hPlan" class="note"></p>
         <p id="hSrc" class="note"></p>
       </div>
@@ -160,6 +163,7 @@ const $ = id => document.getElementById(id);
 const pad = n => String(n).padStart(2, "0");
 const hm = t => { const d = new Date(t); return pad(d.getHours()) + ":" + pad(d.getMinutes()); };
 const dayKey = (t = Date.now()) => { const d = new Date(t); return d.getFullYear() + "-" + pad(d.getMonth() + 1) + "-" + pad(d.getDate()); };
+const daysBetween = (a, b) => Math.round((new Date(b + "T00:00") - new Date(a + "T00:00")) / 864e5);
 const longDate = (s, lang) => new Date(s + "T00:00").toLocaleDateString(lang || "en-GB", {weekday: "long", day: "numeric", month: "long"});
 
 const DEFAULTS = {name: "Mum", phone: "", backup: "", windowMin: 1, slots: "10:00, 14:00, 18:00",
@@ -177,14 +181,16 @@ function log(text, kind) {
 
 /* ---------- forecast ---------- */
 function forecast() {
-  if (S.heatOverride) return {date: dayKey(), pred: 34.6, alertAt: 32, src: "Sample very hot day (demo). Not a real forecast."};
+  if (S.heatOverride) return {date: dayKey(), asof: null, pred: 34.6, alertAt: 32, src: "Sample very hot day (demo). Not a real forecast."};
   const F = window.FORECAST;
   if (!F) return null;
   const date = F.target || F.forecast_date, pred = F.pred ?? F.predicted_max_c, alertAt = F.alert_at ?? F.alert_at_c ?? 32;
   if (!date || pred == null) return null;
-  return {date, pred: Number(pred), alertAt: Number(alertAt),
+  return {date, asof: F.asof || F.last_data_date || null, pred: Number(pred), alertAt: Number(alertAt),
           src: "Model forecast from observations up to " + longDate(F.asof || F.last_data_date || date) + "."};
 }
+function ageDays(f) { return f && f.asof ? daysBetween(f.asof, dayKey()) : 0; }
+function current(f) { const d = f ? daysBetween(dayKey(), f.date) : -1; return d === 0 || d === 1; }
 function level(f) { return !f ? null : f.pred >= f.alertAt ? "bad" : f.pred >= f.alertAt - 2 ? "watch" : "ok"; }
 function hotToday() { const f = forecast(); return f && f.date === dayKey() && level(f) === "bad"; }
 function slotList() { return S.slots.split(",").map(s => s.trim()).filter(s => /^\d{1,2}:\d{2}$/.test(s)); }
@@ -294,14 +300,22 @@ function renderFamily() {
   const f = forecast(), lv = level(f);
   if (!f) {
     $("hDeg").textContent = "–"; $("hLvl").textContent = "No forecast loaded"; $("hLvl").className = "lvl";
-    $("hDate").textContent = ""; $("hPlan").textContent = "";
+    $("hDate").textContent = ""; $("hPlan").textContent = ""; $("hAge").hidden = true; $("heat").classList.remove("stale");
     $("hSrc").textContent = "Run pipeline.py to create demo/forecast.js, or use the demo button above.";
   } else {
     $("hDeg").textContent = f.pred.toFixed(0) + "°";
     $("hLvl").className = "lvl " + lv;
     $("hLvl").textContent = {bad: "Very hot", watch: "Hot", ok: "No heat risk"}[lv];
-    $("hDate").textContent = (f.date === dayKey() ? "Today, " : "") + longDate(f.date);
-    $("hPlan").textContent = lv === "bad"
+    const ahead = daysBetween(dayKey(), f.date);
+    $("hDate").textContent = (ahead === 0 ? "Today, " : ahead === 1 ? "Tomorrow, " : ahead < 0 ? "Past date: " : "") + longDate(f.date);
+    $("heat").classList.toggle("stale", !current(f));
+    const age = ageDays(f);
+    $("hAge").hidden = age < 2;
+    $("hAge").textContent = !current(f)
+      ? `Old forecast: the latest data is ${age} days old, so there is no forecast for today. Check the Hong Kong Observatory.`
+      : `Based on data that is ${age} days old.`;
+    $("hPlan").textContent = !current(f) ? "Automatic check-ins need a forecast for today."
+      : lv === "bad"
       ? (slotList().length ? "Automatic check-ins on this day: " + slotList().join(", ") + "." : "Automatic check-ins are off. Add times in Settings.")
       : "Automatic check-ins start when a very hot day is forecast.";
     $("hSrc").textContent = f.src + " Outdoor maximum, Hong Kong Observatory station. Indoor sensor not connected.";
@@ -322,7 +336,7 @@ function renderElder() {
   let cls = "msg", h;
   if (asking) { cls += " ask"; h = `<span class="zh">家人想知道你是否安好</span><span class="en">Your family is checking on you. Please press the green button.</span>`; }
   else if (r && r.status === "help" ) { h = `<span class="zh">已通知家人，他們會盡快聯絡你</span><span class="en">Your family has been told. They will contact you soon.</span>`; }
-  else if (f && lv === "bad") {
+  else if (f && lv === "bad" && current(f)) {
     cls += " hot";
     const when = f.date === dayKey() ? ["今天", "Today"] : ["明天", "Tomorrow"];
     h = `<span class="zh">${when[0]}非常炎熱。請多喝水，留在陰涼地方，開風扇或冷氣。</span><span class="en">${when[1]} will be very hot. Drink water, stay somewhere cool, use a fan or air conditioning.</span>`;
