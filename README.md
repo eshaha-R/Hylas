@@ -1,23 +1,423 @@
 # Hylas heat alert (minimal)
 
-Predicts tomorrow's maximum temperature in Hong Kong from HKO daily data and flags very hot days (33°C or more) so older people can be warned.
+Predicts tomorrow's maximum temperature in Hong Kong from Hong Kong Observatory (HKO) daily data and flags very hot days (maximum temperature of 33°C or more) so that older people and the people who care for them can be warned in advance.
 
-## Run it
-1. Put the HKO daily CSVs from data.gov.hk in `data/raw/` (the "All Year" files; add "Current Year" files to top up recent months).
-2. `pip install -r requirements.txt`
-3. `python pipeline.py` — prints which file became which variable, compares persistence / Ridge / boosting on the last 2 years, and writes `demo/forecast.js`.
-4. Open `demo/index.html` in a browser.
+This repository is the forecasting core of **Hylas HomeHeat**. It is a prototype, not an operational warning service.
 
-On Google Colab: clone the repo, `%cd` into `hylas`, `!pip install -r requirements.txt`, `!python pipeline.py`, then download `demo/forecast.js` and commit it.
+> **Note for maintainers.** This README was expanded from the original short README without re-reading `pipeline.py` or `index.html`. Statements about the code are marked **[confirm in code]** wherever they are inferred rather than read. Whoever next opens the code should check those items and remove the markers. See [Section 13](#13-open-questions-to-resolve-in-the-code).
 
-## Variables
-Daily max, mean and min temperature (HKO), relative humidity, mean pressure, cloud, rainfall, wind speed, solar radiation (King's Park). Files with heat index, dew point, wet bulb, UV, sea or grass temperature, or wind direction are ignored on purpose. If a variable starts late, it shortens the training period; the script prints the start date of each.
+---
 
-## Method
-Target is tomorrow's max minus the seasonal average for that day. Features are today and the last two days of each variable, pressure change, and day of year. Time-based split: the last 730 days are the test set. An alert fires at a predicted 32°C (`ALERT_AT`), one degree under the 33°C threshold, to favour catching hot days over avoiding false alarms.
+## Contents
 
-## Limits
-- The daily files update monthly, so the demo's "latest" forecast is for the day after the last data date, not live.
-- The better model is picked on the test years, so treat the test numbers as slightly optimistic.
-- Check HKO's current definition of a very hot day before quoting 33°C.
-- Not a replacement for official HKO warnings.
+1. [Project context](#1-project-context)
+2. [Repository structure](#2-repository-structure)
+3. [Quick start](#3-quick-start)
+4. [Data](#4-data)
+5. [Pipeline, step by step](#5-pipeline-step-by-step)
+6. [Target and features](#6-target-and-features)
+7. [Models and evaluation](#7-models-and-evaluation)
+8. [Alert logic](#8-alert-logic)
+9. [Output: `forecast.js`](#9-output-forecastjs)
+10. [Demo page](#10-demo-page)
+11. [Known limits](#11-known-limits)
+12. [Known inconsistencies in this repository](#12-known-inconsistencies-in-this-repository)
+13. [Open questions to resolve in the code](#13-open-questions-to-resolve-in-the-code)
+14. [Roadmap](#14-roadmap)
+15. [Guidance for AI coding assistants](#15-guidance-for-ai-coding-assistants)
+16. [Glossary](#16-glossary)
+17. [References](#17-references)
+
+---
+
+## 1. Project context
+
+**Product.** Hylas HomeHeat is a home heat-risk forecasting service for older people. The plan is to sell it business-to-business-to-consumer (B2B2C) through telecare and personal alarm providers in Europe and Asia: the provider buys or licenses the service and passes alerts to the older person, their family or a responder. Hong Kong is the first test market because HKO publishes long, clean daily records.
+
+**Programme.** Hylas is part of the HKUST x HKSTP ideation programme. Funding is released milestone by milestone. The mid-term review (Milestone 2) falls in January 2027 and needs a working MVP plus evidence of market traction, so the team has less than two months to get this from a script to something a provider or user can try.
+
+**What this repository does today.** One script (`pipeline.py`) trains a next-day maximum temperature model on HKO data for a single location (the HKO headquarters series, plus King's Park for solar radiation), and writes the latest forecast into a JavaScript file that a static web page displays.
+
+**What it does not do yet.** It does not forecast indoor temperature, does not personalise anything to a home or a person, does not run live, and does not send alerts. Those are on the [roadmap](#14-roadmap).
+
+**Why it matters.** Older people are at higher risk in heat, and much of that risk is indoors at home, where an outdoor forecast underestimates exposure. The longer-term product value is turning an outdoor forecast into a per-home risk estimate with a response workflow. This repository is step one: a credible, evaluated outdoor forecast.
+
+---
+
+## 2. Repository structure
+
+As committed at the time of writing:
+
+```
+Hylas/
+├── README.md          this file
+├── pipeline.py        data loading, feature building, training, evaluation, export
+├── requirements.txt   Python dependencies
+├── index.html         demo page (see Section 12 on its location)
+└── Demo/              demo folder (capital D; see Section 12)
+```
+
+Created locally and **not** committed:
+
+```
+data/
+└── raw/               HKO daily CSV files from data.gov.hk (you download these)
+demo/forecast.js       written by pipeline.py (path as given in the original README)
+```
+
+`data/raw/` should stay out of git. Add it to `.gitignore` if that file does not exist yet.
+
+---
+
+## 3. Quick start
+
+### Local
+
+1. Download the HKO daily CSV files listed in [Section 4](#4-data) from data.gov.hk and put them in `data/raw/`. Use the "All Year" files. Add the "Current Year" files to top up the most recent months.
+2. Install dependencies:
+   ```
+   pip install -r requirements.txt
+   ```
+3. Run the pipeline:
+   ```
+   python pipeline.py
+   ```
+   It prints which file became which variable and the first date of each variable, compares the three models on the last two years, and writes `demo/forecast.js`.
+4. Open the demo page in a browser (see [Section 12](#12-known-inconsistencies-in-this-repository) for which `index.html` and folder).
+
+### Google Colab
+
+```
+!git clone https://github.com/eshaha-R/Hylas.git
+%cd Hylas
+!pip install -r requirements.txt
+# upload the HKO CSVs into data/raw/ first
+!python pipeline.py
+```
+
+Then download `demo/forecast.js` and commit it. Note the folder is `Hylas` with a capital H; the original README said `hylas`, which fails on Colab because Linux paths are case-sensitive.
+
+The repository is private, so cloning on Colab needs a GitHub personal access token or a manual upload.
+
+---
+
+## 4. Data
+
+### 4.1 Source
+
+All inputs are HKO daily climate data published as open data on data.gov.hk (also served from HKO's own open data site). Files come in two flavours per variable:
+
+| Flavour | Covers | Use |
+|---|---|---|
+| All Year | Full history up to the last update | Main training data |
+| Current Year | The current calendar year | Tops up recent months not yet in the All Year file |
+
+The daily files are updated about monthly, not daily. **[unverified: check the update frequency stated on each data.gov.hk dataset page]**
+
+### 4.2 Variables used
+
+| Variable | Station | Notes |
+|---|---|---|
+| Daily maximum temperature | HKO headquarters | Also the forecast target (next day) |
+| Daily mean temperature | HKO headquarters | |
+| Daily minimum temperature | HKO headquarters | |
+| Mean relative humidity | HKO headquarters **[confirm in code]** | |
+| Mean pressure | HKO headquarters **[confirm in code]** | Also used for day-on-day pressure change |
+| Cloud amount | HKO headquarters **[confirm in code]** | |
+| Total rainfall | HKO headquarters **[confirm in code]** | |
+| Mean wind speed | **[confirm in code: station]** | |
+| Global solar radiation | King's Park | Not measured at HKO headquarters |
+
+### 4.3 Files deliberately ignored
+
+Files for heat index, dew point, wet bulb temperature, UV index, sea temperature, grass temperature and wind direction are skipped on purpose. If you add any of them, document why, and check that the variable is actually available at forecast time (see leakage rules in [Section 15](#15-guidance-for-ai-coding-assistants)).
+
+### 4.4 How files are matched to variables
+
+The pipeline recognises each CSV and maps it to a variable, then prints the mapping. **[confirm in code: whether matching is by filename pattern or by header text, and what happens to an unrecognised file]**. Always read that printout after adding or renaming files.
+
+### 4.5 File format to expect
+
+HKO daily CSVs typically have a few header lines of title text (often in both Chinese and English), then columns for year, month, day, value and a data-completeness flag, and footer remarks. **[unverified: confirm the exact header row count, column names and flag codes against a downloaded file]**. Specific things to handle:
+
+- Missing values appear as `***` or blank. **[unverified]**
+- Rainfall can be recorded as `Trace` for amounts below the measurable minimum. **[unverified: confirm the exact token and decide whether to map it to 0 or a small value]**
+- The completeness flag marks days computed from incomplete data. **[confirm in code: whether these rows are kept]**
+
+### 4.6 Variable start dates
+
+Variables begin in different years. The training window starts when the **latest-starting** variable starts, so one short series shortens the whole training period. The script prints each variable's start date. If the window looks too short, the fix is usually to drop the late-starting variable, not to impute decades of it.
+
+---
+
+## 5. Pipeline, step by step
+
+The order below is inferred from the original README. **[confirm in code: function names and exact order]**
+
+1. **Load.** Read every CSV in `data/raw/`, parse dates, and coerce values to numbers.
+2. **Merge flavours.** For each variable, combine the All Year and Current Year files and drop duplicate dates.
+3. **Join.** Join all variables on date into one daily table.
+4. **Trim.** Start the table at the latest variable start date. Print each variable's start date.
+5. **Climatology.** Compute the seasonal average maximum temperature for each day of the year.
+6. **Target.** Next-day maximum temperature minus that seasonal average (an anomaly).
+7. **Features.** Lags 0, 1 and 2 of each variable, pressure change and day of year (see [Section 6](#6-target-and-features)).
+8. **Split.** Last 730 days are the test set. Everything before is training.
+9. **Fit and compare.** Persistence, Ridge regression and gradient boosting.
+10. **Select.** Pick the better model on the test set (see the caveat in [Section 11](#11-known-limits)).
+11. **Forecast.** Predict the day after the last date in the data, add the seasonal average back, and compare to `ALERT_AT`.
+12. **Export.** Write `demo/forecast.js`.
+
+---
+
+## 6. Target and features
+
+### 6.1 Target
+
+$$
+y_t = T^{\max}_{t+1} - \overline{T}^{\max}_{\mathrm{doy}(t+1)}
+$$
+
+where $T^{\max}_{t+1}$ is tomorrow's HKO maximum temperature and $\overline{T}^{\max}_{\mathrm{doy}}$ is the seasonal average maximum for that day of year. Forecasting the anomaly removes the strong seasonal cycle so the model spends its capacity on day-to-day weather.
+
+The predicted temperature is recovered as
+
+$$
+\hat{T}^{\max}_{t+1} = \hat{y}_t + \overline{T}^{\max}_{\mathrm{doy}(t+1)}
+$$
+
+**[confirm in code]**
+- How the seasonal average is computed: a raw day-of-year mean, a smoothed curve (rolling window or harmonics), or something else.
+- Whether it is computed **on training data only**. If it uses the test years, that is mild leakage and should be fixed.
+- How 29 February is handled.
+
+### 6.2 Features
+
+For each variable $v$ and lag $k \in \{0, 1, 2\}$: $v_{t-k}$ (today, yesterday and the day before).
+
+Plus:
+- **Pressure change:** $p_t - p_{t-1}$ **[confirm in code: one-day difference, or another span]**
+- **Day of year:** **[confirm in code: raw integer or sine and cosine encoding]**. Sine and cosine is preferred because it keeps 31 December next to 1 January.
+
+All features use only data available at the end of day $t$. Do not add anything measured on day $t+1$.
+
+---
+
+## 7. Models and evaluation
+
+### 7.1 Models compared
+
+| Model | Description | Role |
+|---|---|---|
+| Persistence | Tomorrow's max equals today's max (equivalently, today's anomaly carried forward **[confirm in code]**) | Baseline. Any model must beat it to be worth using. |
+| Ridge | Linear regression with L2 penalty | Simple, stable, interpretable |
+| Boosting | Gradient-boosted trees **[confirm in code: scikit-learn `GradientBoostingRegressor`, `HistGradientBoostingRegressor`, or XGBoost/LightGBM]** | Captures non-linear effects |
+
+### 7.2 Split
+
+Time-based, not random. The last 730 days (about two years) are the test set. Random splits would leak information between neighbouring days and inflate scores.
+
+### 7.3 Metrics
+
+**[confirm in code: which metrics are printed today]**. The set below is what the project should report. Items not yet printed by the script are worth adding.
+
+Temperature accuracy, in °C on the test set:
+- **MAE** (mean absolute error), the headline number.
+- **RMSE**, which punishes large misses.
+- **Skill versus persistence:** $1 - \mathrm{MAE}_{\mathrm{model}} / \mathrm{MAE}_{\mathrm{persistence}}$.
+
+Very hot day detection, treating "observed max of 33°C or more" as the event and "predicted max of `ALERT_AT` or more" as the alert:
+
+| | Observed very hot | Observed not very hot |
+|---|---|---|
+| Alert | hit $a$ | false alarm $b$ |
+| No alert | miss $c$ | correct negative $d$ |
+
+- **Probability of detection (hit rate):** $a / (a + c)$. The priority metric for a safety product.
+- **False alarm ratio:** $b / (a + b)$. Too high and users stop trusting alerts.
+- **Critical success index:** $a / (a + b + c)$.
+- Report the counts $a, b, c, d$ as well as the ratios, because very hot days are rare outside summer and small counts make ratios noisy.
+
+Also useful: MAE restricted to May to October, when alerts matter.
+
+---
+
+## 8. Alert logic
+
+| Constant | Value | Meaning |
+|---|---|---|
+| Very hot day threshold | 33°C | HKO's climatological definition of a very hot day (maximum temperature of 33°C or above). **Verified** on the HKO climate change page, see [References](#17-references). |
+| `ALERT_AT` | 32 | Predicted maximum at which the alert fires, one degree below the threshold |
+
+The one-degree margin is deliberate. It trades more false alarms for fewer missed hot days, because a missed hot day costs more for older people than an unnecessary warning.
+
+`ALERT_AT` is defined in `pipeline.py` **[confirm in code: as a module-level constant]**. If you change it, re-run the pipeline and report the new hit rate and false alarm ratio, not just MAE.
+
+Do not confuse the 33°C climatological definition with HKO's **Very Hot Weather Warning**. The warning is issued by forecasters using their own judgement and criteria, not by a fixed 33°C rule. **[unverified: read HKO's page on the Very Hot Weather Warning before quoting how it is issued]**
+
+---
+
+## 9. Output: `forecast.js`
+
+`pipeline.py` writes `demo/forecast.js`, which the demo page loads with a plain `<script>` tag. Using a `.js` file rather than `.json` lets the page work when opened straight from disk (`file://`), where browsers block `fetch` of local JSON.
+
+**[confirm in code: the actual variable name and fields]**. The intended contract is:
+
+```js
+// Generated by pipeline.py. Do not edit by hand.
+const FORECAST = {
+  generated_at: "2026-11-30T12:00:00+08:00", // when the pipeline ran
+  last_data_date: "2026-10-31",             // last day of observed data
+  forecast_date: "2026-11-01",              // the day being forecast
+  predicted_max_c: 27.4,                    // predicted maximum temperature
+  seasonal_avg_max_c: 26.8,                 // climatology for forecast_date
+  alert_at_c: 32,                           // ALERT_AT
+  very_hot_threshold_c: 33,
+  alert: false,                             // predicted_max_c >= alert_at_c
+  model: "ridge",                           // selected model
+  test_metrics: { mae_c: 1.1, rmse_c: 1.4, pod: 0.8, far: 0.3 } // example values only
+};
+```
+
+The values above are placeholders, not results. If the real file differs, update this section to match the code, not the other way round, unless you are deliberately changing the contract (in which case update `pipeline.py`, the demo page and this section together).
+
+---
+
+## 10. Demo page
+
+A static HTML page with no build step and no server. It reads the `FORECAST` object from `forecast.js` and shows **[confirm in code]**:
+
+- the forecast date and the last data date,
+- the predicted maximum temperature,
+- whether an alert is on, with plain-language advice for older people when it is.
+
+Design rules for the demo:
+- Large type and high contrast. The audience includes older people and their families.
+- Always show the forecast date and the last data date, so nobody mistakes a stale forecast for today's.
+- Always show a line saying this is not an official warning and pointing to HKO.
+- Keep it a single static page so it can be hosted anywhere (GitHub Pages, Vercel, a USB stick at a pitch).
+
+---
+
+## 11. Known limits
+
+- **Not live.** The daily files update roughly monthly, so the "latest" forecast is for the day after the last data date, which can be weeks ago.
+- **Optimistic test scores.** The better model is picked on the test years, so the test numbers are slightly optimistic. A clean fix is a three-way split: train, validation (for selection and tuning), test (reported once).
+- **One location.** HKO headquarters is in urban Tsim Sha Tsui. Temperatures in the New Territories and in older, poorly ventilated flats can differ a lot.
+- **Outdoor, not indoor.** Indoor heat in a flat can lag and exceed outdoor heat, especially at night. This model does not capture that.
+- **Maximum temperature only.** Humidity and hot nights also drive heat stress. A hot night (minimum of 28°C or above, per HKO) is not modelled yet.
+- **Not a replacement for official HKO warnings.**
+
+---
+
+## 12. Known inconsistencies in this repository
+
+Fix these before adding features. Each one has broken or will break a run.
+
+1. **Folder casing.** The committed folder is `Demo/` but the pipeline writes `demo/forecast.js`. On macOS and Windows these usually resolve to the same folder. On Linux and Colab they are two different folders, so the page in `Demo/` will not see the new forecast. Pick lowercase `demo/` and rename with `git mv Demo demo-tmp && git mv demo-tmp demo` (two steps, so case-insensitive file systems register the change).
+2. **Demo page location.** The original README says to open `demo/index.html`, but `index.html` is at the repository root. Either move it into `demo/` or update the script tag path and these instructions. Keep `index.html` and `forecast.js` in the same folder so the relative `<script src="forecast.js">` works.
+3. **Colab folder name.** `%cd hylas` should be `%cd Hylas`.
+4. **`data/raw/` is not in the repo.** That is intended, but the script should fail with a clear message listing the expected variables if the folder is missing or empty. **[confirm in code: current behaviour]**
+
+---
+
+## 13. Open questions to resolve in the code
+
+Whoever next reads `pipeline.py` should answer these, then delete the **[confirm in code]** markers above:
+
+- [ ] Function names and their order (Section 5).
+- [ ] How files are matched to variables, and what happens to an unknown file (4.4).
+- [ ] Handling of `***`, blanks, `Trace` and the completeness flag (4.5).
+- [ ] How the seasonal average is computed, and whether it uses test years (6.1).
+- [ ] Day-of-year encoding and pressure change span (6.2).
+- [ ] Which boosting library (7.1).
+- [ ] Which metrics are printed (7.3).
+- [ ] Exact name and fields of the object in `forecast.js` (9).
+- [ ] Random seeds set for reproducibility.
+- [ ] Python version used.
+- [ ] Whether `requirements.txt` pins versions.
+
+---
+
+## 14. Roadmap
+
+Ordered by what most helps the January 2027 mid-term review. Items 1 to 4 are small and should come first.
+
+1. **Fix the repository inconsistencies** in Section 12.
+2. **Clean evaluation:** add a validation split for model selection, and print hit rate, false alarm ratio and the contingency counts alongside MAE.
+3. **Hot nights:** add a second target for next-day minimum temperature and flag nights of 28°C or above.
+4. **Multi-day lead:** forecast 2 to 3 days ahead, since a provider needs time to call or visit.
+5. **Live inputs:** replace the monthly files with HKO's open data API for current observations and HKO's own multi-day forecast as a feature. **[unverified: check the HKO Open Data API documentation for available endpoints and terms of use]**
+6. **Indoor heat estimate:** model indoor temperature from outdoor forecast plus home characteristics (floor, orientation, insulation, air conditioning) and, where available, a cheap indoor sensor. This is the main product differentiator against outdoor-only alerts.
+7. **Personal risk:** combine indoor heat with simple personal factors (age, living alone, relevant conditions, medication) supplied by the provider, to rank who to contact first.
+8. **Delivery:** alerts via SMS, WhatsApp or a provider's dashboard, and a provider-facing API.
+9. **Pilot logging:** record every alert, whether it was acted on and the outcome. This is the traction evidence the programme weighs most heavily.
+10. **Other cities:** generalise data loading so a European or other Asian city's national weather service data can be plugged in.
+
+---
+
+## 15. Guidance for AI coding assistants
+
+Read this section before changing anything.
+
+### 15.1 Before you start
+
+- Read `pipeline.py` and `index.html` in full. Then check Section 13: if your task touches an open question, answer it from the code and update this README.
+- Run `python pipeline.py` once on the current code and save the printed output. That is your baseline.
+
+### 15.2 Do
+
+- Keep the pipeline runnable as a single command: `python pipeline.py`.
+- Keep the demo a static page with no build step that works from `file://`.
+- Keep the time-based split. Any new feature must use only data available at the end of day $t$.
+- Compare every model change against persistence and against the previous best, using MAE **and** very hot day hit rate and false alarm ratio.
+- Keep constants (`ALERT_AT`, the 33°C threshold, test length 730 days, lags) as named module-level constants near the top of the file.
+- Print what the script did: files read, variable start dates, rows used, metrics, the forecast written.
+- Set random seeds for anything stochastic.
+- Update this README in the same change whenever you change behaviour, file paths, constants or the `forecast.js` contract.
+- Pin new dependencies in `requirements.txt`.
+
+### 15.3 Do not
+
+- Do not use a random train/test split or shuffle across time.
+- Do not tune hyperparameters or pick models on the test set without saying so in the output.
+- Do not add features built from future data, including centred rolling windows, or a seasonal average computed with test years.
+- Do not change the 33°C threshold or describe it as HKO's warning criterion. It is HKO's climatological definition of a very hot day.
+- Do not commit `data/raw/`, large CSVs, notebooks with outputs, API keys or tokens.
+- Do not invent HKO file names, column names, station codes or API endpoints. Check a real file or HKO's documentation, or mark it **[unverified]**.
+- Do not present demo numbers as validated performance in pitch material without the test-set caveat in Section 11.
+- Do not add a backend, database, framework or build tool to the demo without the team agreeing.
+
+### 15.4 How to verify a change
+
+1. `python pipeline.py` runs end to end with no errors and no new warnings.
+2. The file-to-variable printout and start dates match what you expect.
+3. Test metrics are printed and compared with your saved baseline. State in your summary whether each got better or worse.
+4. `forecast.js` is written to the folder that holds `index.html`, and its fields match Section 9.
+5. Open `index.html` from disk in a browser. It loads with no console errors and shows the new forecast date.
+6. Edge cases still work: a missing Current Year file, a variable with a gap, a forecast date of 1 January or 29 February.
+7. Summarise what you changed, which files, and the before and after metrics.
+
+---
+
+## 16. Glossary
+
+| Term | Meaning |
+|---|---|
+| HKO | Hong Kong Observatory, the government weather service |
+| Very hot day | A day with maximum temperature of 33°C or above (HKO climatological definition) |
+| Hot night | A day with minimum temperature of 28°C or above (HKO) |
+| Anomaly | Observed value minus the seasonal average for that day of year |
+| Persistence | Baseline forecast that tomorrow will be like today |
+| POD / hit rate | Share of very hot days that got an alert |
+| FAR | Share of alerts that were not followed by a very hot day |
+| CSI | Hits divided by hits plus misses plus false alarms |
+| Telecare | Remote care services for older people, such as personal alarms and monitored sensors |
+| B2B2C | Selling to a business (the telecare provider) that serves the end consumer |
+
+---
+
+## 17. References
+
+- Hong Kong Observatory, *Climate Change in Hong Kong: Extreme weather events*. Defines very hot days (maximum of 33°C or above) and hot nights (minimum of 28°C or above). https://www.hko.gov.hk/en/climate_change/obs_hk_extreme_weather.htm (checked 30 November 2026)
+- Hong Kong Observatory, *Knowing more about Very Hot Weather Warning* (blog). https://www.hko.gov.hk/en/Observatorys-Blog/101805/Knowing-more-about-Very-Hot-Weather-Warning (not yet read; listed as the place to check warning criteria)
+- data.gov.hk, HKO daily climate datasets (search "Hong Kong Observatory daily" on https://data.gov.hk).
