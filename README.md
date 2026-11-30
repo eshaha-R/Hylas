@@ -437,4 +437,53 @@ Read this section before changing anything.
 
 # Part B: Family app (UI)
 
-The family app lives on the `ui` branch. Its section is written there and comes into `main` when that branch is merged.
+`demo/index.html` is a single static page with two screens:
+
+| Screen | Who uses it | What it does |
+|---|---|---|
+| Family app | Adult children or other carers, on their phone | Shows the heat forecast, a one-tap **Check on Mum now** button, the check-in status, and an alert with a call button when there's no reply |
+| Home screen | The older person, on a tablet or simple screen at home | Shows the time, a heat advice message in Traditional Chinese and English, a large **I'm OK** button and an **I need help** button |
+
+## B.1 How a check-in works
+
+1. A check-in starts in one of two ways: the family taps **Check on Mum now**, or, on a day the forecast flags as very hot, Hylas asks automatically at the set times (default 10:00, 14:00, 18:00).
+2. The home screen asks the older person to press **I'm OK**.
+3. One of three things happens:
+   - **I'm OK** pressed: the family app turns green and shows the time.
+   - **I need help** pressed: the family app alerts at once.
+   - **No reply** within the reply window (1 minute in the demo, 10 to 30 minutes in real use): the family app alerts.
+4. An alert shows a red status with buttons to call the older person and a backup contact, flashes the tab title, plays a sound, vibrates where the phone allows, and shows a system notification if the family allowed notifications in Settings.
+5. The family taps **I've reached them** to close the alert. Every step goes into the **Today** log.
+
+The older person can also press **I'm OK** without being asked. That counts as a check-in.
+
+## B.2 Running the demo
+
+Open `demo/index.html` in a browser. Both screens appear side by side (on a phone, switch between them with the tabs at the top). The demo strip at the top has:
+
+- **Make today very hot**: uses a sample 34.6°C day so the heat advice and automatic check-ins show in winter.
+- **Trigger automatic check-in**: runs a hot-day check-in now instead of waiting for 10:00.
+- **Use model forecast**: goes back to `demo/forecast.js` from `pipeline.py`.
+- **Reset demo**: clears everything.
+
+To show the two screens on separate tabs, open `demo/index.html?view=family` and `demo/index.html?view=home` in the same browser. They stay in sync.
+
+Pitch script that takes about a minute: **Make today very hot**, **Check on Mum now**, wait out the 1-minute window, and show the red alert and the call button. Then **Check on Mum now** again and press **I'm OK** on the home screen.
+
+## B.3 How the forecast gets in
+
+The page loads `demo/forecast.js` written by `pipeline.py` (Part A, Section 9). It reads either field set: `target`, `pred`, `alert_at`, `asof` (what `pipeline.py` writes today) or `forecast_date`, `predicted_max_c`, `alert_at_c`, `last_data_date` (the contract in Section 9). If the file is missing, the page says so and the check-in flow still works.
+
+Heat levels on the page: **Very hot** at or above `alert_at` (32°C), **Hot** within 2°C below it, otherwise **No heat risk**.
+
+## B.4 Limits of this prototype
+
+- **No server.** State is kept in the browser's local storage, so the two screens only sync when they're open in the same browser on the same device. Real use, with the family's phone and the older person's screen on different devices, needs a small backend and push notifications. Per Part A Section 15.3, the team has to agree before adding one.
+- **Alerts need the page open.** A closed tab can't alert. System notifications also need the page served over https or localhost.
+- **Outdoor forecast only.** No indoor sensor is connected, and the page says so.
+- **Not an emergency service.** The page tells the family to call 999 in an emergency.
+
+## B.5 Changes in this branch
+
+- Moved the page to `demo/index.html` and deleted the stray 1-byte `Demo` file, so the page sits next to `demo/forecast.js` written by `pipeline.py`. This fixes items 1 and 2 in Part A Section 12.
+- Added `.gitignore` with `data/raw/`.
