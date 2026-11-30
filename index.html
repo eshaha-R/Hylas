@@ -1,0 +1,76 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Hylas heat alert</title>
+<link href="https://fonts.googleapis.com/css2?family=Atkinson+Hyperlegible:wght@400;700&display=swap" rel="stylesheet">
+<style>
+:root{--bg:#eef2f5;--ink:#14212b;--mute:#52606b;--ok:#17705b;--watch:#a15c00;--alert:#b3261e;color-scheme:light}
+@media (prefers-color-scheme:dark){:root{--bg:#10171d;--ink:#e8eef2;--mute:#9aa8b3;color-scheme:dark}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:20px/1.5 "Atkinson Hyperlegible",system-ui,sans-serif}
+main{max-width:640px;margin:0 auto;padding:24px 20px 48px}
+h1{font-size:1.1rem;margin:0}
+.mute{color:var(--mute);font-size:.9rem;margin:.25rem 0 1.25rem}
+#band{color:#fff;padding:28px 24px;border-radius:6px;background:var(--ok)}
+#band.watch{background:var(--watch)}#band.alert{background:var(--alert)}
+#band p{margin:0}
+.t{font-size:5.5rem;font-weight:700;line-height:1.05;margin:.1em 0 .05em!important}
+#level{font-size:1.4rem;font-weight:700}
+#advice{font-size:1.15rem;margin:1.25rem 0 .5rem}
+.ctl{margin-top:2rem;display:grid;gap:.5rem}
+select,button{font:inherit;padding:.6rem .8rem;border-radius:4px;border:2px solid var(--mute);background:transparent;color:var(--ink)}
+button{cursor:pointer;font-weight:700}
+:focus-visible{outline:3px solid var(--watch);outline-offset:2px}
+footer{margin-top:2rem}
+</style>
+</head>
+<body>
+<main>
+  <h1>Hylas heat alert</h1>
+  <p class="mute" id="asof"></p>
+  <section id="band" aria-live="polite">
+    <p id="when"></p><p class="t"><span id="temp"></span>°C</p><p id="level"></p>
+  </section>
+  <p id="advice"></p>
+  <p id="actual" hidden></p>
+  <div class="ctl">
+    <label for="pick">Replay a past very hot day</label>
+    <select id="pick"></select>
+    <button id="latest">Show latest forecast</button>
+  </div>
+  <footer>
+    <p class="mute" id="stats"></p>
+    <p class="mute">Research prototype. It does not replace official Hong Kong Observatory warnings.</p>
+  </footer>
+</main>
+<script src="forecast.js"></script>
+<script>
+const F = window.FORECAST, $ = id => document.getElementById(id);
+const fmt = d => new Date(d + "T00:00").toLocaleDateString("en-GB", {weekday: "long", day: "numeric", month: "long", year: "numeric"});
+const LV = {
+  alert: ["Very hot: take action", "Stay indoors between 11 am and 4 pm, drink water often, use a fan or air conditioning, and check on elderly neighbours."],
+  watch: ["Hot: take care", "Do errands early or late in the day and drink water regularly."],
+  ok: ["No heat risk expected", "Normal precautions are enough."]
+};
+function show(d, p, a, label) {
+  const k = p >= F.alert_at ? "alert" : p >= F.alert_at - 2 ? "watch" : "ok";
+  $("band").className = k;
+  $("when").textContent = label + fmt(d);
+  $("temp").textContent = p.toFixed(1);
+  $("level").textContent = LV[k][0];
+  $("advice").textContent = LV[k][1];
+  $("actual").hidden = a == null;
+  if (a != null) $("actual").textContent = "What actually happened: " + a.toFixed(1) + "°C";
+}
+const days = F.replay.slice().sort((x, y) => y.a - x.a).slice(0, 40).sort((x, y) => x.d < y.d ? -1 : 1);
+$("pick").innerHTML = days.map((r, i) => `<option value="${i}">${fmt(r.d)}</option>`).join("");
+$("pick").onchange = e => { const r = days[e.target.value]; show(r.d, r.p, r.a, "Replay: "); };
+$("latest").onclick = () => show(F.target, F.pred, null, "Forecast for ");
+$("asof").textContent = "Based on observations up to " + fmt(F.asof) + ". The daily data files update monthly, so this is not live yet.";
+$("stats").textContent = `Tested on two years the model had not seen: it caught ${Math.round(F.recall * 100)}% of very hot days (33°C or more), ${Math.round(F.false * 100)}% of alerts were false alarms, and the average error was ${F.mae.toFixed(1)}°C.`;
+$("latest").click();
+</script>
+</body>
+</html>
