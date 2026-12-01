@@ -3,8 +3,9 @@ on the test years. Called by pipeline.py; the data is embedded as JSON and drawn
 import json
 import numpy as np, pandas as pd
 
-SHOWN = ["boost", "ann", "persistence"]  # models drawn in the charts (Ridge is in the table only)
-NAMES = {"boost": "Boosting (decision trees)", "ann": "Neural network", "persistence": "Tomorrow = today", "ridge": "Ridge"}
+SHOWN = ["boost", "rf", "ann", "persistence"]  # models drawn in the charts (Ridge is in the table only)
+ML = ["boost", "rf", "ann"]  # the machine-learning models compared head to head
+NAMES = {"boost": "Boosting (decision trees)", "rf": "Random forest", "ann": "Neural network", "persistence": "Tomorrow = today", "ridge": "Ridge"}
 
 
 def build(t, preds, best, res_test, res_def, tuning, params, spread, meta):
@@ -24,18 +25,18 @@ def build(t, preds, best, res_test, res_def, tuning, params, spread, meta):
                     **{n: float((preds[n] - t).abs()[day.month == m].mean()) for n in SHOWN})
                for m in range(1, 13) if (day.month == m).any()]
     tun = {}
-    for n in ("boost", "ann"):
+    for n in ML:
         r = tuning[tuning.model == n]
         tun[n] = [dict(mae=float(x.val_mae), params={k: (list(v) if isinstance(v, tuple) else v.item() if hasattr(v, "item") else v)
                                                      for k, v in x.items() if k in params[n]}) for _, x in r.iterrows()]
     keep = ["mae", "rmse", "skill", "mae_may_oct", "recall", "false", "csi", "hits", "false_alarms", "misses", "correct_neg"]
     metrics = {n: {k: r[k] for k in keep} for n, r in res_test.items()}
-    for n in ("boost", "ann"):
+    for n in ML:
         metrics[f"{n}_default"] = {k: res_def[n][k] for k in keep}
     for n in metrics:
         metrics[n]["within2"] = float(((preds[n.replace("_default", "")] - t).abs() <= 2).mean()) if n in preds else None
-    return dict(meta=dict(meta, best=best, n=len(t), hot_days=int(hot.sum())), names=NAMES, shown=SHOWN,
-                params={n: {k: (list(v) if isinstance(v, tuple) else v) for k, v in params[n].items()} for n in ("boost", "ann")},
+    return dict(meta=dict(meta, best=best, n=len(t), hot_days=int(hot.sum())), names=NAMES, shown=SHOWN, ml=ML,
+                params={n: {k: (list(v) if isinstance(v, tuple) else v) for k, v in params[n].items()} for n in ML},
                 spread=spread, daily=daily, sweep=sweep, monthly=monthly, tuning=tun, metrics=metrics)
 
 
@@ -49,12 +50,12 @@ PAGE = r"""<!doctype html>
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Hylas forecast models: decision trees vs neural network</title>
+<title>Hylas forecast models: boosting vs random forest vs neural network</title>
 <style>
 :root{color-scheme:light;--page:#f9f9f9;--surface:#fff;--ink:#191919;--ink2:#666;--grid:#e7e7e7;--axis:#c2c2c2;
---boost:#257de0;--ann:#f47230;--persistence:#00b894;--actual:#666;--ring:rgba(11,11,11,.10);--good:#006c10}
+--boost:#257de0;--ann:#f47230;--rf:#00b894;--persistence:#9a9a9a;--actual:#191919;--ring:rgba(11,11,11,.10);--good:#006c10}
 @media (prefers-color-scheme:dark){:root{color-scheme:dark;--page:#0b0b0b;--surface:#191919;--ink:#efefef;--ink2:#9c9c9c;
---grid:#303030;--axis:#474747;--boost:#338ced;--ann:#e76624;--persistence:#00a888;--actual:#b0b0b0;--ring:rgba(255,255,255,.10);--good:#53c556}}
+--grid:#303030;--axis:#474747;--boost:#338ced;--ann:#e76624;--rf:#00a888;--persistence:#6e6e6e;--actual:#efefef;--ring:rgba(255,255,255,.10);--good:#53c556}}
 *{box-sizing:border-box}
 body{margin:0;background:var(--page);color:var(--ink);font:15px/1.5 system-ui,-apple-system,"Segoe UI",sans-serif}
 main{max-width:980px;margin:0 auto;padding:28px 20px 60px}
@@ -89,7 +90,7 @@ td.win{font-weight:600}
 </head>
 <body>
 <main>
-<h1>Decision trees vs neural network</h1>
+<h1>Boosting vs random forest vs neural network</h1>
 <p class="sub" id="intro"></p>
 
 <div class="card">
@@ -140,7 +141,7 @@ td.win{font-weight:600}
 <div class="card">
   <h2>Hyperparameter tuning</h2>
   <p class="sub" id="tunsub"></p>
-  <div class="two" style="gap:24px"><div id="tunBoost"></div><div id="tunAnn"></div></div>
+  <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:20px"><div id="tun_boost"></div><div id="tun_rf"></div><div id="tun_ann"></div></div>
 </div>
 
 <div class="card">
@@ -217,35 +218,34 @@ function chips(id, label, items, selected, multi, onChange) {
 
 // ---------- intro and head-to-head
 const B = D.metrics.boost, A = D.metrics.ann, P = D.metrics.persistence;
-$("intro").textContent = `Both models get the same inputs (8 HKO weather variables over the last 3 days), are trained on ${M.train}, ` +
+$("intro").textContent = `All three models get the same inputs (8 HKO weather variables over the last 3 days), are trained on ${M.train}, ` +
   `tuned on ${M.val}, and tested once on ${fmtD(M.test_from)} to ${fmtD(M.test_to)}: ${M.n.toLocaleString()} days, ${M.hot_days} of them very hot (${M.hot}°C or more). ` +
   `The alert fires when the predicted maximum is ${M.alert_at}°C or more.`;
-const diff = A.mae - B.mae, closer = Math.abs(diff) < 0.02;
-$("verdict").textContent = closer
-  ? `Practically a tie: ${N.boost} ${f2(B.mae)}°C vs ${N.ann} ${f2(A.mae)}°C average error. Both beat "tomorrow = today" (${f2(P.mae)}°C) by about ${pct(1 - Math.min(A.mae, B.mae) / P.mae)}.`
-  : `${diff > 0 ? N.boost : N.ann} is more accurate: ${f2(Math.min(A.mae, B.mae))}°C vs ${f2(Math.max(A.mae, B.mae))}°C average error. "Tomorrow = today" scores ${f2(P.mae)}°C.`;
+const R = D.metrics.rf, rank = D.ml.slice().sort((a, b) => D.metrics[a].mae - D.metrics[b].mae);
+$("verdict").textContent = `Average error, best first: ` + rank.map(n => `${N[n]} ${D.metrics[n].mae.toFixed(3)}°C`).join(", ") +
+  `; "tomorrow = today" ${f2(P.mae)}°C. Very hot days caught at ${M.alert_at}°C: ` + D.ml.map(n => `${N[n]} ${D.metrics[n].hits}`).join(", ") + ` of ${M.hot_days}.`;
 (function () {
   const f3 = x => x.toFixed(3);
   const rows = [["Average error", "mae", f3, -1, "°C"], ["Large-miss error (RMSE)", "rmse", f3, -1, "°C"], ["Average error May–Oct", "mae_may_oct", f3, -1, "°C"],
     ["Within 2°C of actual", "within2", pct, 1, ""], ["Very hot days caught", "hits", x => `${x} of ${M.hot_days}`, 1, ""],
     ["False alarms", "false_alarms", x => x, -1, ""], ["Alerts that were false", "false", pct, -1, ""], ["CSI (alert quality)", "csi", f2, 1, ""]];
-  const ms = ["boost", "ann", "persistence"];
+  const ms = [...D.ml, "persistence"];
   let h = `<table><thead><tr><th></th>${ms.map(n => `<th><span class="sw" style="--c:var(--${n});display:inline-block;width:8px;height:8px;border-radius:50%;background:var(--c);margin-right:6px"></span>${N[n]}${n === M.best ? " ✓" : ""}</th>`).join("")}</tr></thead><tbody>`;
   for (const [label, k, f, dir, u] of rows) {
-    const vals = ms.slice(0, 2).map(n => D.metrics[n][k]), bestv = dir < 0 ? Math.min(...vals) : Math.max(...vals);
+    const vals = D.ml.map(n => D.metrics[n][k]), bestv = dir < 0 ? Math.min(...vals) : Math.max(...vals);
     h += `<tr><td>${label}</td>` + ms.map(n => { const v = D.metrics[n][k];
-      return `<td class="${n !== "persistence" && v === bestv && vals[0] !== vals[1] ? "win" : ""}">${f(v)}${u}</td>`; }).join("") + "</tr>";
+      return `<td class="${n !== "persistence" && v === bestv && new Set(vals).size > 1 ? "win" : ""}">${f(v)}${u}</td>`; }).join("") + "</tr>";
   }
   $("cmp").innerHTML = h + "</tbody></table>";
   const s = D.spread;
-  $("cmpnote").textContent = `Bold = better of the two models. ✓ = chosen for the live forecast (lower error on ${M.val}). ` +
+  $("cmpnote").textContent = `Bold = best of the three models. ✓ = chosen for the live forecast (lower error on ${M.val}). ` +
     `A neural network starts from random weights; retrained from ${s.length} different random starts, its test error ranged ${s.map(x => x).sort()[0].toFixed(3)} to ${Math.max(...s).toFixed(3)}°C ` +
-    `(boosting: ${B.mae.toFixed(3)}°C), so differences under about ${f2(Math.max(...s) - Math.min(...s))}°C are noise.`;
+    `(boosting ${B.mae.toFixed(3)}°C, random forest ${R.mae.toFixed(3)}°C), so differences under about ${f2(Math.max(...s) - Math.min(...s))}°C are noise.`;
 })();
 
 // ---------- line chart
 const years = [...new Set(D.daily.map(r => r.d.slice(0, 4)))];
-let year = years.includes("2025") ? "2025" : years[0], lineSel = ["boost", "ann"];
+let year = years.includes("2025") ? "2025" : years[0], lineSel = ["boost", "rf"];
 chips("years", "Year", ["All", ...years].map(y => [y, y]), [year], false, s => { year = s[0]; drawLine(); });
 chips("lineModels", "Show", [["actual", "Actual", "actual"], ...D.shown.map(n => [n, N[n], n])], ["actual", ...lineSel], true,
   s => { lineSel = s.filter(k => k !== "actual"); showActual = s.includes("actual"); drawLine(); });
@@ -364,12 +364,12 @@ drawScatter();
   const band = (W - m.l - m.r) / R.length, y = lin(0, top, H - m.b, m.t);
   const {svg, g, tip} = frame($("month"), W, H, m, y, ticks(0, top, 4), v => v + "°");
   el("line", {x1: m.l, x2: W - m.r, y1: H - m.b, y2: H - m.b, stroke: css("--axis")}, g);
-  const bw = Math.min(8, (band - 6) / 3 - 2);
+  const k = D.shown.length, bw = Math.min(8, (band - 4) / k - 2);
   R.forEach((r, i) => {
     const cx = m.l + band * (i + .5);
     el("text", {x: cx, y: H - m.b + 16, "text-anchor": "middle"}, g, MON[r.m - 1][0]);
     D.shown.forEach((n, j) => {
-      const X = cx + (j - 1.5) * (bw + 2) + 1, b = bar(g, X, H - m.b, y(r[n]), bw, col(n));
+      const X = cx + (j - k / 2) * (bw + 2) + 1, b = bar(g, X, H - m.b, y(r[n]), bw, col(n));
       b.onpointermove = () => showTip($("month"), svg, tip, X + bw, y(r[n]), [head(`${MON[r.m - 1]} (${r.n} days)`),
         ...D.shown.map(k => row(col(k), f2(r[k]) + "°C", N[k]))]);
       b.onpointerleave = () => tip.style.opacity = 0;
@@ -379,7 +379,7 @@ drawScatter();
 
 // ---------- error distribution: share of days per 0.5°C bin, a line per model
 (function () {
-  const ms = ["boost", "ann"]; legend("histLegend", ms);
+  const ms = D.ml; legend("histLegend", ms);
   const step = .5, keys = []; for (let b = -6; b <= 6; b += step) keys.push(b);
   const dist = {}; for (const n of ms) { dist[n] = keys.map(() => 0);
     for (const r of D.daily) { const e = Math.max(-6, Math.min(6, Math.round((r[n] - r.a) / step) * step)); dist[n][keys.indexOf(e)] += 1 / D.daily.length; } }
@@ -404,10 +404,10 @@ drawScatter();
 
 // ---------- tuning: each model's settings, sorted worst to best, on a shared y scale
 (function () {
-  const all = [...D.tuning.boost, ...D.tuning.ann].map(t => t.mae);
+  const all = D.ml.flatMap(n => D.tuning[n]).map(t => t.mae);
   const lo = Math.min(...all), hi = Math.max(...all), pad = (hi - lo) * .1;
-  for (const [n, id] of [["boost", "tunBoost"], ["ann", "tunAnn"]]) {
-    const T = D.tuning[n].slice().sort((a, b) => b.mae - a.mae), W = 440, H = 240, m = {l: 44, r: 20, t: 26, b: 28};
+  for (const [n, id] of D.ml.map(n => [n, "tun_" + n])) {
+    const T = D.tuning[n].slice().sort((a, b) => b.mae - a.mae), W = 300, H = 230, m = {l: 44, r: 12, t: 26, b: 28};
     const x = lin(0, T.length - 1, m.l + 8, W - m.r - 8), y = lin(lo - pad, hi + pad, H - m.b, m.t);
     const {svg, g, tip} = frame($(id), W, H, m, y, ticks(lo - pad, hi + pad, 4), v => v.toFixed(2) + "°");
     el("text", {x: m.l, y: 12, class: "lbl"}, g, N[n]);
@@ -422,18 +422,19 @@ drawScatter();
       hc.onpointerleave = () => tip.style.opacity = 0;
     });
   }
-  const pb = D.params.boost, pa = D.params.ann;
+  const pb = D.params.boost, pa = D.params.ann, pr = D.params.rf;
   $("tunsub").textContent = `Each dot is one combination of settings, scored on ${M.val} only. ` +
     `Chosen boosting: learning rate ${pb.learning_rate}, ${pb.max_iter} trees of ${pb.max_leaf_nodes} leaves, at least ${pb.min_samples_leaf} days per leaf. ` +
+    `Chosen random forest: ${pr.n_estimators} trees, ${Math.round(pr.max_features * 100)}% of inputs tried per split, at least ${pr.min_samples_leaf} days per leaf. ` +
     `Chosen network: hidden layers ${pa.hidden_layer_sizes.join(" × ")} neurons, L2 penalty ${pa.alpha}, ${pa.max_iter} training epochs. ` +
-    `On the test years tuning moved boosting from ${D.metrics.boost_default.mae.toFixed(3)} to ${B.mae.toFixed(3)}°C and the network from ${D.metrics.ann_default.mae.toFixed(3)} to ${A.mae.toFixed(3)}°C.`;
+    `Test error before → after tuning: ` + D.ml.map(n => `${N[n]} ${D.metrics[n + "_default"].mae.toFixed(3)} → ${D.metrics[n].mae.toFixed(3)}°C`).join("; ") + ".";
 })();
 
 // ---------- table
 (function () {
   const cols = [["mae", "Avg error °C", 2], ["rmse", "RMSE °C", 2], ["skill", "Skill", "%"], ["mae_may_oct", "Avg error May–Oct", 2],
     ["recall", "Hit rate", "%"], ["false", "False alarm ratio", "%"], ["csi", "CSI", 2], ["hits", "Caught", 0], ["misses", "Missed", 0], ["false_alarms", "False alarms", 0]];
-  const order = ["boost", "ann", "ridge", "persistence", "boost_default", "ann_default"];
+  const order = ["boost", "rf", "ann", "ridge", "persistence", "boost_default", "rf_default", "ann_default"];
   const name = n => n.endsWith("_default") ? N[n.replace("_default", "")] + ", before tuning" : N[n] + (n === "persistence" ? "" : ", tuned");
   let h = "<table><thead><tr><th>Model</th>" + cols.map(c => `<th>${c[1]}</th>`).join("") + "</tr></thead><tbody>";
   for (const n of order) { const r = D.metrics[n]; if (!r) continue;

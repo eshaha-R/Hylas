@@ -10,7 +10,7 @@ import itertools, json, re, warnings
 from pathlib import Path
 from joblib import Parallel, delayed
 import numpy as np, pandas as pd
-from sklearn.ensemble import HistGradientBoostingRegressor
+from sklearn.ensemble import HistGradientBoostingRegressor, RandomForestRegressor
 from sklearn.impute import SimpleImputer
 from sklearn.exceptions import ConvergenceWarning
 from sklearn.linear_model import Ridge
@@ -30,14 +30,17 @@ SEED = 0
 # Hyperparameter grids, searched on the validation years only (train < VAL_START, score VAL_START..TEST_START).
 DEFAULTS = {"ridge": dict(alpha=10.0),
             "boost": dict(learning_rate=0.05, max_iter=300, max_leaf_nodes=31, min_samples_leaf=20, l2_regularization=0.0),
-            "ann": dict(hidden_layer_sizes=(64,), alpha=0.0001, max_iter=200)}
+            "ann": dict(hidden_layer_sizes=(64,), alpha=0.0001, max_iter=200),
+            "rf": dict(n_estimators=200, max_features=1.0, min_samples_leaf=1)}
 GRID = {"ridge": dict(alpha=[0.1, 1.0, 10.0, 100.0, 1000.0]),
         "boost": dict(learning_rate=[0.02, 0.05, 0.1], max_iter=[200, 500], max_leaf_nodes=[15, 31],
                       min_samples_leaf=[20, 80], l2_regularization=[0.0, 1.0]),
         # neural network: hidden layer sizes, L2 penalty, training epochs (a fixed epoch count replaces early stopping)
-        "ann": dict(hidden_layer_sizes=[(32,), (64,), (64, 32)], alpha=[0.1, 1.0, 3.0], max_iter=[50, 200])}
-# Models that may be chosen for the live forecast. The network ("ann") is trained and reported for comparison,
-# but not eligible yet: on validation it ties boosting on error and catches fewer very hot days (README 7.7).
+        "ann": dict(hidden_layer_sizes=[(32,), (64,), (64, 32)], alpha=[0.1, 1.0, 3.0], max_iter=[50, 200]),
+        # random forest: share of features tried per split, minimum days per leaf (small grid: each fit takes 10-40 s)
+        "rf": dict(n_estimators=[200], max_features=[0.33, 0.6], min_samples_leaf=[2, 5, 10])}
+# Models that may be chosen for the live forecast. The network ("ann") and random forest ("rf") are trained and
+# reported for comparison only (README 7.7 and 7.8).
 LIVE_CANDIDATES = ("ridge", "boost")
 ANN_SEEDS = 5                          # the network is refitted with this many random starts to show its spread
 # Column is chosen by keywords in the file name (letters only, lowercase), checked in order.
@@ -106,9 +109,11 @@ def features(obs, clim):
     return X
 
 
-def make_model(name, params, seed=SEED):
+def make_model(name, params, seed=SEED, jobs=-1):
     if name == "ridge":
         return make_pipeline(SimpleImputer(strategy="median"), StandardScaler(), Ridge(**params))
+    if name == "rf":  # averages many deep trees, each grown on a bootstrap resample of the training days
+        return make_pipeline(SimpleImputer(strategy="median"), RandomForestRegressor(**params, n_jobs=jobs, random_state=seed))
     if name == "ann":  # multilayer perceptron (ReLU, Adam). early_stopping off for the same reason as boosting
         return make_pipeline(SimpleImputer(strategy="median"), StandardScaler(),
                              MLPRegressor(**params, early_stopping=False, random_state=seed))
@@ -130,13 +135,13 @@ def tune(df):
     tr, ev = ok & (df.index < val), ok & (df.index >= val) & (df.index < test)
 
     def one(name, params):
-        p = base[ev] + fit(make_model(name, params), X[tr], y[tr]).predict(X[ev])
+        p = base[ev] + fit(make_model(name, params, jobs=1), X[tr], y[tr]).predict(X[ev])
         return dict(model=name, **params, val_mae=float((truth[ev] - p).abs().mean()))
     jobs = [(n, dict(zip(g, v))) for n, g in GRID.items() for v in itertools.product(*g.values())]
     rows = pd.DataFrame(Parallel(n_jobs=-1)(delayed(one)(n, p) for n, p in jobs)).sort_values("val_mae")
     best = {n: {k: v for k, v in rows[rows.model == n].iloc[0].items() if k in GRID[n]} for n in GRID}
     for n in best:  # back to plain Python types (pandas gives floats for int columns)
-        best[n] = {k: (int(v) if k in ("max_iter", "max_leaf_nodes", "min_samples_leaf") else
+        best[n] = {k: (int(v) if k in ("max_iter", "max_leaf_nodes", "min_samples_leaf", "n_estimators") else
                        tuple(v) if k == "hidden_layer_sizes" else float(v)) for k, v in best[n].items()}
         r = rows[rows.model == n]
         print(f"  {n}: {len(r)} settings, validation MAE {r.val_mae.max():.3f} .. {r.val_mae.min():.3f}, best {best[n]}")
@@ -207,7 +212,7 @@ def main():
     t_val, p_val = run(df, val, params, test)
     res_val = table(t_val, p_val)
     best = min(LIVE_CANDIDATES, key=lambda n: res_val[n]["mae"])
-    print(f"chosen on validation MAE among {', '.join(LIVE_CANDIDATES)}: {best} (ann is compared, not eligible for the live forecast)")
+    print(f"chosen on validation MAE among {', '.join(LIVE_CANDIDATES)}: {best} (the others are compared, not eligible for the live forecast)")
 
     print(f"\n3) Test (reported once): refit on everything before {TEST_START}, test on {TEST_START} onwards")
     t_test, p_test = run(df, test, params)
