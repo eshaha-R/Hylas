@@ -72,7 +72,10 @@ Written by `pipeline.py` and committed so the family app on `ui` can use it:
 
 ```
 demo/forecast.js       latest forecast, test metrics and day-by-day replay of the test years
+reports/model_report.html  charts of how well the model works on the test years (open in a browser)
 ```
+
+`report.py` builds that page; `pipeline.py` calls it.
 
 Created locally and **not** committed (listed in `.gitignore`):
 
@@ -102,7 +105,7 @@ data/
    ```
    python pipeline.py
    ```
-   It prints which file became which variable and the first date of each variable, picks a model on the validation years (2021 to 2023), reports it once on the test years (2024 onwards), and writes `demo/forecast.js`. Runs in about 5 seconds.
+   It prints which file became which variable and the first date of each variable, picks a model on the validation years (2021 to 2023), reports it once on the test years (2024 onwards), and writes `demo/forecast.js` and `reports/model_report.html`. Runs in about 30 seconds, most of it the hyperparameter search.
 4. Open the demo page in a browser (see [Section 12](#12-known-inconsistencies-in-this-repository) for which `index.html` and folder).
 
 ### Google Colab
@@ -180,10 +183,11 @@ Functions in `pipeline.py`, in the order `main()` uses them:
 
 1. **Load** (`load`, `read_csv`). Read every CSV in `data/raw/`, map it to a variable, merge files for the same variable (later file wins on duplicate dates), join on date, and start the table at the latest variable start date (1992-07-01, set by wind speed).
 2. **Design** (`design`, `climatology`, `features`). Seasonal average from the fitting period only, target = next-day maximum minus seasonal average, features as in [Section 6](#6-target-and-features).
-3. **Select** (`run`, `table`). Fit Ridge and boosting on 1992-07 to 2020, score them and persistence on 2021 to 2023 (validation). The lower validation MAE wins.
-4. **Test** (`run`, `table`). Refit on 1992-07 to 2023 and score all three on 2024-01-01 to the end of the data. Reported once; nothing is chosen on these numbers. Also prints a sweep of alert thresholds on the test years, for information only.
-5. **Forecast.** Refit the chosen model on all data, predict the day after the last date, add the seasonal average back, and compare to `ALERT_AT`.
-6. **Export.** Write `demo/forecast.js`.
+3. **Tune** (`tune`). Grid search over `GRID` for each model: fit on 1992-07 to 2020, score MAE on 2021 to 2023 (validation). The best setting per model is kept.
+4. **Select** (`run`, `table`). Score the tuned models and persistence on the validation years. The lower validation MAE wins. These scores are slightly optimistic because tuning used the same years.
+5. **Test** (`run`, `table`). Refit on 1992-07 to 2023 and score all three on 2024-01-01 to the end of the data. Reported once; nothing is chosen on these numbers. Also prints the untuned (`DEFAULTS`) test error for comparison, and a sweep of alert thresholds on the test years, for information only.
+6. **Forecast.** Refit the chosen model on all data, predict the day after the last date, add the seasonal average back, and compare to `ALERT_AT`.
+7. **Export.** Write `demo/forecast.js` and `reports/model_report.html` (`report.py`).
 
 ---
 
@@ -225,8 +229,10 @@ All features use only data available at the end of day $t$. Do not add anything 
 | Model | Description | Role |
 |---|---|---|
 | Persistence | Tomorrow's max equals today's max | Baseline. Any model must beat it to be worth using. |
-| Ridge | Linear regression with L2 penalty | Simple, stable, interpretable |
-| Boosting | scikit-learn `HistGradientBoostingRegressor` (300 iterations, learning rate 0.05, `random_state=0`) | Captures non-linear effects |
+| Ridge | Linear regression with L2 penalty (scikit-learn `Ridge`, `alpha` tuned) | Simple, stable, interpretable |
+| Boosting | scikit-learn `HistGradientBoostingRegressor`, settings tuned (see 7.5), `random_state=0`, `early_stopping=False` | Captures non-linear effects |
+
+Early stopping is off on purpose: with more than 10,000 rows scikit-learn turns it on by default and holds out a *random* 10% of training days, which mixes time. The number of trees is tuned instead.
 
 ### 7.2 Split
 
@@ -265,16 +271,31 @@ Also printed: MAE restricted to May to October (`mae_may_oct`), when alerts matt
 
 ### 7.4 Current results
 
-Data to 2026-10-31, test period 2024-01-01 to 2026-10-30 (1,034 days, 142 very hot days). Validation chose boosting (MAE 1.43 vs Ridge 1.45 °C).
+Data to 2026-10-31, test period 2024-01-01 to 2026-10-30 (1,034 days, 142 very hot days). Validation chose tuned boosting (validation MAE 1.388 vs Ridge 1.451 °C).
 
 | Test | MAE °C | RMSE °C | Skill vs persistence | MAE May–Oct | Hit rate | False alarm ratio | CSI | Hits / false alarms / misses |
 |---|---|---|---|---|---|---|---|---|
 | Persistence | 1.60 | 2.10 | 0 | 1.37 | 0.82 | 0.50 | 0.45 | 116 / 118 / 26 |
-| Ridge | 1.46 | 1.86 | 0.09 | 1.35 | 0.73 | 0.42 | 0.48 | 103 / 75 / 39 |
-| **Boosting** | **1.42** | **1.80** | **0.11** | **1.29** | 0.65 | 0.37 | 0.47 | 92 / 53 / 50 |
+| Ridge (tuned) | 1.46 | 1.86 | 0.09 | 1.35 | 0.73 | 0.42 | 0.48 | 103 / 75 / 39 |
+| **Boosting (tuned)** | **1.42** | **1.80** | **0.11** | **1.29** | 0.70 | 0.37 | 0.50 | 100 / 59 / 42 |
+| Boosting (default settings) | 1.43 | 1.81 | 0.11 | 1.29 | 0.69 | 0.37 | 0.49 | 98 / 58 / 44 |
 
-The model beats persistence on error, but at `ALERT_AT = 32` it misses 50 of 142 very hot days. The threshold sweep on the test years shows 31.5 would catch 87% with a false alarm ratio of 0.43. Do not change `ALERT_AT` from the test numbers: pick it on the validation years.
+The model beats persistence on error, but at `ALERT_AT = 32` it misses 42 of 142 very hot days. The threshold sweep on the test years shows 31.5 would catch 85% with a false alarm ratio of 0.45. Do not change `ALERT_AT` from the test numbers: pick it on the validation years.
 
+### 7.5 Hyperparameter tuning
+
+`GRID` in `pipeline.py`, searched on the validation years only (fit before 2021, score 2021 to 2023), run in parallel with joblib:
+
+| Model | Grid | Chosen |
+|---|---|---|
+| Ridge | `alpha` 0.1, 1, 10, 100, 1000 | 0.1 |
+| Boosting | `learning_rate` 0.02, 0.05, 0.1 × `max_iter` 200, 500 × `max_leaf_nodes` 15, 31 × `min_samples_leaf` 20, 80 × `l2_regularization` 0, 1 (48 settings) | 0.05, 500, 15, 80, 0 |
+
+Tuning lowered validation MAE from 1.454 (worst setting) to 1.388 °C, but test MAE only from 1.429 to 1.424 °C (very hot days caught 98 → 100). The features, not the settings, limit accuracy now.
+
+### 7.6 Visual report
+
+`reports/model_report.html` is a single static page (no server; works from `file://`, light and dark mode) with: headline numbers; predicted vs actual by year; predicted vs actual scatter split into caught / missed / false alarms; hit rate and false alarm ratio against alert level; error distribution; error by month against persistence; every tuning setting's validation error; and the full metric table. Hover any chart for exact values.
 ---
 
 ## 8. Alert logic
@@ -303,16 +324,17 @@ The file sets `window.FORECAST` (one line of JSON). Fields as written today:
 window.FORECAST = {
   asof: "2026-10-31",        // last day of observed data
   target: "2026-11-01",      // the day being forecast
-  pred: 28.9,                // predicted maximum temperature, °C
+  pred: 28.7,                // predicted maximum temperature, °C
   alert_at: 32.0,            // ALERT_AT
   very_hot_at: 33.0,         // very hot day threshold
   alert: false,              // pred >= alert_at
   model: "boost",            // model chosen on the validation years
+  params: { learning_rate: 0.05, max_iter: 500, ... },     // its tuned settings
   test_from: "2024-01-01", test_to: "2026-10-30",   // test period (dates of the "today" side)
   persistence_mae: 1.602,    // baseline on the same test days
-  mae: 1.423, rmse: 1.804, skill: 0.112, mae_may_oct: 1.293,   // test metrics of the chosen model
-  recall: 0.648, false: 0.366, csi: 0.472,                    // hit rate, false alarm ratio, CSI
-  hits: 92, false_alarms: 53, misses: 50, correct_neg: 839, hot_days: 142,
+  mae: 1.424, rmse: 1.798, skill: 0.111, mae_may_oct: 1.291,   // test metrics of the chosen model
+  recall: 0.704, false: 0.371, csi: 0.498,                    // hit rate, false alarm ratio, CSI
+  hits: 100, false_alarms: 59, misses: 42, correct_neg: 833, hot_days: 142,
   replay: [{ d: "2024-01-02", p: 20.6, a: 20.5 }, ...]       // every test day: date forecast, predicted, actual
 };
 ```
@@ -340,6 +362,7 @@ Design rules for the demo:
 ## 11. Known limits
 
 - **Not live.** The daily files update roughly monthly, so the "latest" forecast is for the day after the last data date, which can be weeks ago.
+- **Tuning reuses the validation years.** Settings and model are both chosen on 2021 to 2023, so validation scores are optimistic; test scores are not.
 - **Test scores are from one period.** The model is chosen on 2021 to 2023 and tested once on 2024 onwards, so the test numbers are honest, but three years of summers is still a small sample of very hot days.
 - **One location.** HKO headquarters is in urban Tsim Sha Tsui. Temperatures in the New Territories and in older, poorly ventilated flats can differ a lot.
 - **Outdoor, not indoor.** Indoor heat in a flat can lag and exceed outdoor heat, especially at night. This model does not capture that.

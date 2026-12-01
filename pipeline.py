@@ -6,22 +6,31 @@ Split is by calendar year, never random:
   validation  VAL_START .. TEST_START - 1 day          (pick the model)
   test        TEST_START .. last date                  (reported once, after refitting on train + validation)
 The forecast written to demo/forecast.js uses the chosen model refitted on all data."""
-import json, re
+import itertools, json, re
 from pathlib import Path
+from joblib import Parallel, delayed
 import numpy as np, pandas as pd
 from sklearn.ensemble import HistGradientBoostingRegressor
 from sklearn.impute import SimpleImputer
 from sklearn.linear_model import Ridge
 from sklearn.pipeline import make_pipeline
 from sklearn.preprocessing import StandardScaler
+import report
 
 HERE = Path(__file__).parent
 RAW, OUT = HERE / "data" / "raw", HERE / "demo" / "forecast.js"
+REPORT = HERE / "reports" / "model_report.html"
 HOT, ALERT_AT = 33.0, 32.0             # very-hot-day threshold (HKO climatological definition), alert trigger
 VAL_START, TEST_START = "2021-01-01", "2024-01-01"  # train < 2021, validate 2021-2023, test 2024 onwards
 LAGS = (0, 1, 2)                       # today, yesterday, the day before
 FILL_DAYS = 3                          # carry a value forward over gaps of up to this many days
 SEED = 0
+# Hyperparameter grids, searched on the validation years only (train < VAL_START, score VAL_START..TEST_START).
+DEFAULTS = {"ridge": dict(alpha=10.0),
+            "boost": dict(learning_rate=0.05, max_iter=300, max_leaf_nodes=31, min_samples_leaf=20, l2_regularization=0.0)}
+GRID = {"ridge": dict(alpha=[0.1, 1.0, 10.0, 100.0, 1000.0]),
+        "boost": dict(learning_rate=[0.02, 0.05, 0.1], max_iter=[200, 500], max_leaf_nodes=[15, 31],
+                      min_samples_leaf=[20, 80], l2_regularization=[0.0, 1.0])}
 # Column is chosen by keywords in the file name (letters only, lowercase), checked in order.
 # HKO file codes: MAXT max temp, MSLP mean pressure, RF rainfall, RH humidity, CLD cloud,
 # GSR global solar radiation, SUN sunshine, WSPD wind speed. Edit if your files differ.
@@ -88,9 +97,31 @@ def features(obs, clim):
     return X
 
 
-def make_models():
-    return {"ridge": make_pipeline(SimpleImputer(strategy="median"), StandardScaler(), Ridge(alpha=10)),
-            "boost": HistGradientBoostingRegressor(max_iter=300, learning_rate=0.05, random_state=SEED)}
+def make_model(name, params):
+    if name == "ridge":
+        return make_pipeline(SimpleImputer(strategy="median"), StandardScaler(), Ridge(**params))
+    # early_stopping off: scikit-learn's default would hold out a *random* 10% of days, which mixes time
+    return HistGradientBoostingRegressor(**params, early_stopping=False, random_state=SEED)
+
+
+def tune(df):
+    """Grid search per model: fit before VAL_START, score MAE on VAL_START..TEST_START. Never sees the test years."""
+    val, test = pd.Timestamp(VAL_START), pd.Timestamp(TEST_START)
+    X, base, truth = design(df, val)
+    y, ok = truth - base, truth.notna()
+    tr, ev = ok & (df.index < val), ok & (df.index >= val) & (df.index < test)
+
+    def one(name, params):
+        p = base[ev] + make_model(name, params).fit(X[tr], y[tr]).predict(X[ev])
+        return dict(model=name, **params, val_mae=float((truth[ev] - p).abs().mean()))
+    jobs = [(n, dict(zip(g, v))) for n, g in GRID.items() for v in itertools.product(*g.values())]
+    rows = pd.DataFrame(Parallel(n_jobs=-1)(delayed(one)(n, p) for n, p in jobs)).sort_values("val_mae")
+    best = {n: {k: v for k, v in rows[rows.model == n].iloc[0].items() if k in GRID[n]} for n in GRID}
+    for n in best:  # back to plain Python types (pandas gives floats for int columns)
+        best[n] = {k: (int(v) if k in ("max_iter", "max_leaf_nodes", "min_samples_leaf") else float(v)) for k, v in best[n].items()}
+        r = rows[rows.model == n]
+        print(f"  {n}: {len(r)} settings, validation MAE {r.val_mae.max():.3f} .. {r.val_mae.min():.3f}, best {best[n]}")
+    return best, rows
 
 
 def design(df, fit_end):
@@ -103,16 +134,15 @@ def design(df, fit_end):
     return X, base, truth
 
 
-def run(df, fit_end, eval_end=None):
+def run(df, fit_end, params, eval_end=None):
     """Fit on days before fit_end, predict days from fit_end up to eval_end. Returns truth and predictions."""
     X, base, truth = design(df, fit_end)
     y, ok = truth - base, truth.notna()
     tr = ok & (df.index < fit_end)
     ev = ok & (df.index >= fit_end) & (df.index < (eval_end or df.index[-1] + pd.Timedelta(days=1)))
     preds = {"persistence": df.tmax.ffill()[ev]}  # baseline: tomorrow = today
-    for n, m in make_models().items():
-        m.fit(X[tr], y[tr])
-        preds[n] = base[ev] + m.predict(X[ev])
+    for n, prm in params.items():
+        preds[n] = base[ev] + make_model(n, prm).fit(X[tr], y[tr]).predict(X[ev])
     print(f"  fit {df.index[tr][0].date()} .. {df.index[tr][-1].date()} ({tr.sum()} days), "
           f"evaluate {df.index[ev][0].date()} .. {df.index[ev][-1].date()} ({ev.sum()} days)")
     return truth[ev], preds
@@ -141,30 +171,36 @@ def main():
     np.random.seed(SEED)
     df = load()
     val, test = pd.Timestamp(VAL_START), pd.Timestamp(TEST_START)
-    print(f"\n1) Model selection: train before {VAL_START}, validate {VAL_START} .. {test - pd.Timedelta(days=1):%Y-%m-%d}")
-    t_val, p_val = run(df, val, test)
+    print(f"\n1) Tuning: train before {VAL_START}, score on {VAL_START} .. {test - pd.Timedelta(days=1):%Y-%m-%d} (validation)")
+    params, tuning = tune(df)
+
+    print(f"\n2) Model selection on validation (tuned settings; these scores are slightly optimistic because tuning used them)")
+    t_val, p_val = run(df, val, params, test)
     res_val = table(t_val, p_val)
-    best = min(make_models(), key=lambda n: res_val[n]["mae"])
+    best = min(params, key=lambda n: res_val[n]["mae"])
     print(f"chosen on validation MAE: {best}")
 
-    print(f"\n2) Test (reported once): refit on everything before {TEST_START}, test on {TEST_START} onwards")
-    t_test, p_test = run(df, test)
+    print(f"\n3) Test (reported once): refit on everything before {TEST_START}, test on {TEST_START} onwards")
+    t_test, p_test = run(df, test, params)
     res_test = table(t_test, p_test)
+    t_def, p_def = run(df, test, DEFAULTS)
+    res_def = {n: score(t_def, p_def[n], res_test["persistence"]["mae"]) for n in DEFAULTS}
+    print("  before tuning (default settings), test MAE: " + ", ".join(f"{n} {r['mae']:.3f}" for n, r in res_def.items()))
     print(f"\nalert threshold sweep for {best} on the TEST years (for information; ALERT_AT stays {ALERT_AT}):")
     for a in (31, 31.5, 32, 32.5, 33):
         r = score(t_test, p_test[best], alert_at=a)
         print(f"  alert at {a}: recall {r['recall']:.2f}, false alarm ratio {r['false']:.2f}, "
               f"hits {r['hits']}, false alarms {r['false_alarms']}, misses {r['misses']}")
 
-    print("\n3) Forecast: refit on all data")
+    print("\n4) Forecast: refit on all data")
     last = df.index[-1]
     X, base, truth = design(df, last + pd.Timedelta(days=1))
     ok = truth.notna()
-    model = make_models()[best].fit(X[ok], (truth - base)[ok])
+    model = make_model(best, params[best]).fit(X[ok], (truth - base)[ok])
     latest = float(base.iloc[-1] + model.predict(X.iloc[[-1]])[0])
     rb = res_test[best]
     out = dict(asof=str(last.date()), target=str((last + pd.Timedelta(days=1)).date()), pred=round(latest, 1),
-               alert_at=ALERT_AT, very_hot_at=HOT, alert=latest >= ALERT_AT, model=best,
+               alert_at=ALERT_AT, very_hot_at=HOT, alert=latest >= ALERT_AT, model=best, params=params[best],
                test_from=str(test.date()), test_to=str(t_test.index[-1].date()),
                persistence_mae=round(res_test["persistence"]["mae"], 3),
                **{k: (round(v, 3) if isinstance(v, float) else v) for k, v in rb.items()},
@@ -172,6 +208,10 @@ def main():
                        for i in t_test.index])
     OUT.parent.mkdir(parents=True, exist_ok=True)
     OUT.write_text("// Generated by pipeline.py. Do not edit by hand.\nwindow.FORECAST = " + json.dumps(out) + ";\n")
+    report.write(REPORT, report.build(t_test, p_test, best, res_test, res_def, tuning, params, dict(
+        hot=HOT, alert_at=ALERT_AT, test_from=out["test_from"], test_to=out["test_to"],
+        train=f"{df.index[0]:%b %Y} to {val - pd.Timedelta(days=1):%Y}", val=f"{val:%Y} to {test - pd.Timedelta(days=1):%Y}")))
+    print(f"wrote {REPORT}")
     print(f"forecast for {out['target']}: {out['pred']}°C (alert {'ON' if out['alert'] else 'off'}). model: {best}. wrote {OUT}")
 
 
