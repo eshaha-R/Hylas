@@ -490,12 +490,15 @@ When the forecast is current but built on data two or more days old, the family 
 
 The demo page shows the two screens as a phone and a tablet side by side, with the demo buttons in the header. Below 1020px wide it switches to tabs; `?view=family` or `?view=home` shows one screen full size, for use on a real phone or tablet.
 
-The family app's heat forecast is a weather-app style card:
+The family app has three tabs at the bottom: **Today**, **Week** and **Family**.
 
-- **Colour says the risk at a glance:** blue = fine, amber = hot, orange-red = very hot. Grey when the forecast is old.
+The heat forecast on Today is a weather-app style card:
+
+- **Colour follows the temperature**, not just the level: blue when cool, amber when warm, orange to deep red as it gets hotter (`heatRGB()` in the script). The same colour tints the page background, the week view and the tablet.
+- **A drawn Hong Kong scene** (Lion Rock style ridge, tower blocks, sun): the sun grows and the heat haze appears on hot days; clouds show on mild days.
 - **Big number:** the predicted indoor maximum when an indoor forecast exists, otherwise the outdoor maximum. One word under it: Very hot / Hot / No heat risk.
-- **One plain sentence:** for example "Hottest indoors 13:00 to 22:00. Fan or air conditioning on."
-- **Hourly row** (06:00 to 23:00) with a bar and temperature per slot, current slot underlined.
+- **One plain sentence**, for example "Hottest indoors 13:00 to 22:00. Fan or air conditioning on."
+- **Hourly row** (06:00 to 23:00), current slot underlined.
 
 The home screen shows "Indoors now" in the top corner when there is an indoor forecast for today.
 
@@ -507,7 +510,37 @@ indoor: { hours: [24 numbers, °C for 00:00 to 23:00 on the forecast date], max_
 
 Indoor levels are provisional until the team agrees thresholds: very hot at 32°C or more, hot at 29°C or more. (WHO Europe heat-health guidance suggests keeping indoor temperatures below 32°C by day; **[unverified: confirm source and threshold]**.) The day's risk is the worse of indoor and outdoor, and automatic check-ins run when that is very hot. Without `indoor`, the card shows the outdoor forecast and says an indoor forecast needs a home sensor. **Make today very hot** includes a sample indoor curve, labelled as a sample.
 
-## B.5 Language and text size
+## B.5 Family account, setup and privacy
+
+**One account per family.** The first time the app opens it walks through four steps:
+
+1. **Create the family account:** family name, your name and your role (Mum, Dad, Grandma, Grandpa, Daughter, Son, Grandchild, Helper, Family member).
+2. **How Hylas helps, and consent:** what is kept, where, who sees it, and how to delete it. Both boxes must be ticked: the person looked after knows and agrees, and you have read how data is used.
+3. **Who you look after:** their role, name (optional; the role is used if empty) and phone.
+4. **About their home** (can be skipped): floor, which way the windows face, cooling, and whether they live alone.
+
+Under **Family** you can add and remove family members, pick **who is using this phone** (saved per device, so one login works for everyone), edit the person looked after and their home, and **delete the account and all data** (tap twice). The home details show a short heat-exposure note, for example "Top-floor flats heat up most under the roof"; they are stored for the future indoor model and do not change the forecast yet.
+
+Alerts say who they were sent to ("Alert sent to: Ka Yan, Ming"), and the Today log says who did what ("Ka Yan asked Mum to check in").
+
+**Prototype limit:** there is no server, so the account lives in this browser only and there is no password or real sign-in. Real use needs sign-in with a phone number and a code, and a backend (Part A Section 15.3: the team must agree first).
+
+## B.6 Week view
+
+The **Week** tab shows the last 7 days: the day's highest temperature as a coloured chip (indoor where known), and a dot for check-ins (green all answered, amber missed one, red help pressed). Below that: check-ins answered, average reply time, very hot days, help presses, and one plain sentence, for example "Mum missed a check-in this week. Worth a call to see how they're coping with the heat." Daily totals are kept for 35 days. **Fill a sample week** adds six made-up days, labelled "Sample data".
+
+## B.7 Hot-day reminders and Cantonese voice (home screen)
+
+On a very hot day, with reminders on (Family tab), the home screen shows:
+
+- a **water reminder** at 10:00, 12:00, 14:00, 16:00, 18:00 and 20:00;
+- a **cooling reminder** (fan or air conditioning) when the home starts to be hottest, from the indoor forecast, or 13:00 without one.
+
+Each has a big **好 · Done** button. The family log records whether it was confirmed; an unconfirmed reminder disappears after an hour and is logged as not confirmed. A check-in request always takes priority over a reminder.
+
+**Voice:** the **聲音 / Voice** button on the home screen reads prompts aloud in Cantonese (check-in request, reminders, thank you, help sent), with a **再聽一次** (repeat) button. It uses the device's own Cantonese (zh-HK) voice; if the device has none it says so and stays silent rather than speak Mandarin. Browsers only allow speech after a tap, so the voice is off until someone taps the button. The spoken text is in written Cantonese (for example 「記得飲水呀」) so it sounds natural; **[have a native speaker check it]**.
+
+## B.8 Language and text size
 
 The family app can be shown in Traditional Chinese or English. Two buttons in its top corner control this:
 
@@ -516,14 +549,14 @@ The family app can be shown in Traditional Chinese or English. Two buttons in it
 
 Both choices are saved on that device only, so the family's phone and the older person's screen can differ. The **Today** log, alerts and accuracy section all follow the chosen language. If no name is set in Settings, the app calls the older person "Mum" in English and "媽媽" in Chinese. The home screen always shows Chinese and English together, and the demo strip stays in English for presenters.
 
-## B.6 Limits of this prototype
+## B.9 Limits of this prototype
 
-- **No server.** State is kept in the browser's local storage, so the two screens only sync when they're open in the same browser on the same device. Real use, with the family's phone and the older person's screen on different devices, needs a small backend and push notifications. Per Part A Section 15.3, the team has to agree before adding one.
+- **No server.** The family account (B.5) and all state are kept in the browser's local storage, so the two screens only sync when they're open in the same browser on the same device. Real use, with the family's phone and the older person's screen on different devices, needs a small backend and push notifications. Per Part A Section 15.3, the team has to agree before adding one.
 - **Alerts need the page open.** A closed tab can't alert. System notifications also need the page served over https or localhost.
 - **Outdoor forecast only.** No indoor sensor is connected, and the page says so.
 - **Not an emergency service.** The page tells the family to call 999 in an emergency.
 
-## B.7 Changes in this branch
+## B.10 Changes in this branch
 
 - Moved the page to `demo/index.html` and deleted the stray 1-byte `Demo` file, so the page sits next to `demo/forecast.js` written by `pipeline.py`. This fixes items 1 and 2 in Part A Section 12.
 - Added `.gitignore` with `data/raw/`.
@@ -531,7 +564,10 @@ Both choices are saved on that device only, so the family's phone and the older 
 - Added `CLAUDE.md` with project context for AI coding sessions.
 - Brought back the forecast accuracy figures and the hot-day replay from the old demo page, as a collapsed section in the family app.
 - Fixed a blank green box covering "No heat risk" in the family app: the home screen's I'm OK button styles were also applied to the forecast label.
-- Added Traditional Chinese and a larger-text mode to the family app (B.5).
+- Added Traditional Chinese and a larger-text mode to the family app (B.8).
 - Redesigned the page: phone and tablet frames, warm heat colour scheme, weather-app style forecast card with an hourly row (B.4).
 - The help alert on the family phone is now a full red card with a call button. Fixed a bug where an automatic hot-day check-in could replace an open help or no-reply alert.
 - The page reads an optional indoor forecast from `forecast.js` (B.4).
+- Family account with members and roles, first-run setup with consent, home profile, privacy and delete (B.5).
+- Week view (B.6), hot-day reminders and Cantonese voice on the home screen (B.7).
+- Forecast colour now follows the actual temperature, with a drawn Hong Kong scene in the card (B.4). New demo buttons: Sample family, Make today mild, Show a reminder, Fill a sample week.
