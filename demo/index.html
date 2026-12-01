@@ -18,7 +18,8 @@
     --safe-bg:#12342a;--watch-bg:#3a2a10;--danger-bg:#3d1714;color-scheme:dark}
 }
 *{box-sizing:border-box}
-body{margin:0;background:var(--paper);color:var(--ink);font:18px/1.45 "Atkinson Hyperlegible",system-ui,sans-serif}
+html.big{font-size:125%}
+body{margin:0;background:var(--paper);color:var(--ink);font:1.125rem/1.45 "Atkinson Hyperlegible",system-ui,"PingFang HK","Noto Sans HK","Microsoft JhengHei",sans-serif}
 button,input,select{font:inherit;color:inherit}
 :focus-visible{outline:3px solid var(--focus);outline-offset:2px}
 .wrap{max-width:1080px;margin:0 auto;padding:16px}
@@ -38,7 +39,9 @@ body.single .panes{grid-template-columns:1fr;max-width:520px;margin:0 auto}
 /* family */
 h1{font-size:1.25rem;margin:0}
 .top{display:flex;justify-content:space-between;align-items:baseline;margin-bottom:14px}
-.top small{color:var(--mute)}
+.prefs{display:flex;gap:6px}
+.prefs button{padding:6px 10px;border:1px solid var(--line);border-radius:6px;background:var(--card);font-size:.85rem;font-weight:700;cursor:pointer}
+.prefs button[aria-pressed=true]{border-color:var(--ink);background:var(--ink);color:var(--card)}
 #status{border-radius:14px;padding:18px;margin-bottom:14px;background:var(--safe-bg);border-left:8px solid var(--safe)}
 #status.waiting{background:var(--watch-bg);border-color:var(--watch)}
 #status.bad{background:var(--danger-bg);border-color:var(--danger)}
@@ -63,7 +66,7 @@ h1{font-size:1.25rem;margin:0}
 .replay b.hit{color:var(--safe)}.replay b.miss{color:var(--danger)}
 .note{font-size:.85rem;color:var(--mute);margin:6px 0 0}
 #log{list-style:none;padding:0;margin:0;font-size:.9rem;max-height:220px;overflow:auto}
-#log li{display:grid;grid-template-columns:4.2em 1fr;gap:8px;padding:5px 0;border-bottom:1px solid var(--line)}
+#log li{display:grid;grid-template-columns:3.2em 1fr;gap:8px;padding:5px 0;border-bottom:1px solid var(--line)}
 #log time{color:var(--mute);font-variant-numeric:tabular-nums}
 details summary{cursor:pointer;font-weight:700;font-size:1rem}
 .field{display:grid;gap:4px;margin:10px 0;font-size:.9rem}
@@ -99,21 +102,22 @@ footer{font-size:.8rem;color:var(--mute);margin-top:18px}
     <button id="dReset">Reset demo</button>
   </div>
   <div class="switch" role="group" aria-label="Choose screen">
-    <button id="sFam" aria-pressed="true">Family phone</button>
-    <button id="sEld" aria-pressed="false">Home screen</button>
+    <button id="sFam" aria-pressed="true" data-t="tabFam">Family phone</button>
+    <button id="sEld" aria-pressed="false" data-t="tabHome">Home screen</button>
   </div>
 
   <div class="panes">
     <!-- FAMILY -->
     <section class="pane" id="family" aria-label="Family app">
-      <p class="who">Family app</p>
-      <div class="top"><h1 id="fTitle">Mum</h1><small id="fConn"></small></div>
+      <p class="who" data-t="whoFam">Family app</p>
+      <div class="top"><h1 id="fTitle">Mum</h1>
+        <div class="prefs"><button id="langBtn" lang="zh-HK">中文</button><button id="bigBtn" aria-pressed="false">A+</button></div></div>
 
       <div id="status" aria-live="assertive"></div>
       <button class="btn solid" id="checkNow"></button>
 
       <div class="sec">
-        <h2>Heat forecast</h2>
+        <h2 data-t="hHeat">Heat forecast</h2>
         <div class="heat" id="heat"><div class="deg" id="hDeg">–</div>
           <div><div class="lvl" id="hLvl"></div><div id="hDate"></div></div></div>
         <p id="hAge" class="age" hidden></p>
@@ -123,39 +127,39 @@ footer{font-size:.8rem;color:var(--mute);margin-top:18px}
 
       <div class="sec" id="accSec" hidden>
         <details id="acc">
-          <summary>How accurate is the forecast?</summary>
+          <summary data-t="accTitle">How accurate is the forecast?</summary>
           <p id="accStats"></p>
-          <label class="field">Replay one of the hottest test days <select id="accPick"></select></label>
+          <label class="field"><span data-t="accPick">Replay one of the hottest test days</span> <select id="accPick"></select></label>
           <p id="accOut" class="replay"></p>
         </details>
       </div>
 
       <div class="sec">
-        <h2>Today</h2>
+        <h2 data-t="hToday">Today</h2>
         <ul id="log"></ul>
       </div>
 
       <div class="sec">
         <details id="settings">
-          <summary>Settings</summary>
-          <label class="field">Their name <input id="setName" autocomplete="off"></label>
-          <label class="field">Their phone number <input id="setPhone" type="tel" placeholder="e.g. +852 …"></label>
-          <label class="field">Backup contact phone <input id="setBackup" type="tel" placeholder="optional"></label>
-          <label class="field">Alert me if no reply within
+          <summary data-t="settings">Settings</summary>
+          <label class="field"><span data-t="setName">Their name</span> <input id="setName" autocomplete="off"></label>
+          <label class="field"><span data-t="setPhone">Their phone number</span> <input id="setPhone" type="tel" data-tp="phEg"></label>
+          <label class="field"><span data-t="setBackup">Backup contact phone</span> <input id="setBackup" type="tel" data-tp="phOpt"></label>
+          <label class="field"><span data-t="setWindow">Alert me if no reply within</span>
             <select id="setWindow">
-              <option value="1">1 minute (demo)</option><option value="10">10 minutes</option>
-              <option value="15">15 minutes</option><option value="30">30 minutes</option></select></label>
-          <label class="field">Automatic check-ins on very hot days <input id="setSlots" placeholder="10:00, 14:00, 18:00"></label>
-          <button class="btn" id="notifBtn">Allow alerts on this device</button>
+              <option value="1" data-t="min1">1 minute (demo)</option><option value="10" data-t="min10">10 minutes</option>
+              <option value="15" data-t="min15">15 minutes</option><option value="30" data-t="min30">30 minutes</option></select></label>
+          <label class="field"><span data-t="setSlots">Automatic check-ins on very hot days</span> <input id="setSlots" placeholder="10:00, 14:00, 18:00"></label>
+          <button class="btn" id="notifBtn" data-t="notifBtn">Allow alerts on this device</button>
           <p class="note" id="notifNote"></p>
         </details>
       </div>
-      <footer>Prototype. Not an official warning. Check the Hong Kong Observatory for warnings in force. In an emergency call 999.</footer>
+      <footer data-t="footer">Prototype. Not an official warning. Check the Hong Kong Observatory for warnings in force. In an emergency call 999.</footer>
     </section>
 
     <!-- ELDER -->
     <section class="pane" id="home" aria-label="Home screen">
-      <p class="who">Home screen</p>
+      <p class="who" data-t="whoHome">Home screen</p>
       <div class="elder" id="elder">
         <div><p class="clock" id="eClock"></p><p class="date" id="eDate"></p></div>
         <div class="msg" id="eMsg" aria-live="assertive"></div>
@@ -170,7 +174,7 @@ footer{font-size:.8rem;color:var(--mute);margin-top:18px}
 <script src="forecast.js" onerror="window.FORECAST=window.FORECAST||null"></script>
 <script>
 (() => {
-const KEY = "hylas-checkin-v1";
+const KEY = "hylas-checkin-v1", PREF = "hylas-prefs-v1";
 const $ = id => document.getElementById(id);
 const pad = n => String(n).padStart(2, "0");
 const hm = t => { const d = new Date(t); return pad(d.getHours()) + ":" + pad(d.getMinutes()); };
@@ -178,28 +182,149 @@ const dayKey = (t = Date.now()) => { const d = new Date(t); return d.getFullYear
 const daysBetween = (a, b) => Math.round((new Date(b + "T00:00") - new Date(a + "T00:00")) / 864e5);
 const longDate = (s, lang) => new Date(s + "T00:00").toLocaleDateString(lang || "en-GB", {weekday: "long", day: "numeric", month: "long"});
 
-const DEFAULTS = {name: "Mum", phone: "", backup: "", windowMin: 1, slots: "10:00, 14:00, 18:00",
+/* ---------- language and text size (per device, not shared) ---------- */
+// Family app strings. {n} = their name, other {x} = values passed in.
+const T = {
+  en: {
+    tabFam: "Family phone", tabHome: "Home screen", whoFam: "Family app", whoHome: "Home screen",
+    langBtn: "中文", langLabel: "切換至中文", bigBtn: "A+", bigLabel: "Larger text",
+    mum: "Mum", hHeat: "Heat forecast", accTitle: "How accurate is the forecast?",
+    accPick: "Replay one of the hottest test days", hToday: "Today", settings: "Settings",
+    setName: "Their name", setPhone: "Their phone number", setBackup: "Backup contact phone",
+    phEg: "e.g. +852 …", phOpt: "optional", setWindow: "Alert me if no reply within",
+    min1: "1 minute (demo)", min10: "10 minutes", min15: "15 minutes", min30: "30 minutes",
+    setSlots: "Automatic check-ins on very hot days", notifBtn: "Allow alerts on this device",
+    footer: "Prototype. Not an official warning. Check the Hong Kong Observatory for warnings in force. In an emergency call 999.",
+    title: "Hylas check-in",
+    stWait: "Waiting for {n} to reply", stWaitP: "Asked at {t}. If there's no reply in {left}, you'll get an alert.",
+    cancel: "Cancel request", stMiss: "No reply from {n}", stMissP: "Asked at {t}, no answer after {w} min.",
+    reached: "I've reached them", stHelp: "{n} asked for help",
+    stHelpP: "They pressed the help button at {t}. If you think it's an emergency, call 999.",
+    stOk: "{n} is OK", stOkP: "Last check-in at {t} today.",
+    stNone: "No check-in yet today", stNoneP: "Tap below to ask {n} to press I'm OK.",
+    checkNow: "Check on {n} now", sent: "Request sent",
+    call: "Call {n}", addNum: "Add {n}'s number to call", callBackup: "Call backup contact",
+    lvbad: "Very hot", lvwatch: "Hot", lvok: "No heat risk", noFc: "No forecast loaded",
+    today: "Today, ", tomorrow: "Tomorrow, ", past: "Past date: ",
+    ageOld: "Old forecast: the latest data is {a} days old, so there is no forecast for today. Check the Hong Kong Observatory.",
+    ageCur: "Based on data that is {a} days old.",
+    planOld: "Automatic check-ins need a forecast for today.", planOn: "Automatic check-ins on this day: {s}.",
+    planOff: "Automatic check-ins are off. Add times in Settings.",
+    planIdle: "Automatic check-ins start when a very hot day is forecast.",
+    srcSample: "Sample very hot day (demo). Not a real forecast.",
+    srcModel: "Model forecast from observations up to {d}.",
+    srcTail: " Outdoor maximum, Hong Kong Observatory station. Indoor sensor not connected.",
+    srcNone: "Run pipeline.py to create demo/forecast.js, or use the demo button above.",
+    logEmpty: "Nothing yet today.",
+    lAskYou: "You asked {n} to check in.", lAskAuto: "Hot-day check-in: Hylas asked {n} to check in.",
+    lOk: "{n} pressed I'm OK.", lHelp: "{n} pressed I need help.", lMiss: "No reply from {n} within {w} min.",
+    lCancel: "You cancelled the request.", lReached: "You marked {n} as reached.", lDemoHot: "Demo: today set to very hot.",
+    aHelp: "{n} needs help", aHelpB: "They pressed the help button at {t}.", aMissB: "Asked at {t}. Call them now.",
+    nNo: "This browser can't show alerts. The page will still sound and flash.", nOn: "Alerts are on for this device.",
+    nBlocked: "Alerts are blocked. You can allow them in your browser settings.",
+    nHttps: "Alerts need the page to be served over https or localhost.",
+    accHot: " ({h} days)",
+    accText: "Tested on the last two years of data, which the model never saw in training: it gave an alert before {r} of very hot days{hot}, {f} of its alerts were false alarms, and it was off by {m}°C on average. A very hot day is 33°C or more; the alert fires at a forecast of {at}°C. The model was picked using these same two years, so real results may be a little worse.",
+    rpOut: "Forecast the day before: {p}°C. Actual: {a}°C. ",
+    rpHit: "Alert given. Caught.", rpMiss: "No alert. Missed.", rpFalse: "Alert given, but it was not a very hot day.",
+    rpRight: "No alert, correctly.",
+  },
+  zh: {
+    tabFam: "家人手機", tabHome: "長者家中螢幕", whoFam: "家人程式", whoHome: "長者家中螢幕",
+    langBtn: "English", langLabel: "Switch to English", bigBtn: "A+", bigLabel: "放大字體",
+    mum: "媽媽", hHeat: "高溫預報", accTitle: "預報有多準確？",
+    accPick: "重溫測試期內最熱的日子", hToday: "今日記錄", settings: "設定",
+    setName: "稱呼", setPhone: "對方電話號碼", setBackup: "後備聯絡人電話",
+    phEg: "例如 +852 …", phOpt: "可不填", setWindow: "如在以下時間內沒有回覆，就提醒我",
+    min1: "1 分鐘（示範用）", min10: "10 分鐘", min15: "15 分鐘", min30: "30 分鐘",
+    setSlots: "酷熱日自動問安時間", notifBtn: "允許此裝置顯示提示",
+    footer: "原型，並非官方警告。請查閱香港天文台現正生效的警告。如有緊急情況，請致電 999。",
+    title: "Hylas 報平安",
+    stWait: "正在等{n}回覆", stWaitP: "{t} 已發出。如 {left} 內沒有回覆，你會收到提示。",
+    cancel: "取消請求", stMiss: "{n}沒有回覆", stMissP: "{t} 已發出，{w} 分鐘後仍沒有回覆。",
+    reached: "我已聯絡上", stHelp: "{n}按了求助",
+    stHelpP: "{n}在 {t} 按了求助按鈕。如屬緊急情況，請致電 999。",
+    stOk: "{n}安好", stOkP: "今天最後一次報平安：{t}。",
+    stNone: "今天還未報平安", stNoneP: "按下面的按鈕，請{n}按「我沒事」。",
+    checkNow: "立即向{n}問安", sent: "已發出請求",
+    call: "致電{n}", addNum: "加入{n}的電話號碼以便致電", callBackup: "致電後備聯絡人",
+    lvbad: "酷熱", lvwatch: "炎熱", lvok: "沒有高溫風險", noFc: "未有預報",
+    today: "今天，", tomorrow: "明天，", past: "已過去的日子：",
+    ageOld: "預報已過時：最新數據已是 {a} 天前，所以沒有今天的預報。請查閱香港天文台。",
+    ageCur: "根據 {a} 天前的數據。",
+    planOld: "要有今天的預報，才會自動問安。", planOn: "這天的自動問安時間：{s}。",
+    planOff: "自動問安已關閉。請在設定中加入時間。",
+    planIdle: "預報有酷熱天氣時，會自動開始問安。",
+    srcSample: "示範用的酷熱日樣本，並非真實預報。",
+    srcModel: "模型預報，根據截至{d}的觀測數據。",
+    srcTail: "室外最高氣溫，香港天文台站。未連接室內感應器。",
+    srcNone: "執行 pipeline.py 以建立 demo/forecast.js，或使用上方的示範按鈕。",
+    logEmpty: "今天暫時沒有記錄。",
+    lAskYou: "你請{n}報平安。", lAskAuto: "酷熱日自動問安：Hylas 請{n}報平安。",
+    lOk: "{n}按了「我沒事」。", lHelp: "{n}按了「我需要幫助」。", lMiss: "{n}在 {w} 分鐘內沒有回覆。",
+    lCancel: "你取消了請求。", lReached: "你已標記聯絡上{n}。", lDemoHot: "示範：把今天設為酷熱。",
+    aHelp: "{n}需要幫助", aHelpB: "{n}在 {t} 按了求助按鈕。", aMissB: "{t} 已發出。請立即致電。",
+    nNo: "此瀏覽器不能顯示提示，但頁面仍會發聲及閃動。", nOn: "此裝置已開啟提示。",
+    nBlocked: "提示已被封鎖。你可以在瀏覽器設定中允許。",
+    nHttps: "要以 https 或 localhost 開啟頁面，才能顯示提示。",
+    accHot: "（共 {h} 天）",
+    accText: "以最近兩年的數據測試（模型訓練時從未見過）：在 {r} 的酷熱日{hot}之前發出了提示；{f} 的提示屬誤報；平均誤差 {m}°C。酷熱日指 33°C 或以上；預報達 {at}°C 便會發出提示。模型是用同樣這兩年挑選出來的，所以實際表現可能稍差。",
+    rpOut: "前一天的預報：{p}°C。實際：{a}°C。",
+    rpHit: "有發出提示，成功預警。", rpMiss: "沒有發出提示，漏報。", rpFalse: "有發出提示，但當天並非酷熱日。",
+    rpRight: "沒有發出提示，正確。",
+  },
+};
+let P;
+try { P = JSON.parse(localStorage.getItem(PREF) || "null"); } catch (e) {}
+P = Object.assign({lang: /^zh/i.test(navigator.language || "") ? "zh" : "en", big: false}, P || {});
+const locale = () => P.lang === "zh" ? "zh-HK" : "en-GB";
+const who = () => S.name || T[P.lang].mum;
+function t(k, v) {
+  v = Object.assign({n: who()}, v);
+  return (T[P.lang][k] ?? T.en[k] ?? k).replace(/\{(\w+)\}/g, (_, x) => v[x] ?? "");
+}
+function savePrefs() { try { localStorage.setItem(PREF, JSON.stringify(P)); } catch (e) {} applyPrefs(); }
+function applyPrefs() {
+  document.documentElement.classList.toggle("big", P.big);
+  $("family").lang = locale();
+  document.querySelectorAll("[data-t]").forEach(el => { el.textContent = t(el.dataset.t); });
+  document.querySelectorAll("[data-tp]").forEach(el => { el.placeholder = t(el.dataset.tp); });
+  $("langBtn").textContent = t("langBtn");
+  if (!titleTimer) document.title = t("title");
+  $("langBtn").lang = P.lang === "zh" ? "en" : "zh-HK";
+  $("langBtn").setAttribute("aria-label", t("langLabel"));
+  $("bigBtn").setAttribute("aria-label", t("bigLabel")); $("bigBtn").title = t("bigLabel");
+  $("bigBtn").setAttribute("aria-pressed", P.big);
+  $("setName").placeholder = T[P.lang].mum;
+  if (notifKey) $("notifNote").textContent = t(notifKey);
+  if (S) { setupAccuracy(); render(); }
+}
+$("langBtn").addEventListener("click", () => { P.lang = P.lang === "zh" ? "en" : "zh"; savePrefs(); });
+$("bigBtn").addEventListener("click", () => { P.big = !P.big; savePrefs(); });
+
+const DEFAULTS = {name: "", phone: "", backup: "", windowMin: 1, slots: "10:00, 14:00, 18:00",
                   request: null, lastOk: null, log: [], slotsDone: {}, heatOverride: false};
-let S;
+let S, notifKey = "";
 function load() {
   try { S = Object.assign({}, DEFAULTS, JSON.parse(localStorage.getItem(KEY) || "{}")); }
   catch (e) { S = Object.assign({}, DEFAULTS); }
+  if (S.name === "Mum") S.name = "";  // old default; now shown as Mum or 媽媽 by language
 }
 function save() { try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) {} render(); }
-function log(text, kind) {
-  S.log.unshift({t: Date.now(), text, kind: kind || ""});
+// Log entries are stored as a string key plus values, so they show in the reader's language.
+function log(k, v, kind) {
+  S.log.unshift({t: Date.now(), k, v: v || {}, kind: kind || ""});
   S.log = S.log.filter(e => dayKey(e.t) === dayKey()).slice(0, 50);
 }
 
 /* ---------- forecast ---------- */
 function forecast() {
-  if (S.heatOverride) return {date: dayKey(), asof: null, pred: 34.6, alertAt: 32, src: "Sample very hot day (demo). Not a real forecast."};
+  if (S.heatOverride) return {date: dayKey(), asof: null, pred: 34.6, alertAt: 32, sample: true};
   const F = window.FORECAST;
   if (!F) return null;
   const date = F.target || F.forecast_date, pred = F.pred ?? F.predicted_max_c, alertAt = F.alert_at ?? F.alert_at_c ?? 32;
   if (!date || pred == null) return null;
-  return {date, asof: F.asof || F.last_data_date || null, pred: Number(pred), alertAt: Number(alertAt),
-          src: "Model forecast from observations up to " + longDate(F.asof || F.last_data_date || date) + "."};
+  return {date, asof: F.asof || F.last_data_date || null, pred: Number(pred), alertAt: Number(alertAt)};
 }
 function ageDays(f) { return f && f.asof ? daysBetween(f.asof, dayKey()) : 0; }
 function current(f) { const d = f ? daysBetween(dayKey(), f.date) : -1; return d === 0 || d === 1; }
@@ -208,19 +333,19 @@ function hotToday() { const f = forecast(); return f && f.date === dayKey() && l
 function slotList() { return S.slots.split(",").map(s => s.trim()).filter(s => /^\d{1,2}:\d{2}$/.test(s)); }
 
 /* ---------- check-in logic ---------- */
-function ask(reason) {
+function ask(auto) {
   if (S.request && S.request.status === "waiting") return;
   const now = Date.now();
-  S.request = {at: now, due: now + S.windowMin * 60000, status: "waiting", reason};
-  log((reason || "You asked") + " " + S.name + " to check in.");
+  S.request = {at: now, due: now + S.windowMin * 60000, status: "waiting", auto: !!auto};
+  log(auto ? "lAskAuto" : "lAskYou");
   save();
 }
 function answer(status) {
   const now = Date.now();
-  const r = S.request && S.request.status === "waiting" ? S.request : (S.request = {at: now, due: now, status, reason: "Own check-in"});
+  const r = S.request && S.request.status === "waiting" ? S.request : (S.request = {at: now, due: now, status, own: true});
   r.status = status; r.answeredAt = now;
-  if (status === "ok") { S.lastOk = now; log(S.name + " pressed I'm OK.", "ok"); }
-  else { log(S.name + " pressed I need help.", "bad"); alertFamily(S.name + " needs help", "They pressed the help button at " + hm(now) + "."); }
+  if (status === "ok") { S.lastOk = now; log("lOk", null, "ok"); }
+  else { log("lHelp", null, "bad"); alertFamily(t("aHelp"), t("aHelpB", {t: hm(now)})); }
   save();
 }
 function tick() {
@@ -228,18 +353,18 @@ function tick() {
   const r = S.request;
   if (r && r.status === "waiting" && now >= r.due) {
     r.status = "missed";
-    log("No reply from " + S.name + " within " + S.windowMin + " min.", "bad");
-    alertFamily("No reply from " + S.name, "Asked at " + hm(r.at) + ". Call them now.");
+    log("lMiss", {w: S.windowMin}, "bad");
+    alertFamily(t("stMiss"), t("aMissB", {t: hm(r.at)}));
     save(); return;
   }
   if (hotToday()) {
     const today = dayKey(), done = S.slotsDone[today] || [];
     for (const s of slotList()) {
-      const [h, m] = s.split(":").map(Number), t = new Date(); t.setHours(h, m, 0, 0);
-      const late = now - t.getTime();
+      const [h, m] = s.split(":").map(Number), d = new Date(); d.setHours(h, m, 0, 0);
+      const late = now - d.getTime();
       if (late >= 0 && late < 30 * 60000 && !done.includes(s)) {
         S.slotsDone = {[today]: done.concat(s)};
-        ask("Hot-day check-in: Hylas asked");
+        ask(true);
         return;
       }
     }
@@ -254,7 +379,7 @@ function alertFamily(title, body) {
   try { navigator.vibrate && navigator.vibrate([300, 150, 300]); } catch (e) {}
   beep();
   clearInterval(titleTimer); let on = false;
-  titleTimer = setInterval(() => { document.title = (on = !on) ? "⚠ " + title : "Hylas check-in"; }, 900);
+  titleTimer = setInterval(() => { document.title = (on = !on) ? "⚠ " + title : t("title"); }, 900);
 }
 let audio;
 function beep() {
@@ -265,77 +390,72 @@ function beep() {
       o.start(audio.currentTime + d); o.stop(audio.currentTime + d + .2); });
   } catch (e) {}
 }
-function stopTitle() { clearInterval(titleTimer); document.title = "Hylas check-in"; }
+function stopTitle() { clearInterval(titleTimer); titleTimer = null; document.title = t("title"); }
 
 /* ---------- render ---------- */
 function tel(n) { return "tel:" + n.replace(/[^\d+]/g, ""); }
 function callButtons() {
-  let h = S.phone ? `<a class="btn danger" href="${tel(S.phone)}">Call ${esc(S.name)}</a>` :
-                    `<button class="btn danger" data-act="settings">Add ${esc(S.name)}'s number to call</button>`;
-  if (S.backup) h += `<a class="btn" href="${tel(S.backup)}">Call backup contact</a>`;
+  let h = S.phone ? `<a class="btn danger" href="${tel(S.phone)}">${esc(t("call"))}</a>` :
+                    `<button class="btn danger" data-act="settings">${esc(t("addNum"))}</button>`;
+  if (S.backup) h += `<a class="btn" href="${tel(S.backup)}">${esc(t("callBackup"))}</a>`;
   return h;
 }
 function esc(s) { return String(s).replace(/[&<>"]/g, c => ({"&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;"}[c])); }
+const big = (k, v) => `<p class="big">${esc(t(k, v))}</p>`, para = (k, v) => `<p>${esc(t(k, v))}</p>`;
 
 function renderFamily() {
   const r = S.request, now = Date.now(), st = $("status");
-  $("fTitle").textContent = S.name;
+  $("fTitle").textContent = who();
   let cls = "", h;
   if (r && r.status === "waiting") {
     const left = Math.max(0, Math.ceil((r.due - now) / 1000));
     cls = "waiting";
-    h = `<p class="big">Waiting for ${esc(S.name)} to reply</p>
-         <p>Asked at ${hm(r.at)}. If there's no reply in ${Math.floor(left / 60)}:${pad(left % 60)}, you'll get an alert.</p>
-         <div class="row"><button class="btn" data-act="cancel">Cancel request</button></div>`;
+    h = big("stWait") + para("stWaitP", {t: hm(r.at), left: Math.floor(left / 60) + ":" + pad(left % 60)}) +
+        `<div class="row"><button class="btn" data-act="cancel">${esc(t("cancel"))}</button></div>`;
   } else if (r && r.status === "missed") {
     cls = "bad";
-    h = `<p class="big">No reply from ${esc(S.name)}</p>
-         <p>Asked at ${hm(r.at)}, no answer after ${S.windowMin} min.</p>
-         <div class="row">${callButtons()}<button class="btn" data-act="resolve">I've reached them</button></div>`;
+    h = big("stMiss") + para("stMissP", {t: hm(r.at), w: S.windowMin}) +
+        `<div class="row">${callButtons()}<button class="btn" data-act="resolve">${esc(t("reached"))}</button></div>`;
   } else if (r && r.status === "help") {
     cls = "bad";
-    h = `<p class="big">${esc(S.name)} asked for help</p>
-         <p>They pressed the help button at ${hm(r.answeredAt)}. If you think it's an emergency, call 999.</p>
-         <div class="row">${callButtons()}<button class="btn" data-act="resolve">I've reached them</button></div>`;
+    h = big("stHelp") + para("stHelpP", {t: hm(r.answeredAt)}) +
+        `<div class="row">${callButtons()}<button class="btn" data-act="resolve">${esc(t("reached"))}</button></div>`;
   } else if (S.lastOk && dayKey(S.lastOk) === dayKey()) {
-    h = `<p class="big">${esc(S.name)} is OK</p><p>Last check-in at ${hm(S.lastOk)} today.</p>`;
+    h = big("stOk") + para("stOkP", {t: hm(S.lastOk)});
   } else {
-    h = `<p class="big">No check-in yet today</p><p>Tap below to ask ${esc(S.name)} to press I'm OK.</p>`;
+    h = big("stNone") + para("stNoneP");
   }
   st.className = cls; if (st.dataset.h !== h) { st.innerHTML = h; st.dataset.h = h; }
-  if (!r || r.status === "ok" || r.status === "waiting") stopTitle();
+  if (!r || r.status === "ok" || r.status === "waiting") { if (titleTimer) stopTitle(); }
 
   const waiting = r && r.status === "waiting";
   $("checkNow").disabled = waiting;
-  $("checkNow").textContent = waiting ? "Request sent" : "Check on " + S.name + " now";
+  $("checkNow").textContent = waiting ? t("sent") : t("checkNow");
 
   const f = forecast(), lv = level(f);
   if (!f) {
-    $("hDeg").textContent = "–"; $("hLvl").textContent = "No forecast loaded"; $("hLvl").className = "lvl";
+    $("hDeg").textContent = "–"; $("hLvl").textContent = t("noFc"); $("hLvl").className = "lvl";
     $("hDate").textContent = ""; $("hPlan").textContent = ""; $("hAge").hidden = true; $("heat").classList.remove("stale");
-    $("hSrc").textContent = "Run pipeline.py to create demo/forecast.js, or use the demo button above.";
+    $("hSrc").textContent = t("srcNone");
   } else {
     $("hDeg").textContent = f.pred.toFixed(0) + "°";
     $("hLvl").className = "lvl " + lv;
-    $("hLvl").textContent = {bad: "Very hot", watch: "Hot", ok: "No heat risk"}[lv];
+    $("hLvl").textContent = t("lv" + lv);
     const ahead = daysBetween(dayKey(), f.date);
-    $("hDate").textContent = (ahead === 0 ? "Today, " : ahead === 1 ? "Tomorrow, " : ahead < 0 ? "Past date: " : "") + longDate(f.date);
+    $("hDate").textContent = (ahead === 0 ? t("today") : ahead === 1 ? t("tomorrow") : ahead < 0 ? t("past") : "") + longDate(f.date, locale());
     $("heat").classList.toggle("stale", !current(f));
     const age = ageDays(f);
     $("hAge").hidden = age < 2;
-    $("hAge").textContent = !current(f)
-      ? `Old forecast: the latest data is ${age} days old, so there is no forecast for today. Check the Hong Kong Observatory.`
-      : `Based on data that is ${age} days old.`;
-    $("hPlan").textContent = !current(f) ? "Automatic check-ins need a forecast for today."
-      : lv === "bad"
-      ? (slotList().length ? "Automatic check-ins on this day: " + slotList().join(", ") + "." : "Automatic check-ins are off. Add times in Settings.")
-      : "Automatic check-ins start when a very hot day is forecast.";
-    $("hSrc").textContent = f.src + " Outdoor maximum, Hong Kong Observatory station. Indoor sensor not connected.";
+    $("hAge").textContent = t(current(f) ? "ageCur" : "ageOld", {a: age});
+    $("hPlan").textContent = !current(f) ? t("planOld")
+      : lv === "bad" ? (slotList().length ? t("planOn", {s: slotList().join(", ")}) : t("planOff"))
+      : t("planIdle");
+    $("hSrc").textContent = (f.sample ? t("srcSample") : t("srcModel", {d: longDate(f.asof || f.date, locale())})) + t("srcTail");
   }
 
   const L = S.log.filter(e => dayKey(e.t) === dayKey());
-  $("log").innerHTML = L.length ? L.map(e => `<li><time>${hm(e.t)}</time><span>${esc(e.text)}</span></li>`).join("")
-                                : `<li><time></time><span>Nothing yet today.</span></li>`;
+  $("log").innerHTML = L.length ? L.map(e => `<li><time>${hm(e.t)}</time><span>${esc(e.k ? t(e.k, e.v) : e.text)}</span></li>`).join("")
+                                : `<li><time></time><span>${esc(t("logEmpty"))}</span></li>`;
 }
 
 function renderElder() {
@@ -346,13 +466,13 @@ function renderElder() {
   $("elder").classList.toggle("asking", !!asking);
   const m = $("eMsg");
   let cls = "msg", h;
-  if (asking) { cls += " ask"; h = `<span class="zh">家人想知道你是否安好</span><span class="en">Your family is checking on you. Please press the green button.</span>`; }
-  else if (r && r.status === "help" ) { h = `<span class="zh">已通知家人，他們會盡快聯絡你</span><span class="en">Your family has been told. They will contact you soon.</span>`; }
+  if (asking) { cls += " ask"; h = `<span class="zh" lang="zh-HK">家人想知道你是否安好</span><span class="en">Your family is checking on you. Please press the green button.</span>`; }
+  else if (r && r.status === "help" ) { h = `<span class="zh" lang="zh-HK">已通知家人，他們會盡快聯絡你</span><span class="en">Your family has been told. They will contact you soon.</span>`; }
   else if (f && lv === "bad" && current(f)) {
     cls += " hot";
     const when = f.date === dayKey() ? ["今天", "Today"] : ["明天", "Tomorrow"];
-    h = `<span class="zh">${when[0]}非常炎熱。請多喝水，留在陰涼地方，開風扇或冷氣。</span><span class="en">${when[1]} will be very hot. Drink water, stay somewhere cool, use a fan or air conditioning.</span>`;
-  } else { h = `<span class="zh">按綠色按鈕，讓家人知道你安好</span><span class="en">Press the green button to let your family know you're OK.</span>`; }
+    h = `<span class="zh" lang="zh-HK">${when[0]}非常炎熱。請多喝水，留在陰涼地方，開風扇或冷氣。</span><span class="en">${when[1]} will be very hot. Drink water, stay somewhere cool, use a fan or air conditioning.</span>`;
+  } else { h = `<span class="zh" lang="zh-HK">按綠色按鈕，讓家人知道你安好</span><span class="en">Press the green button to let your family know you're OK.</span>`; }
   m.className = cls; if (m.dataset.h !== h) { m.innerHTML = h; m.dataset.h = h; }
   const recent = r && r.answeredAt && r.status === "ok" && Date.now() - r.answeredAt < 8000;
   $("eThanks").hidden = !recent;
@@ -365,26 +485,25 @@ function render() { renderFamily(); renderElder(); }
 function setupAccuracy() {
   const F = window.FORECAST;
   if (!F || F.mae == null) return;
-  const pct = x => Math.round(Number(x) * 100) + "%";
-  const hot = F.hot_days != null ? ` (${F.hot_days} days)` : "";
-  $("accStats").textContent = `Tested on the last two years of data, which the model never saw in training: ` +
-    `it gave an alert before ${pct(F.recall)} of very hot days${hot}, ${pct(F.false)} of its alerts were false alarms, ` +
-    `and it was off by ${Number(F.mae).toFixed(1)}°C on average. A very hot day is 33°C or more; the alert fires at a forecast of ${F.alert_at ?? 32}°C. ` +
-    `The model was picked using these same two years, so real results may be a little worse.`;
+  const pct = x => Math.round(Number(x) * 100) + "%", at = F.alert_at ?? 32;
+  $("accStats").textContent = t("accText", {r: pct(F.recall), f: pct(F.false), m: Number(F.mae).toFixed(1), at,
+                                            hot: F.hot_days != null ? t("accHot", {h: F.hot_days}) : ""});
   const days = (F.replay || []).filter(r => r && r.a != null).slice().sort((x, y) => y.a - x.a).slice(0, 40)
                 .sort((x, y) => x.d < y.d ? -1 : 1);
   $("accSec").hidden = false;
   if (!days.length) { $("accPick").closest("label").hidden = true; return; }
-  const yr = d => new Date(d + "T00:00").toLocaleDateString("en-GB", {day: "numeric", month: "short", year: "numeric"});
+  const yr = d => new Date(d + "T00:00").toLocaleDateString(locale(), {day: "numeric", month: "short", year: "numeric"});
+  const sel = $("accPick").value || "0";
   $("accPick").innerHTML = days.map((r, i) => `<option value="${i}">${yr(r.d)} (${Number(r.a).toFixed(1)}°C)</option>`).join("");
+  $("accPick").value = sel;
   const show = () => {
-    const r = days[$("accPick").value], at = F.alert_at ?? 32, alerted = r.p >= at, wasHot = r.a >= 33;
-    const verdict = alerted && wasHot ? `<b class="hit">Alert given. Caught.</b>`
-      : !alerted && wasHot ? `<b class="miss">No alert. Missed.</b>`
-      : alerted ? `<b class="miss">Alert given, but it was not a very hot day.</b>` : `<b class="hit">No alert, correctly.</b>`;
-    $("accOut").innerHTML = `Forecast the day before: ${Number(r.p).toFixed(1)}°C. Actual: ${Number(r.a).toFixed(1)}°C. ${verdict}`;
+    const r = days[$("accPick").value], alerted = r.p >= at, wasHot = r.a >= 33;
+    const verdict = alerted && wasHot ? `<b class="hit">${t("rpHit")}</b>`
+      : !alerted && wasHot ? `<b class="miss">${t("rpMiss")}</b>`
+      : alerted ? `<b class="miss">${t("rpFalse")}</b>` : `<b class="hit">${t("rpRight")}</b>`;
+    $("accOut").innerHTML = esc(t("rpOut", {p: Number(r.p).toFixed(1), a: Number(r.a).toFixed(1)})) + verdict;
   };
-  $("accPick").addEventListener("change", show); show();
+  $("accPick").onchange = show; show();
 }
 
 /* ---------- settings ---------- */
@@ -393,31 +512,31 @@ function fillSettings() {
   $("setWindow").value = String(S.windowMin); $("setSlots").value = S.slots;
 }
 ["setName", "setPhone", "setBackup", "setSlots"].forEach(id => $(id).addEventListener("change", () => {
-  S.name = $("setName").value.trim() || "Mum"; S.phone = $("setPhone").value.trim();
+  S.name = $("setName").value.trim(); S.phone = $("setPhone").value.trim();
   S.backup = $("setBackup").value.trim(); S.slots = $("setSlots").value; save();
 }));
 $("setWindow").addEventListener("change", () => { S.windowMin = Number($("setWindow").value); save(); });
 $("notifBtn").addEventListener("click", async () => {
-  if (!("Notification" in window)) { $("notifNote").textContent = "This browser can't show alerts. The page will still sound and flash."; return; }
-  try { const p = await Notification.requestPermission();
-    $("notifNote").textContent = p === "granted" ? "Alerts are on for this device." : "Alerts are blocked. You can allow them in your browser settings."; }
-  catch (e) { $("notifNote").textContent = "Alerts need the page to be served over https or localhost."; }
+  if (!("Notification" in window)) notifKey = "nNo";
+  else try { notifKey = (await Notification.requestPermission()) === "granted" ? "nOn" : "nBlocked"; }
+  catch (e) { notifKey = "nHttps"; }
+  $("notifNote").textContent = t(notifKey);
 });
 
 /* ---------- actions ---------- */
-$("checkNow").addEventListener("click", () => { beepPrime(); ask("You asked"); });
+$("checkNow").addEventListener("click", () => { beepPrime(); ask(false); });
 $("eOk").addEventListener("click", () => answer("ok"));
 $("eHelp").addEventListener("click", () => answer("help"));
 $("status").addEventListener("click", e => {
   const a = e.target.closest("[data-act]"); if (!a) return;
-  if (a.dataset.act === "cancel") { S.request.status = "cancelled"; log("You cancelled the request."); }
-  if (a.dataset.act === "resolve") { S.request.status = "resolved"; log("You marked " + S.name + " as reached."); stopTitle(); }
+  if (a.dataset.act === "cancel") { S.request.status = "cancelled"; log("lCancel"); }
+  if (a.dataset.act === "resolve") { S.request.status = "resolved"; log("lReached"); stopTitle(); }
   if (a.dataset.act === "settings") { $("settings").open = true; $("setPhone").focus(); return; }
   save();
 });
 function beepPrime() { try { audio = audio || new (window.AudioContext || window.webkitAudioContext)(); audio.resume(); } catch (e) {} }
-$("dHot").addEventListener("click", () => { S.heatOverride = true; S.slotsDone = {}; log("Demo: today set to very hot."); save(); });
-$("dAuto").addEventListener("click", () => { beepPrime(); ask("Hot-day check-in: Hylas asked"); });
+$("dHot").addEventListener("click", () => { S.heatOverride = true; S.slotsDone = {}; log("lDemoHot"); save(); });
+$("dAuto").addEventListener("click", () => { beepPrime(); ask(true); });
 $("dModel").addEventListener("click", () => { S.heatOverride = false; save(); });
 $("dReset").addEventListener("click", () => { S = Object.assign({}, DEFAULTS); save(); fillSettings(); stopTitle(); });
 
@@ -436,8 +555,11 @@ $("sFam").addEventListener("click", () => show("family"));
 $("sEld").addEventListener("click", () => show("home"));
 show(view === "home" ? "home" : "family");
 
-window.addEventListener("storage", e => { if (e.key === KEY) { load(); fillSettings(); render(); } });
-load(); fillSettings(); setupAccuracy(); render(); setInterval(tick, 1000);
+window.addEventListener("storage", e => {
+  if (e.key === KEY) { load(); fillSettings(); render(); }
+  if (e.key === PREF) { try { P = Object.assign(P, JSON.parse(e.newValue)); } catch (x) {} applyPrefs(); }
+});
+load(); fillSettings(); applyPrefs(); stopTitle(); setInterval(tick, 1000);
 })();
 </script>
 </body>

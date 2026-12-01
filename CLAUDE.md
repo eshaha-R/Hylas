@@ -18,7 +18,7 @@ Hylas HomeHeat: a home heat-risk alert service for older people in Hong Kong, so
 
 - `pipeline.py`: trains Ridge and gradient boosting on HKO daily data in `data/raw/` (not committed), predicts tomorrow's maximum temperature, writes `demo/forecast.js`. The alert fires at a predicted 32°C; a very hot day is 33°C or more.
 - `demo/index.html` (on `ui`): one static page, two screens.
-  - Family phone: heat forecast, "Check on Mum now", alert with call button if no reply in the set time.
+  - Family phone: heat forecast, "Check on Mum now", alert with call button if no reply in the set time. Traditional Chinese or English and an A+ larger-text mode, saved per device. All family app text is in the `T` table in the script; add new strings in both languages.
   - Home screen: bilingual (Traditional Chinese and English) I'm OK / I need help buttons, automatic check-ins on very hot days.
   - State lives in `localStorage`, so the screens only sync within one browser.
 

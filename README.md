@@ -486,14 +486,23 @@ When the forecast is current but built on data two or more days old, the family 
 
 **Forecast accuracy.** When `forecast.js` has test results (`mae`, `recall`, `false`, `hot_days`), the family app shows a collapsed **How accurate is the forecast?** section. It gives the hit rate, false alarm ratio and average error from the two test years, with the caveat from Part A Section 11 that the model was picked on those years. You can replay any of the 40 hottest test days: it shows the forecast from the day before, what actually happened, and whether the alert caught it, missed it or was a false alarm. The section is hidden when there is no forecast file.
 
-## B.4 Limits of this prototype
+## B.4 Language and text size
+
+The family app can be shown in Traditional Chinese or English. Two buttons in its top corner control this:
+
+- **中文 / English** switches the language. On first open the page picks Chinese if the browser or phone is set to Chinese, otherwise English.
+- **A+** makes all text about 25% larger.
+
+Both choices are saved on that device only, so the family's phone and the older person's screen can differ. The **Today** log, alerts and accuracy section all follow the chosen language. If no name is set in Settings, the app calls the older person "Mum" in English and "媽媽" in Chinese. The home screen always shows Chinese and English together, and the demo strip stays in English for presenters.
+
+## B.5 Limits of this prototype
 
 - **No server.** State is kept in the browser's local storage, so the two screens only sync when they're open in the same browser on the same device. Real use, with the family's phone and the older person's screen on different devices, needs a small backend and push notifications. Per Part A Section 15.3, the team has to agree before adding one.
 - **Alerts need the page open.** A closed tab can't alert. System notifications also need the page served over https or localhost.
 - **Outdoor forecast only.** No indoor sensor is connected, and the page says so.
 - **Not an emergency service.** The page tells the family to call 999 in an emergency.
 
-## B.5 Changes in this branch
+## B.6 Changes in this branch
 
 - Moved the page to `demo/index.html` and deleted the stray 1-byte `Demo` file, so the page sits next to `demo/forecast.js` written by `pipeline.py`. This fixes items 1 and 2 in Part A Section 12.
 - Added `.gitignore` with `data/raw/`.
@@ -501,3 +510,4 @@ When the forecast is current but built on data two or more days old, the family 
 - Added `CLAUDE.md` with project context for AI coding sessions.
 - Brought back the forecast accuracy figures and the hot-day replay from the old demo page, as a collapsed section in the family app.
 - Fixed a blank green box covering "No heat risk" in the family app: the home screen's I'm OK button styles were also applied to the forecast label.
+- Added Traditional Chinese and a larger-text mode to the family app (B.4).
