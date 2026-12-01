@@ -486,7 +486,28 @@ When the forecast is current but built on data two or more days old, the family 
 
 **Forecast accuracy.** When `forecast.js` has test results (`mae`, `recall`, `false`, `hot_days`), the family app shows a collapsed **How accurate is the forecast?** section. It gives the hit rate, false alarm ratio and average error from the two test years, with the caveat from Part A Section 11 that the model was picked on those years. You can replay any of the 40 hottest test days: it shows the forecast from the day before, what actually happened, and whether the alert caught it, missed it or was a false alarm. The section is hidden when there is no forecast file.
 
-## B.4 Language and text size
+## B.4 Look and heat forecast card
+
+The demo page shows the two screens as a phone and a tablet side by side, with the demo buttons in the header. Below 1020px wide it switches to tabs; `?view=family` or `?view=home` shows one screen full size, for use on a real phone or tablet.
+
+The family app's heat forecast is a weather-app style card:
+
+- **Colour says the risk at a glance:** blue = fine, amber = hot, orange-red = very hot. Grey when the forecast is old.
+- **Big number:** the predicted indoor maximum when an indoor forecast exists, otherwise the outdoor maximum. One word under it: Very hot / Hot / No heat risk.
+- **One plain sentence:** for example "Hottest indoors 13:00 to 22:00. Fan or air conditioning on."
+- **Hourly row** (06:00 to 23:00) with a bar and temperature per slot, current slot underlined.
+
+The home screen shows "Indoors now" in the top corner when there is an indoor forecast for today.
+
+**Indoor forecast (planned field, `ai` branch).** `pipeline.py` does not write this yet. The page reads it when present:
+
+```js
+indoor: { hours: [24 numbers, °C for 00:00 to 23:00 on the forecast date], max_c: 33.1 }
+```
+
+Indoor levels are provisional until the team agrees thresholds: very hot at 32°C or more, hot at 29°C or more. (WHO Europe heat-health guidance suggests keeping indoor temperatures below 32°C by day; **[unverified: confirm source and threshold]**.) The day's risk is the worse of indoor and outdoor, and automatic check-ins run when that is very hot. Without `indoor`, the card shows the outdoor forecast and says an indoor forecast needs a home sensor. **Make today very hot** includes a sample indoor curve, labelled as a sample.
+
+## B.5 Language and text size
 
 The family app can be shown in Traditional Chinese or English. Two buttons in its top corner control this:
 
@@ -495,14 +516,14 @@ The family app can be shown in Traditional Chinese or English. Two buttons in it
 
 Both choices are saved on that device only, so the family's phone and the older person's screen can differ. The **Today** log, alerts and accuracy section all follow the chosen language. If no name is set in Settings, the app calls the older person "Mum" in English and "媽媽" in Chinese. The home screen always shows Chinese and English together, and the demo strip stays in English for presenters.
 
-## B.5 Limits of this prototype
+## B.6 Limits of this prototype
 
 - **No server.** State is kept in the browser's local storage, so the two screens only sync when they're open in the same browser on the same device. Real use, with the family's phone and the older person's screen on different devices, needs a small backend and push notifications. Per Part A Section 15.3, the team has to agree before adding one.
 - **Alerts need the page open.** A closed tab can't alert. System notifications also need the page served over https or localhost.
 - **Outdoor forecast only.** No indoor sensor is connected, and the page says so.
 - **Not an emergency service.** The page tells the family to call 999 in an emergency.
 
-## B.6 Changes in this branch
+## B.7 Changes in this branch
 
 - Moved the page to `demo/index.html` and deleted the stray 1-byte `Demo` file, so the page sits next to `demo/forecast.js` written by `pipeline.py`. This fixes items 1 and 2 in Part A Section 12.
 - Added `.gitignore` with `data/raw/`.
@@ -510,4 +531,7 @@ Both choices are saved on that device only, so the family's phone and the older 
 - Added `CLAUDE.md` with project context for AI coding sessions.
 - Brought back the forecast accuracy figures and the hot-day replay from the old demo page, as a collapsed section in the family app.
 - Fixed a blank green box covering "No heat risk" in the family app: the home screen's I'm OK button styles were also applied to the forecast label.
-- Added Traditional Chinese and a larger-text mode to the family app (B.4).
+- Added Traditional Chinese and a larger-text mode to the family app (B.5).
+- Redesigned the page: phone and tablet frames, warm heat colour scheme, weather-app style forecast card with an hourly row (B.4).
+- The help alert on the family phone is now a full red card with a call button. Fixed a bug where an automatic hot-day check-in could replace an open help or no-reply alert.
+- The page reads an optional indoor forecast from `forecast.js` (B.4).

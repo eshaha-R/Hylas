@@ -27,3 +27,4 @@ Hylas HomeHeat: a home heat-risk alert service for older people in Hong Kong, so
 - Test UI changes in a browser (Playwright is available) before committing, with and without `demo/forecast.js`.
 - Update the README in the same commit when behaviour, paths or the `forecast.js` fields change.
 - Tell the user what you changed and how you checked it.
+- After each UI change: commit and push to `ui`, then republish `demo/index.html` to the existing private preview artifact (https://claude.ai/artifact/HGRPuoCYwqk6BSU5a42udC, slug `83b968b8-88ca-4114-b4f5-73fefc0a9bfb`) and give the user the link. GitHub Pages is not available while the repo is private.

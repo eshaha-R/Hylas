@@ -4,171 +4,282 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Hylas check-in</title>
-<link href="https://fonts.googleapis.com/css2?family=Atkinson+Hyperlegible:ital,wght@0,400;0,700;1,400&display=swap" rel="stylesheet">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Atkinson+Hyperlegible:wght@400;700&family=Noto+Sans+HK:wght@400;500;700&display=swap" rel="stylesheet">
 <style>
+/* Hylas HomeHeat prototype.
+   Look: calm care product, warm "heat" accent ramp (amber -> orange -> red) used only for temperature and alerts,
+   neutral warm-grey surfaces, ink buttons, green only for "OK". Two devices on a stage for demos;
+   ?view=family or ?view=home shows one app full screen. */
 :root{
-  --paper:#f2f5f4; --card:#ffffff; --ink:#0f2a33; --mute:#4d6168; --line:#cdd8d5;
-  --safe:#17704f; --watch:#9a5b00; --danger:#b8231a; --focus:#1f6fd1;
-  --safe-bg:#e4f2ec; --watch-bg:#fbf0de; --danger-bg:#fbe6e4;
+  --bg:#f5f3f0; --bg2:#ffe9d6; --card:#ffffff; --surface:#f7f5f2; --ink:#1d1b19; --ink2:#3d3833; --mute:#736a62; --line:#e8e2da;
+  --heat1:#f6b93b; --heat2:#f07b23; --heat3:#d9381e;
+  --safe:#16794f; --safe-bg:#e6f4ec; --watch:#a85508; --watch-bg:#fff1df; --danger:#c42619; --danger-bg:#fdeae8;
+  --focus:#2563eb; --bezel:#1d1b19; --shadow:0 30px 60px -20px rgba(60,30,10,.28),0 10px 20px -10px rgba(0,0,0,.15);
   color-scheme:light;
 }
 @media (prefers-color-scheme:dark){
-  :root{--paper:#0d1a1f;--card:#14252b;--ink:#e6efee;--mute:#9db0b4;--line:#2a3e44;
-    --safe:#4cc59a;--watch:#f0a83c;--danger:#ff7b70;--focus:#7fb2ff;
-    --safe-bg:#12342a;--watch-bg:#3a2a10;--danger-bg:#3d1714;color-scheme:dark}
+  :root{--bg:#141210;--bg2:#2b1a10;--card:#1d1a18;--surface:#26221f;--ink:#f3eee9;--ink2:#d6cec6;--mute:#a69c92;--line:#3a342f;
+    --safe:#4fc28d;--safe-bg:#143326;--watch:#f2a541;--watch-bg:#3a2810;--danger:#ff7468;--danger-bg:#401713;
+    --focus:#7aa7ff;--bezel:#000;--shadow:0 30px 60px -20px rgba(0,0,0,.7);color-scheme:dark}
 }
-*{box-sizing:border-box}
+*{box-sizing:border-box;min-width:0}
 html.big{font-size:125%}
-body{margin:0;background:var(--paper);color:var(--ink);font:1.125rem/1.45 "Atkinson Hyperlegible",system-ui,"PingFang HK","Noto Sans HK","Microsoft JhengHei",sans-serif}
+body{margin:0;background:linear-gradient(180deg,var(--bg2) 0,var(--bg) 520px) no-repeat,var(--bg);color:var(--ink);
+  font:1.0625rem/1.5 "Atkinson Hyperlegible","Noto Sans HK",system-ui,"PingFang HK","Microsoft JhengHei",sans-serif;overflow-x:clip}
+:lang(zh-HK){font-family:"Noto Sans HK","Atkinson Hyperlegible",system-ui,"PingFang HK","Microsoft JhengHei",sans-serif}
 button,input,select{font:inherit;color:inherit}
 :focus-visible{outline:3px solid var(--focus);outline-offset:2px}
-.wrap{max-width:1080px;margin:0 auto;padding:16px}
-.demo{display:flex;flex-wrap:wrap;gap:8px 16px;align-items:center;padding:12px 14px;border:1px dashed var(--line);border-radius:10px;margin-bottom:16px;font-size:.85rem;color:var(--mute)}
-.demo strong{color:var(--ink)}
-.demo button{padding:6px 10px;border:1px solid var(--line);border-radius:6px;background:var(--card);cursor:pointer}
-.switch{display:none;gap:6px;margin-bottom:12px}
-.switch button{flex:1;padding:10px;border:2px solid var(--line);border-radius:8px;background:var(--card);font-weight:700;cursor:pointer}
-.switch button[aria-pressed=true]{border-color:var(--ink)}
-.panes{display:grid;grid-template-columns:1fr 1fr;gap:24px;align-items:start}
-.pane{background:var(--card);border:1px solid var(--line);border-radius:18px;padding:20px;min-height:640px}
-.pane>.who{font-size:.8rem;color:var(--mute);margin:0 0 14px}
-@media (max-width:820px){.panes{grid-template-columns:1fr}.switch{display:flex}.pane{min-height:0}.pane[hidden-mobile]{display:none}}
-body.single .switch,body.single .demo{display:none}
-body.single .panes{grid-template-columns:1fr;max-width:520px;margin:0 auto}
+svg{display:block}
 
-/* family */
-h1{font-size:1.25rem;margin:0}
-.top{display:flex;justify-content:space-between;align-items:baseline;margin-bottom:14px}
+/* ---------- stage ---------- */
+.site{max-width:1180px;margin:0 auto;padding:20px clamp(14px,3vw,32px) 40px}
+.masthead{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:14px 24px;margin-bottom:22px}
+.brand{display:flex;align-items:center;gap:12px}
+.brand b{font-size:1.25rem;letter-spacing:-.01em}
+.brand small{display:block;color:var(--mute);font-size:.85rem}
+.demo{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.demo span{font-size:.8rem;color:var(--mute);margin-right:2px}
+.demo button{padding:8px 14px;border:1px solid var(--line);border-radius:999px;background:var(--card);font-size:.85rem;cursor:pointer;box-shadow:0 1px 2px rgba(0,0,0,.05)}
+.demo button:hover{border-color:var(--mute)}
+.switch{display:none;gap:6px;margin-bottom:14px;padding:4px;background:var(--card);border:1px solid var(--line);border-radius:12px}
+.switch button{flex:1;padding:10px;border:0;border-radius:9px;background:transparent;font-weight:700;cursor:pointer;color:var(--mute)}
+.switch button[aria-pressed=true]{background:var(--ink);color:var(--card)}
+.stage{display:grid;grid-template-columns:400px minmax(0,560px);justify-content:center;gap:48px;align-items:start}
+.device{display:flex;flex-direction:column;align-items:center;gap:12px}
+.device>.cap{font-size:.85rem;color:var(--mute);margin:0}
+.frame{width:100%;background:var(--bezel);padding:11px;border-radius:48px;box-shadow:var(--shadow)}
+.screen{position:relative;height:820px;overflow:auto;background:var(--surface);border-radius:38px;scrollbar-width:thin}
+.phone .screen::before{content:"";position:sticky;top:0;display:block;height:0}
+.notch{position:absolute;top:10px;left:50%;width:96px;height:26px;margin-left:-48px;background:var(--bezel);border-radius:20px;z-index:3}
+.tablet .frame{padding:16px;border-radius:34px}
+.tablet .screen{border-radius:20px;background:var(--card)}
+@media (max-width:1020px){.stage{grid-template-columns:minmax(0,520px);gap:0}.switch{display:flex;max-width:520px;margin-inline:auto}
+  .device[hidden-mobile]{display:none}.device>.cap{display:none}}
+@media (max-width:560px){.frame{padding:0;background:none;box-shadow:none;border-radius:0}.screen{height:auto;overflow:visible;border-radius:18px;border:1px solid var(--line)}
+  .notch{display:none}.masthead .demo span{display:none}.app{padding-top:18px}}
+body.single{background:var(--surface)}
+body.single .masthead,body.single .switch{display:none}
+body.single .site{padding:0;max-width:560px}
+body.single .stage{grid-template-columns:1fr}
+body.single .frame{padding:0;background:none;box-shadow:none;border-radius:0}
+body.single .screen{height:auto;overflow:visible;border-radius:0}
+body.single .notch,body.single .cap{display:none}
+
+/* ---------- family app ---------- */
+.app{padding:46px 18px 24px;display:flex;flex-direction:column;gap:14px}
+body.single .app{padding-top:20px}
+.appbar{display:flex;align-items:center;gap:12px}
+.avatar{flex:none;width:44px;height:44px;border-radius:50%;display:grid;place-items:center;font-weight:700;color:#fff;
+  background:linear-gradient(135deg,var(--heat1),var(--heat3))}
+.appbar h1{font-size:1.3rem;margin:0;line-height:1.15}
+.appbar .sub{font-size:.8rem;color:var(--mute)}
+.appbar .who{flex:1}
 .prefs{display:flex;gap:6px}
-.prefs button{padding:6px 10px;border:1px solid var(--line);border-radius:6px;background:var(--card);font-size:.85rem;font-weight:700;cursor:pointer}
-.prefs button[aria-pressed=true]{border-color:var(--ink);background:var(--ink);color:var(--card)}
-#status{border-radius:14px;padding:18px;margin-bottom:14px;background:var(--safe-bg);border-left:8px solid var(--safe)}
-#status.waiting{background:var(--watch-bg);border-color:var(--watch)}
-#status.bad{background:var(--danger-bg);border-color:var(--danger)}
-#status .big{font-size:1.5rem;font-weight:700;margin:0 0 4px;line-height:1.2}
-#status p{margin:0}
-#status .row{display:flex;gap:8px;flex-wrap:wrap;margin-top:12px}
-.btn{display:inline-flex;align-items:center;justify-content:center;padding:12px 16px;border-radius:10px;border:2px solid var(--ink);background:transparent;font-weight:700;cursor:pointer;text-decoration:none;color:var(--ink)}
-.btn.solid{background:var(--ink);color:var(--card)}
-.btn.danger{background:var(--danger);border-color:var(--danger);color:#fff}
-#checkNow{width:100%;font-size:1.15rem;padding:16px;margin-bottom:18px}
-#checkNow:disabled{opacity:.45;cursor:not-allowed}
-.sec{border-top:1px solid var(--line);padding-top:14px;margin-top:14px}
-.sec h2{font-size:1rem;margin:0 0 8px}
-.heat{display:flex;gap:14px;align-items:center}
-.heat .deg{font-size:2.6rem;font-weight:700;line-height:1;min-width:4.2ch}
-.heat .lvl{font-weight:700}
-.lvl.ok{color:var(--safe)}.lvl.watch{color:var(--watch)}.lvl.bad{color:var(--danger)}
-.heat.stale{opacity:.55}
-.age{margin:10px 0 0;padding:8px 10px;border-radius:8px;background:var(--watch-bg);border-left:4px solid var(--watch);font-size:.9rem}
-#accStats{margin:10px 0 0;font-size:.95rem}
-.replay{margin:6px 0 0;font-size:.95rem}
-.replay b.hit{color:var(--safe)}.replay b.miss{color:var(--danger)}
-.note{font-size:.85rem;color:var(--mute);margin:6px 0 0}
-#log{list-style:none;padding:0;margin:0;font-size:.9rem;max-height:220px;overflow:auto}
-#log li{display:grid;grid-template-columns:3.2em 1fr;gap:8px;padding:5px 0;border-bottom:1px solid var(--line)}
-#log time{color:var(--mute);font-variant-numeric:tabular-nums}
-details summary{cursor:pointer;font-weight:700;font-size:1rem}
-.field{display:grid;gap:4px;margin:10px 0;font-size:.9rem}
-.field input,.field select{padding:8px 10px;border:1px solid var(--line);border-radius:6px;background:var(--paper)}
+.prefs button{min-width:44px;height:36px;padding:0 10px;border:1px solid var(--line);border-radius:10px;background:var(--card);font-size:.8rem;font-weight:700;cursor:pointer}
+.prefs button[aria-pressed=true]{background:var(--ink);color:var(--card);border-color:var(--ink)}
+.card{background:var(--card);border:1px solid var(--line);border-radius:20px;padding:16px}
+.card h2{font-size:.95rem;margin:0 0 10px;display:flex;justify-content:space-between;align-items:baseline;gap:8px}
+.card h2 small{font-weight:400;color:var(--mute);font-size:.8rem}
 
-/* elder */
-.elder{display:flex;flex-direction:column;gap:16px}
-.clock{font-size:3rem;font-weight:700;line-height:1;margin:0;font-variant-numeric:tabular-nums}
-.date{margin:0;color:var(--mute);font-size:1.1rem}
-.msg{border-radius:14px;padding:16px;font-size:1.2rem;background:var(--paper)}
-.msg.hot{background:var(--danger-bg)}
-.msg.ask{background:var(--watch-bg);font-weight:700;font-size:1.35rem}
-.msg .zh{display:block;font-size:1.05em}
-.msg .en{display:block;font-size:.85em;font-weight:400;margin-top:2px}
-.elder .ok{min-height:150px;font-size:2rem;border:none;border-radius:20px;background:var(--safe);color:#fff;font-weight:700;cursor:pointer;line-height:1.15}
-.elder .ok span,.elder .help span{display:block;font-size:.55em;font-weight:400;margin-top:4px}
-.help{min-height:84px;font-size:1.4rem;border:3px solid var(--danger);border-radius:16px;background:transparent;color:var(--danger);font-weight:700;cursor:pointer}
+#status{display:grid;grid-template-columns:44px 1fr;gap:4px 12px;border-radius:22px;padding:18px;background:var(--card);border:1px solid var(--line)}
+#status .ico{grid-row:span 2;width:44px;height:44px;border-radius:50%;display:grid;place-items:center;background:var(--surface);color:var(--mute)}
+#status .big{font-size:1.25rem;font-weight:700;margin:0;line-height:1.2;align-self:end}
+#status p{margin:0;color:var(--ink2);font-size:.95rem}
+#status .row{grid-column:1/-1;display:flex;gap:8px;flex-wrap:wrap;margin-top:12px}
+#status.ok{background:var(--safe-bg);border-color:transparent}#status.ok .ico{background:var(--safe);color:#fff}
+#status.waiting{background:var(--watch-bg);border-color:transparent}#status.waiting .ico{background:var(--watch);color:#fff}
+#status.bad{background:var(--danger);border-color:var(--danger);color:#fff}
+#status.bad p{color:#fff}#status.bad .ico{background:#fff;color:var(--danger);animation:ring 1.2s ease-in-out infinite}
+@keyframes ring{50%{box-shadow:0 0 0 9px rgba(255,255,255,.25)}}
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:46px;padding:10px 16px;border-radius:14px;border:2px solid var(--ink);
+  background:transparent;font-weight:700;cursor:pointer;text-decoration:none;color:var(--ink)}
+.btn.solid{background:var(--ink);color:var(--card)}
+#status.bad .btn{border-color:#fff;color:#fff}
+#status.bad .btn.call{background:#fff;color:var(--danger)}
+#checkNow{width:100%;min-height:58px;font-size:1.1rem;border-radius:18px}
+#checkNow:disabled{opacity:.45;cursor:not-allowed}
+
+/* heat forecast: weather-app card. Blue = fine, amber = hot, orange-red = very hot */
+.wx{border-radius:24px;padding:18px 18px 14px;color:#fff;background:linear-gradient(160deg,#4f8fd6,#2f6db5);box-shadow:0 12px 26px -16px rgba(30,60,110,.6)}
+.wx.watch{background:linear-gradient(160deg,#f6b93b,#ef8a1f);box-shadow:0 12px 26px -16px rgba(200,110,10,.7)}
+.wx.bad{background:linear-gradient(160deg,#f07b23,#d9381e);box-shadow:0 12px 26px -16px rgba(200,50,20,.7)}
+.wx.none{background:var(--card);color:var(--ink);border:1px solid var(--line);box-shadow:none}
+.wx.stale{filter:grayscale(.85);opacity:.75}
+.wxtop{display:flex;justify-content:space-between;gap:8px;font-size:.85rem;font-weight:700;opacity:.95}
+#hDate{font-weight:400}
+.wxmain{display:flex;align-items:center;gap:14px;margin-top:4px}
+.wxdeg{font-size:4.2rem;font-weight:700;line-height:1;letter-spacing:-.03em;font-variant-numeric:tabular-nums}
+.wxlvl{font-size:1.35rem;font-weight:700;line-height:1.15}
+.wxsub{font-size:.9rem;opacity:.92}
+.wxhint{margin:10px 0 0;padding:9px 12px;border-radius:12px;background:rgba(255,255,255,.18);font-size:.92rem;font-weight:700}
+.wxhint:empty{display:none}
+.wx.none .wxhint{background:var(--surface);font-weight:400;color:var(--mute)}
+.hours{list-style:none;margin:12px 0 0;padding:12px 0 0;border-top:1px solid rgba(255,255,255,.3);display:grid;grid-template-columns:repeat(7,minmax(0,1fr));text-align:center;gap:2px}
+.hours li{display:flex;flex-direction:column;align-items:center;gap:6px;font-size:.78rem}
+.hours .bar{width:10px;height:44px;border-radius:6px;background:rgba(255,255,255,.25);display:flex;align-items:flex-end;overflow:hidden}
+.hours .bar i{display:block;width:100%;border-radius:6px;background:#fff}
+.hours li.bad .bar i{background:#ffe08a}
+.hours b{font-size:.95rem}
+.hours li.now span{font-weight:700;text-decoration:underline;text-underline-offset:3px}
+.age{margin:0;padding:9px 12px;border-radius:12px;background:var(--watch-bg);color:var(--ink);font-size:.85rem}
+.fnotes{padding:0 4px;margin-top:-6px}
+.note{font-size:.8rem;color:var(--mute);margin:6px 0 0}
+.lvl.ok{color:var(--safe)}.lvl.watch{color:var(--watch)}.lvl.bad{color:var(--danger)}
+
+#accStats{margin:10px 0 0;font-size:.9rem}
+.replay{margin:8px 0 0;font-size:.9rem}
+.replay b.hit{color:var(--safe)}.replay b.miss{color:var(--danger)}
+details summary{cursor:pointer;font-weight:700;font-size:.95rem;list-style:none;display:flex;justify-content:space-between;align-items:center}
+details summary::-webkit-details-marker{display:none}
+details summary::after{content:"";width:9px;height:9px;border-right:2px solid var(--mute);border-bottom:2px solid var(--mute);transform:rotate(45deg);margin-right:4px;transition:transform .2s}
+details[open] summary::after{transform:rotate(-135deg)}
+#log{list-style:none;padding:0;margin:0;font-size:.88rem;max-height:240px;overflow:auto}
+#log li{display:grid;grid-template-columns:12px 3.1em 1fr;gap:8px;align-items:baseline;padding:7px 0;border-bottom:1px solid var(--line)}
+#log li:last-child{border-bottom:0}
+#log li:only-child:not([class])::before{visibility:hidden}
+#log li::before{content:"";width:8px;height:8px;border-radius:50%;background:var(--line);transform:translateY(-1px)}
+#log li.ok::before{background:var(--safe)}#log li.bad::before{background:var(--danger)}
+#log time{color:var(--mute);font-variant-numeric:tabular-nums}
+.field{display:grid;gap:4px;margin:12px 0;font-size:.85rem;color:var(--ink2)}
+.field input,.field select{min-height:44px;padding:8px 12px;border:1px solid var(--line);border-radius:10px;background:var(--surface);font-size:1rem;color:var(--ink)}
+.app footer{font-size:.75rem;color:var(--mute);padding:4px 4px 0}
+
+/* ---------- home screen ---------- */
+.elder{min-height:788px;padding:34px 30px 30px;display:flex;flex-direction:column;gap:18px}
+body.single .elder{min-height:100vh}
+.etop{display:flex;justify-content:space-between;align-items:flex-start;gap:16px}
+.clock{font-size:clamp(3rem,9vw,4.4rem);font-weight:700;line-height:.95;margin:0;font-variant-numeric:tabular-nums;letter-spacing:-.02em}
+.date{margin:8px 0 0;color:var(--mute);font-size:1.05rem}
+.indoor{flex:none;text-align:right;padding:12px 16px;border-radius:18px;background:var(--surface)}
+.indoor .zh{display:block;font-size:.95rem;color:var(--mute)}
+.indoor .t{font-size:2.4rem;font-weight:700;line-height:1;font-variant-numeric:tabular-nums}
+.indoor .en{display:block;font-size:.75rem;color:var(--mute)}
+.indoor.bad{background:var(--danger-bg)}.indoor.bad .t{color:var(--heat3)}
+.indoor.watch{background:var(--watch-bg)}.indoor.watch .t{color:var(--heat2)}
+.msg{border-radius:20px;padding:20px 22px;font-size:1.3rem;background:var(--surface);line-height:1.4}
+.msg.hot{background:linear-gradient(135deg,#fff1df,#fde1d6)}
+@media (prefers-color-scheme:dark){.msg.hot{background:linear-gradient(135deg,#3a2810,#3d1a14)}}
+.msg.ask{background:var(--watch-bg);font-weight:700;font-size:1.45rem}
+.msg.told{background:var(--danger-bg)}
+.msg .zh{display:block}
+.msg .en{display:block;font-size:.72em;font-weight:400;margin-top:4px;color:var(--ink2)}
+.elder .ok{flex:1;min-height:180px;font-size:2.6rem;border:none;border-radius:28px;background:var(--safe);color:#fff;font-weight:700;cursor:pointer;line-height:1.1;
+  box-shadow:0 10px 24px -10px color-mix(in srgb,var(--safe) 70%,transparent)}
+.elder .ok span,.elder .help span{display:block;font-size:.45em;font-weight:400;margin-top:6px;opacity:.9}
+.elder .ok span.zh,.elder .help span.zh{font-size:1em;margin:0;opacity:1;font-weight:700}
+.help{min-height:96px;font-size:1.6rem;border:3px solid var(--danger);border-radius:22px;background:var(--card);color:var(--danger);font-weight:700;cursor:pointer}
+.help:active{background:var(--danger);color:#fff}
 .elder.asking .ok{animation:pulse 1.6s ease-in-out infinite}
-@keyframes pulse{50%{box-shadow:0 0 0 10px color-mix(in srgb,var(--safe) 30%,transparent)}}
-@media (prefers-reduced-motion:reduce){.elder.asking .ok{animation:none}}
-.thanks{font-size:1.2rem;font-weight:700;color:var(--safe);margin:0}
-footer{font-size:.8rem;color:var(--mute);margin-top:18px}
+@keyframes pulse{50%{box-shadow:0 0 0 14px color-mix(in srgb,var(--safe) 25%,transparent)}}
+@media (prefers-reduced-motion:reduce){.elder.asking .ok,#status.bad .ico{animation:none}}
+.thanks{font-size:1.15rem;font-weight:700;color:var(--safe);margin:0;text-align:center}
 </style>
 </head>
 <body>
-<div class="wrap">
-  <div class="demo" id="demo">
-    <strong>Demo</strong>
-    <span>Left: the family's phone. Right: the screen in the older person's home. They share state, also across tabs of this browser.</span>
-    <button id="dHot">Make today very hot</button>
-    <button id="dAuto">Trigger automatic check-in</button>
-    <button id="dModel">Use model forecast</button>
-    <button id="dReset">Reset demo</button>
-  </div>
+<div class="site">
+  <header class="masthead">
+    <div class="brand">
+      <svg width="40" height="40" viewBox="0 0 40 40" aria-hidden="true">
+        <defs><linearGradient id="lg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#f6b93b"/><stop offset=".55" stop-color="#f07b23"/><stop offset="1" stop-color="#d9381e"/></linearGradient></defs>
+        <rect width="40" height="40" rx="11" fill="url(#lg)"/>
+        <path d="M10 21.5 20 13l10 8.5V30a1 1 0 0 1-1 1h-5.5v-6h-7v6H11a1 1 0 0 1-1-1z" fill="#fff"/>
+        <circle cx="29.5" cy="10.5" r="3.2" fill="#fff" opacity=".9"/>
+      </svg>
+      <div><b>Hylas HomeHeat</b><small>Home heat alerts for older people · Prototype</small></div>
+    </div>
+    <div class="demo" id="demo">
+      <span>Demo</span>
+      <button id="dHot">Make today very hot</button>
+      <button id="dAuto">Trigger automatic check-in</button>
+      <button id="dModel">Use model forecast</button>
+      <button id="dReset">Reset</button>
+    </div>
+  </header>
+
   <div class="switch" role="group" aria-label="Choose screen">
     <button id="sFam" aria-pressed="true" data-t="tabFam">Family phone</button>
     <button id="sEld" aria-pressed="false" data-t="tabHome">Home screen</button>
   </div>
 
-  <div class="panes">
+  <main class="stage">
     <!-- FAMILY -->
-    <section class="pane" id="family" aria-label="Family app">
-      <p class="who" data-t="whoFam">Family app</p>
-      <div class="top"><h1 id="fTitle">Mum</h1>
-        <div class="prefs"><button id="langBtn" lang="zh-HK">中文</button><button id="bigBtn" aria-pressed="false">A+</button></div></div>
+    <div class="device phone" id="family">
+      <div class="frame"><div class="screen">
+        <div class="notch" aria-hidden="true"></div>
+        <section class="app" aria-label="Family app">
+          <div class="appbar">
+            <div class="avatar" id="fAvatar" aria-hidden="true">M</div>
+            <div class="who"><h1 id="fTitle">Mum</h1><div class="sub" data-t="sub">At home · Hong Kong</div></div>
+            <div class="prefs"><button id="langBtn" lang="zh-HK">中文</button><button id="bigBtn" aria-pressed="false">A+</button></div>
+          </div>
 
-      <div id="status" aria-live="assertive"></div>
-      <button class="btn solid" id="checkNow"></button>
+          <div id="status" aria-live="assertive"></div>
+          <button class="btn solid" id="checkNow"></button>
 
-      <div class="sec">
-        <h2 data-t="hHeat">Heat forecast</h2>
-        <div class="heat" id="heat"><div class="deg" id="hDeg">–</div>
-          <div><div class="lvl" id="hLvl"></div><div id="hDate"></div></div></div>
-        <p id="hAge" class="age" hidden></p>
-        <p id="hPlan" class="note"></p>
-        <p id="hSrc" class="note"></p>
-      </div>
+          <div class="wx" id="heatCard">
+            <div class="wxtop"><span id="wxWhere"></span><span id="hDate"></span></div>
+            <div class="wxmain"><span class="wxdeg" id="wxDeg">–</span>
+              <div><div class="wxlvl" id="wxLvl"></div><div class="wxsub" id="wxSub"></div></div></div>
+            <p class="wxhint" id="wxHint"></p>
+            <ol class="hours" id="wxHours" hidden></ol>
+          </div>
+          <p id="hAge" class="age" hidden></p>
+          <div class="fnotes"><p id="hPlan" class="note"></p><p id="hSrc" class="note"></p></div>
 
-      <div class="sec" id="accSec" hidden>
-        <details id="acc">
-          <summary data-t="accTitle">How accurate is the forecast?</summary>
-          <p id="accStats"></p>
-          <label class="field"><span data-t="accPick">Replay one of the hottest test days</span> <select id="accPick"></select></label>
-          <p id="accOut" class="replay"></p>
-        </details>
-      </div>
+          <div class="card" id="accSec" hidden>
+            <details id="acc">
+              <summary data-t="accTitle">How accurate is the forecast?</summary>
+              <p id="accStats"></p>
+              <label class="field"><span data-t="accPick">Replay one of the hottest test days</span> <select id="accPick"></select></label>
+              <p id="accOut" class="replay"></p>
+            </details>
+          </div>
 
-      <div class="sec">
-        <h2 data-t="hToday">Today</h2>
-        <ul id="log"></ul>
-      </div>
+          <div class="card">
+            <h2 data-t="hToday">Today</h2>
+            <ul id="log"></ul>
+          </div>
 
-      <div class="sec">
-        <details id="settings">
-          <summary data-t="settings">Settings</summary>
-          <label class="field"><span data-t="setName">Their name</span> <input id="setName" autocomplete="off"></label>
-          <label class="field"><span data-t="setPhone">Their phone number</span> <input id="setPhone" type="tel" data-tp="phEg"></label>
-          <label class="field"><span data-t="setBackup">Backup contact phone</span> <input id="setBackup" type="tel" data-tp="phOpt"></label>
-          <label class="field"><span data-t="setWindow">Alert me if no reply within</span>
-            <select id="setWindow">
-              <option value="1" data-t="min1">1 minute (demo)</option><option value="10" data-t="min10">10 minutes</option>
-              <option value="15" data-t="min15">15 minutes</option><option value="30" data-t="min30">30 minutes</option></select></label>
-          <label class="field"><span data-t="setSlots">Automatic check-ins on very hot days</span> <input id="setSlots" placeholder="10:00, 14:00, 18:00"></label>
-          <button class="btn" id="notifBtn" data-t="notifBtn">Allow alerts on this device</button>
-          <p class="note" id="notifNote"></p>
-        </details>
-      </div>
-      <footer data-t="footer">Prototype. Not an official warning. Check the Hong Kong Observatory for warnings in force. In an emergency call 999.</footer>
-    </section>
+          <div class="card">
+            <details id="settings">
+              <summary data-t="settings">Settings</summary>
+              <label class="field"><span data-t="setName">Their name</span> <input id="setName" autocomplete="off"></label>
+              <label class="field"><span data-t="setPhone">Their phone number</span> <input id="setPhone" type="tel" data-tp="phEg"></label>
+              <label class="field"><span data-t="setBackup">Backup contact phone</span> <input id="setBackup" type="tel" data-tp="phOpt"></label>
+              <label class="field"><span data-t="setWindow">Alert me if no reply within</span>
+                <select id="setWindow">
+                  <option value="1" data-t="min1">1 minute (demo)</option><option value="10" data-t="min10">10 minutes</option>
+                  <option value="15" data-t="min15">15 minutes</option><option value="30" data-t="min30">30 minutes</option></select></label>
+              <label class="field"><span data-t="setSlots">Automatic check-ins on very hot days</span> <input id="setSlots" placeholder="10:00, 14:00, 18:00"></label>
+              <button class="btn" id="notifBtn" data-t="notifBtn">Allow alerts on this device</button>
+              <p class="note" id="notifNote"></p>
+            </details>
+          </div>
+          <footer data-t="footer">Prototype. Not an official warning. Check the Hong Kong Observatory for warnings in force. In an emergency call 999.</footer>
+        </section>
+      </div></div>
+      <p class="cap" data-t="capFam">Family member's phone</p>
+    </div>
 
-    <!-- ELDER -->
-    <section class="pane" id="home" aria-label="Home screen">
-      <p class="who" data-t="whoHome">Home screen</p>
-      <div class="elder" id="elder">
-        <div><p class="clock" id="eClock"></p><p class="date" id="eDate"></p></div>
-        <div class="msg" id="eMsg" aria-live="assertive"></div>
-        <button class="ok" id="eOk">我沒事<span>I'm OK</span></button>
-        <button class="help" id="eHelp">我需要幫助<span>I need help</span></button>
-        <p class="thanks" id="eThanks" hidden></p>
-      </div>
-    </section>
-  </div>
+    <!-- HOME SCREEN -->
+    <div class="device tablet" id="home">
+      <div class="frame"><div class="screen">
+        <section class="elder" id="elder" aria-label="Home screen">
+          <div class="etop">
+            <div><p class="clock" id="eClock"></p><p class="date" id="eDate"></p></div>
+            <div class="indoor" id="eIn" hidden></div>
+          </div>
+          <div class="msg" id="eMsg" aria-live="assertive"></div>
+          <button class="ok" id="eOk"><span class="zh" lang="zh-HK">我沒事</span><span>I'm OK</span></button>
+          <button class="help" id="eHelp"><span class="zh" lang="zh-HK">我需要幫助</span><span>I need help</span></button>
+          <p class="thanks" id="eThanks" hidden></p>
+        </section>
+      </div></div>
+      <p class="cap" data-t="capHome">Screen in the older person's home</p>
+    </div>
+  </main>
 </div>
 
 <script src="forecast.js" onerror="window.FORECAST=window.FORECAST||null"></script>
@@ -181,14 +292,20 @@ const hm = t => { const d = new Date(t); return pad(d.getHours()) + ":" + pad(d.
 const dayKey = (t = Date.now()) => { const d = new Date(t); return d.getFullYear() + "-" + pad(d.getMonth() + 1) + "-" + pad(d.getDate()); };
 const daysBetween = (a, b) => Math.round((new Date(b + "T00:00") - new Date(a + "T00:00")) / 864e5);
 const longDate = (s, lang) => new Date(s + "T00:00").toLocaleDateString(lang || "en-GB", {weekday: "long", day: "numeric", month: "long"});
+const shortDate = (s, lang) => new Date(s + "T00:00").toLocaleDateString(lang || "en-GB", {weekday: "short", day: "numeric", month: "short"});
+
+// Indoor heat levels (provisional, see README B.4): very hot at 32°C or more, hot at 29°C or more.
+const IN_BAD = 32, IN_WATCH = 29;
 
 /* ---------- language and text size (per device, not shared) ---------- */
 // Family app strings. {n} = their name, other {x} = values passed in.
 const T = {
   en: {
-    tabFam: "Family phone", tabHome: "Home screen", whoFam: "Family app", whoHome: "Home screen",
+    tabFam: "Family phone", tabHome: "Home screen", capFam: "Family member's phone", capHome: "Screen in the older person's home",
+    sub: "At home · Hong Kong",
     langBtn: "中文", langLabel: "切換至中文", bigBtn: "A+", bigLabel: "Larger text",
-    mum: "Mum", hHeat: "Heat forecast", accTitle: "How accurate is the forecast?",
+    mum: "Mum", hHeat: "Home heat forecast",
+    inNone: "Needs a home sensor. Coming soon.", accTitle: "How accurate is the forecast?",
     accPick: "Replay one of the hottest test days", hToday: "Today", settings: "Settings",
     setName: "Their name", setPhone: "Their phone number", setBackup: "Backup contact phone",
     phEg: "e.g. +852 …", phOpt: "optional", setWindow: "Alert me if no reply within",
@@ -197,24 +314,28 @@ const T = {
     footer: "Prototype. Not an official warning. Check the Hong Kong Observatory for warnings in force. In an emergency call 999.",
     title: "Hylas check-in",
     stWait: "Waiting for {n} to reply", stWaitP: "Asked at {t}. If there's no reply in {left}, you'll get an alert.",
-    cancel: "Cancel request", stMiss: "No reply from {n}", stMissP: "Asked at {t}, no answer after {w} min.",
-    reached: "I've reached them", stHelp: "{n} asked for help",
-    stHelpP: "They pressed the help button at {t}. If you think it's an emergency, call 999.",
+    cancel: "Cancel request", stMiss: "No reply from {n}", stMissP: "Asked at {t}, no answer after {w} min. Call them now.",
+    reached: "I've reached them", stHelp: "{n} needs help",
+    stHelpP: "{n} pressed the help button at {t}. Call them now. If it's an emergency, call 999.",
     stOk: "{n} is OK", stOkP: "Last check-in at {t} today.",
     stNone: "No check-in yet today", stNoneP: "Tap below to ask {n} to press I'm OK.",
     checkNow: "Check on {n} now", sent: "Request sent",
     call: "Call {n}", addNum: "Add {n}'s number to call", callBackup: "Call backup contact",
-    lvbad: "Very hot", lvwatch: "Hot", lvok: "No heat risk", noFc: "No forecast loaded",
-    today: "Today, ", tomorrow: "Tomorrow, ", past: "Past date: ",
+    lvbad: "Very hot", lvwatch: "Hot", lvok: "No heat risk", noFc: "No forecast",
+    today: "Today", tomorrow: "Tomorrow", past: "Past date",
     ageOld: "Old forecast: the latest data is {a} days old, so there is no forecast for today. Check the Hong Kong Observatory.",
     ageCur: "Based on data that is {a} days old.",
     planOld: "Automatic check-ins need a forecast for today.", planOn: "Automatic check-ins on this day: {s}.",
     planOff: "Automatic check-ins are off. Add times in Settings.",
     planIdle: "Automatic check-ins start when a very hot day is forecast.",
-    srcSample: "Sample very hot day (demo). Not a real forecast.",
+    srcSample: "Sample very hot day (demo), including the indoor curve. Not a real forecast.",
     srcModel: "Model forecast from observations up to {d}.",
-    srcTail: " Outdoor maximum, Hong Kong Observatory station. Indoor sensor not connected.",
+    srcTail: " Outdoor: Hong Kong Observatory station.",
+    srcIn: " Indoor: Hylas home model.",
     srcNone: "Run pipeline.py to create demo/forecast.js, or use the demo button above.",
+    wxIn: "{n}'s home, indoors", wxOut: "Outdoors, Hong Kong", wxOutSub: "Outdoors {c}°", wxNoIn: "Indoor forecast needs a home sensor",
+    wxHot: "Hottest indoors {a}:00 to {b}:00. Fan or air conditioning on.", wxWarm: "Warm indoors. Keep windows shaded and drink water.",
+    wxFine: "Comfortable indoors.", wxHotOut: "Very hot outside. Homes can get hotter than this.", wxStrip: "Predicted indoor temperature through the day",
     logEmpty: "Nothing yet today.",
     lAskYou: "You asked {n} to check in.", lAskAuto: "Hot-day check-in: Hylas asked {n} to check in.",
     lOk: "{n} pressed I'm OK.", lHelp: "{n} pressed I need help.", lMiss: "No reply from {n} within {w} min.",
@@ -230,9 +351,11 @@ const T = {
     rpRight: "No alert, correctly.",
   },
   zh: {
-    tabFam: "家人手機", tabHome: "長者家中螢幕", whoFam: "家人程式", whoHome: "長者家中螢幕",
-    langBtn: "English", langLabel: "Switch to English", bigBtn: "A+", bigLabel: "放大字體",
-    mum: "媽媽", hHeat: "高溫預報", accTitle: "預報有多準確？",
+    tabFam: "家人手機", tabHome: "長者家中螢幕", capFam: "家人的手機", capHome: "長者家中的螢幕",
+    sub: "在家 · 香港",
+    langBtn: "EN", langLabel: "Switch to English", bigBtn: "A+", bigLabel: "放大字體",
+    mum: "媽媽", hHeat: "家居高溫預報",
+    inNone: "需要家居感應器，即將推出。", accTitle: "預報有多準確？",
     accPick: "重溫測試期內最熱的日子", hToday: "今日記錄", settings: "設定",
     setName: "稱呼", setPhone: "對方電話號碼", setBackup: "後備聯絡人電話",
     phEg: "例如 +852 …", phOpt: "可不填", setWindow: "如在以下時間內沒有回覆，就提醒我",
@@ -241,24 +364,28 @@ const T = {
     footer: "原型，並非官方警告。請查閱香港天文台現正生效的警告。如有緊急情況，請致電 999。",
     title: "Hylas 報平安",
     stWait: "正在等{n}回覆", stWaitP: "{t} 已發出。如 {left} 內沒有回覆，你會收到提示。",
-    cancel: "取消請求", stMiss: "{n}沒有回覆", stMissP: "{t} 已發出，{w} 分鐘後仍沒有回覆。",
-    reached: "我已聯絡上", stHelp: "{n}按了求助",
-    stHelpP: "{n}在 {t} 按了求助按鈕。如屬緊急情況，請致電 999。",
+    cancel: "取消請求", stMiss: "{n}沒有回覆", stMissP: "{t} 已發出，{w} 分鐘後仍沒有回覆。請立即致電。",
+    reached: "我已聯絡上", stHelp: "{n}需要幫助",
+    stHelpP: "{n}在 {t} 按了求助按鈕。請立即致電。如屬緊急情況，請致電 999。",
     stOk: "{n}安好", stOkP: "今天最後一次報平安：{t}。",
     stNone: "今天還未報平安", stNoneP: "按下面的按鈕，請{n}按「我沒事」。",
     checkNow: "立即向{n}問安", sent: "已發出請求",
     call: "致電{n}", addNum: "加入{n}的電話號碼以便致電", callBackup: "致電後備聯絡人",
     lvbad: "酷熱", lvwatch: "炎熱", lvok: "沒有高溫風險", noFc: "未有預報",
-    today: "今天，", tomorrow: "明天，", past: "已過去的日子：",
+    today: "今天", tomorrow: "明天", past: "已過去",
     ageOld: "預報已過時：最新數據已是 {a} 天前，所以沒有今天的預報。請查閱香港天文台。",
     ageCur: "根據 {a} 天前的數據。",
     planOld: "要有今天的預報，才會自動問安。", planOn: "這天的自動問安時間：{s}。",
     planOff: "自動問安已關閉。請在設定中加入時間。",
     planIdle: "預報有酷熱天氣時，會自動開始問安。",
-    srcSample: "示範用的酷熱日樣本，並非真實預報。",
+    srcSample: "示範用的酷熱日樣本（包括室內曲線），並非真實預報。",
     srcModel: "模型預報，根據截至{d}的觀測數據。",
-    srcTail: "室外最高氣溫，香港天文台站。未連接室內感應器。",
+    srcTail: "室外：香港天文台站。",
+    srcIn: "室內：Hylas 家居模型。",
     srcNone: "執行 pipeline.py 以建立 demo/forecast.js，或使用上方的示範按鈕。",
+    wxIn: "{n}家中室內", wxOut: "室外 · 香港", wxOutSub: "室外 {c}°", wxNoIn: "室內預報需要家居感應器",
+    wxHot: "室內最熱 {a}:00 至 {b}:00，請開風扇或冷氣。", wxWarm: "室內偏熱。請拉上窗簾遮光，多喝水。",
+    wxFine: "室內舒適。", wxHotOut: "室外非常炎熱，家中可能更熱。", wxStrip: "全日室內溫度預測",
     logEmpty: "今天暫時沒有記錄。",
     lAskYou: "你請{n}報平安。", lAskAuto: "酷熱日自動問安：Hylas 請{n}報平安。",
     lOk: "{n}按了「我沒事」。", lHelp: "{n}按了「我需要幫助」。", lMiss: "{n}在 {w} 分鐘內沒有回覆。",
@@ -292,7 +419,7 @@ function applyPrefs() {
   $("langBtn").textContent = t("langBtn");
   if (!titleTimer) document.title = t("title");
   $("langBtn").lang = P.lang === "zh" ? "en" : "zh-HK";
-  $("langBtn").setAttribute("aria-label", t("langLabel"));
+  $("langBtn").setAttribute("aria-label", t("langLabel")); $("langBtn").title = t("langLabel");
   $("bigBtn").setAttribute("aria-label", t("bigLabel")); $("bigBtn").title = t("bigLabel");
   $("bigBtn").setAttribute("aria-pressed", P.big);
   $("setName").placeholder = T[P.lang].mum;
@@ -318,18 +445,30 @@ function log(k, v, kind) {
 }
 
 /* ---------- forecast ---------- */
+// Sample indoor curve for the demo button only: lags the outdoor peak, 29.3°C at 05:00 to 33.1°C at 17:00.
+const SAMPLE_IN = Array.from({length: 24}, (_, h) => +(31.2 + 1.9 * Math.cos((h - 17) / 24 * 2 * Math.PI)).toFixed(1));
+function indoorOf(F) {
+  const I = F && F.indoor;
+  if (!I || !Array.isArray(I.hours) || I.hours.length !== 24 || I.hours.some(x => typeof x !== "number")) return null;
+  return {hours: I.hours, max: I.max_c ?? Math.max(...I.hours)};
+}
 function forecast() {
-  if (S.heatOverride) return {date: dayKey(), asof: null, pred: 34.6, alertAt: 32, sample: true};
+  if (S.heatOverride) return {date: dayKey(), asof: null, pred: 34.6, alertAt: 32, sample: true,
+                              indoor: {hours: SAMPLE_IN, max: Math.max(...SAMPLE_IN)}};
   const F = window.FORECAST;
   if (!F) return null;
   const date = F.target || F.forecast_date, pred = F.pred ?? F.predicted_max_c, alertAt = F.alert_at ?? F.alert_at_c ?? 32;
   if (!date || pred == null) return null;
-  return {date, asof: F.asof || F.last_data_date || null, pred: Number(pred), alertAt: Number(alertAt)};
+  return {date, asof: F.asof || F.last_data_date || null, pred: Number(pred), alertAt: Number(alertAt), indoor: indoorOf(F)};
 }
 function ageDays(f) { return f && f.asof ? daysBetween(f.asof, dayKey()) : 0; }
 function current(f) { const d = f ? daysBetween(dayKey(), f.date) : -1; return d === 0 || d === 1; }
 function level(f) { return !f ? null : f.pred >= f.alertAt ? "bad" : f.pred >= f.alertAt - 2 ? "watch" : "ok"; }
-function hotToday() { const f = forecast(); return f && f.date === dayKey() && level(f) === "bad"; }
+function ilevel(c) { return c >= IN_BAD ? "bad" : c >= IN_WATCH ? "watch" : "ok"; }
+// Overall risk for the day: the worse of outdoor and indoor.
+function risk(f) { if (!f) return null; const a = level(f), b = f.indoor ? ilevel(f.indoor.max) : "ok", r = ["ok", "watch", "bad"];
+  return r[Math.max(r.indexOf(a), r.indexOf(b))]; }
+function hotToday() { const f = forecast(); return f && f.date === dayKey() && risk(f) === "bad"; }
 function slotList() { return S.slots.split(",").map(s => s.trim()).filter(s => /^\d{1,2}:\d{2}$/.test(s)); }
 
 /* ---------- check-in logic ---------- */
@@ -357,7 +496,8 @@ function tick() {
     alertFamily(t("stMiss"), t("aMissB", {t: hm(r.at)}));
     save(); return;
   }
-  if (hotToday()) {
+  // An open help or no-reply alert is never replaced by an automatic check-in.
+  if (hotToday() && !(r && (r.status === "help" || r.status === "missed"))) {
     const today = dayKey(), done = S.slotsDone[today] || [];
     for (const s of slotList()) {
       const [h, m] = s.split(":").map(Number), d = new Date(); d.setHours(h, m, 0, 0);
@@ -393,37 +533,46 @@ function beep() {
 function stopTitle() { clearInterval(titleTimer); titleTimer = null; document.title = t("title"); }
 
 /* ---------- render ---------- */
+const ICON = {
+  ok: '<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="m5 12.5 4.5 4.5L19 7.5"/></svg>',
+  wait: '<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"><circle cx="12" cy="12" r="8.5"/><path d="M12 7.5V12l3 2"/></svg>',
+  bad: '<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round"><path d="M12 6v8"/><circle cx="12" cy="18.5" r=".6" fill="currentColor"/></svg>',
+  idle: '<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M4 11.5 12 5l8 6.5V19a1 1 0 0 1-1 1h-4v-5h-6v5H5a1 1 0 0 1-1-1z"/></svg>',
+  phone: '<svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor"><path d="M6.6 10.8a15.1 15.1 0 0 0 6.6 6.6l2.2-2.2a1 1 0 0 1 1-.25 11.4 11.4 0 0 0 3.6.57 1 1 0 0 1 1 1V20a1 1 0 0 1-1 1A17 17 0 0 1 3 4a1 1 0 0 1 1-1h3.5a1 1 0 0 1 1 1c0 1.25.2 2.46.57 3.6a1 1 0 0 1-.25 1z"/></svg>',
+};
 function tel(n) { return "tel:" + n.replace(/[^\d+]/g, ""); }
 function callButtons() {
-  let h = S.phone ? `<a class="btn danger" href="${tel(S.phone)}">${esc(t("call"))}</a>` :
-                    `<button class="btn danger" data-act="settings">${esc(t("addNum"))}</button>`;
-  if (S.backup) h += `<a class="btn" href="${tel(S.backup)}">${esc(t("callBackup"))}</a>`;
+  let h = S.phone ? `<a class="btn call" href="${tel(S.phone)}">${ICON.phone}${esc(t("call"))}</a>` :
+                    `<button class="btn call" data-act="settings">${esc(t("addNum"))}</button>`;
+  if (S.backup) h += `<a class="btn" href="${tel(S.backup)}">${ICON.phone}${esc(t("callBackup"))}</a>`;
   return h;
 }
 function esc(s) { return String(s).replace(/[&<>"]/g, c => ({"&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;"}[c])); }
-const big = (k, v) => `<p class="big">${esc(t(k, v))}</p>`, para = (k, v) => `<p>${esc(t(k, v))}</p>`;
+const head = (ico, k, v) => `<div class="ico">${ICON[ico]}</div><p class="big">${esc(t(k, v))}</p>`;
+const para = (k, v) => `<p>${esc(t(k, v))}</p>`;
 
 function renderFamily() {
   const r = S.request, now = Date.now(), st = $("status");
   $("fTitle").textContent = who();
+  $("fAvatar").textContent = [...who()][0] || "?";
   let cls = "", h;
   if (r && r.status === "waiting") {
     const left = Math.max(0, Math.ceil((r.due - now) / 1000));
     cls = "waiting";
-    h = big("stWait") + para("stWaitP", {t: hm(r.at), left: Math.floor(left / 60) + ":" + pad(left % 60)}) +
+    h = head("wait", "stWait") + para("stWaitP", {t: hm(r.at), left: Math.floor(left / 60) + ":" + pad(left % 60)}) +
         `<div class="row"><button class="btn" data-act="cancel">${esc(t("cancel"))}</button></div>`;
   } else if (r && r.status === "missed") {
     cls = "bad";
-    h = big("stMiss") + para("stMissP", {t: hm(r.at), w: S.windowMin}) +
+    h = head("bad", "stMiss") + para("stMissP", {t: hm(r.at), w: S.windowMin}) +
         `<div class="row">${callButtons()}<button class="btn" data-act="resolve">${esc(t("reached"))}</button></div>`;
   } else if (r && r.status === "help") {
     cls = "bad";
-    h = big("stHelp") + para("stHelpP", {t: hm(r.answeredAt)}) +
+    h = head("bad", "stHelp") + para("stHelpP", {t: hm(r.answeredAt)}) +
         `<div class="row">${callButtons()}<button class="btn" data-act="resolve">${esc(t("reached"))}</button></div>`;
   } else if (S.lastOk && dayKey(S.lastOk) === dayKey()) {
-    h = big("stOk") + para("stOkP", {t: hm(S.lastOk)});
+    cls = "ok"; h = head("ok", "stOk") + para("stOkP", {t: hm(S.lastOk)});
   } else {
-    h = big("stNone") + para("stNoneP");
+    h = head("idle", "stNone") + para("stNoneP");
   }
   st.className = cls; if (st.dataset.h !== h) { st.innerHTML = h; st.dataset.h = h; }
   if (!r || r.status === "ok" || r.status === "waiting") { if (titleTimer) stopTitle(); }
@@ -432,43 +581,78 @@ function renderFamily() {
   $("checkNow").disabled = waiting;
   $("checkNow").textContent = waiting ? t("sent") : t("checkNow");
 
-  const f = forecast(), lv = level(f);
-  if (!f) {
-    $("hDeg").textContent = "–"; $("hLvl").textContent = t("noFc"); $("hLvl").className = "lvl";
-    $("hDate").textContent = ""; $("hPlan").textContent = ""; $("hAge").hidden = true; $("heat").classList.remove("stale");
-    $("hSrc").textContent = t("srcNone");
-  } else {
-    $("hDeg").textContent = f.pred.toFixed(0) + "°";
-    $("hLvl").className = "lvl " + lv;
-    $("hLvl").textContent = t("lv" + lv);
-    const ahead = daysBetween(dayKey(), f.date);
-    $("hDate").textContent = (ahead === 0 ? t("today") : ahead === 1 ? t("tomorrow") : ahead < 0 ? t("past") : "") + longDate(f.date, locale());
-    $("heat").classList.toggle("stale", !current(f));
-    const age = ageDays(f);
-    $("hAge").hidden = age < 2;
-    $("hAge").textContent = t(current(f) ? "ageCur" : "ageOld", {a: age});
-    $("hPlan").textContent = !current(f) ? t("planOld")
-      : lv === "bad" ? (slotList().length ? t("planOn", {s: slotList().join(", ")}) : t("planOff"))
-      : t("planIdle");
-    $("hSrc").textContent = (f.sample ? t("srcSample") : t("srcModel", {d: longDate(f.asof || f.date, locale())})) + t("srcTail");
-  }
+  renderHeat();
 
   const L = S.log.filter(e => dayKey(e.t) === dayKey());
-  $("log").innerHTML = L.length ? L.map(e => `<li><time>${hm(e.t)}</time><span>${esc(e.k ? t(e.k, e.v) : e.text)}</span></li>`).join("")
+  $("log").innerHTML = L.length ? L.map(e => `<li class="${esc(e.kind || "")}"><time>${hm(e.t)}</time><span>${esc(e.k ? t(e.k, e.v) : e.text)}</span></li>`).join("")
                                 : `<li><time></time><span>${esc(t("logEmpty"))}</span></li>`;
 }
 
+/* ---------- heat card (weather-app style) ---------- */
+// Hours shown in the strip: daytime and evening, when heat matters and people are awake.
+const STRIP = [6, 9, 12, 15, 18, 21, 23];
+function hotSpan(hrs) {  // first and last hour at or above IN_BAD
+  const hot = hrs.map((c, h) => c >= IN_BAD ? h : -1).filter(h => h >= 0);
+  return hot.length ? [hot[0], hot[hot.length - 1] + 1] : null;
+}
+function renderHeat() {
+  const f = forecast(), card = $("heatCard"), sig = JSON.stringify([f, P.lang, new Date().getHours(), S.slots]);
+  if (card.dataset.sig === sig) return; card.dataset.sig = sig;
+  if (!f) {
+    card.className = "wx none";
+    $("wxWhere").textContent = t("hHeat"); $("hDate").textContent = "";
+    $("wxDeg").textContent = "–"; $("wxLvl").textContent = t("noFc"); $("wxSub").textContent = "";
+    $("wxHint").textContent = t("srcNone"); $("wxHours").hidden = true;
+    $("hAge").hidden = true; $("hPlan").textContent = ""; $("hSrc").textContent = "";
+    return;
+  }
+  const I = f.indoor, main = I ? I.max : f.pred, lv = I ? ilevel(I.max) : level(f), rk = risk(f);
+  card.className = "wx " + rk + (current(f) ? "" : " stale");
+  $("wxWhere").textContent = I ? t("wxIn") : t("wxOut");
+  const ahead = daysBetween(dayKey(), f.date);
+  $("hDate").textContent = (ahead === 0 ? t("today") + " · " : ahead === 1 ? t("tomorrow") + " · " : ahead < 0 ? t("past") + " · " : "") + shortDate(f.date, locale());
+  $("wxDeg").textContent = main.toFixed(0) + "°";
+  $("wxLvl").textContent = t("lv" + lv);
+  $("wxSub").textContent = I ? t("wxOutSub", {c: f.pred.toFixed(0)}) : t("wxNoIn");
+  let hint = "";
+  if (I) { const sp = hotSpan(I.hours); hint = sp ? t("wxHot", {a: pad(sp[0]), b: pad(sp[1] % 24)}) : lv === "watch" ? t("wxWarm") : t("wxFine"); }
+  else hint = rk === "bad" ? t("wxHotOut") : "";
+  $("wxHint").textContent = hint;
+  if (I) {
+    const nowH = new Date().getHours(), lo = Math.min(...I.hours) - 1, hi = Math.max(...I.hours, IN_BAD + 1);
+    $("wxHours").innerHTML = STRIP.map(h => { const c = I.hours[h], pc = Math.round(20 + 80 * (c - lo) / (hi - lo));
+      return `<li class="${ilevel(c)}${f.date === dayKey() && nowH >= h && nowH < h + 3 ? " now" : ""}"><span>${pad(h)}:00</span><span class="bar"><i style="height:${pc}%"></i></span><b>${c.toFixed(0)}°</b></li>`; }).join("");
+    $("wxHours").setAttribute("aria-label", t("wxStrip"));
+    $("wxHours").hidden = false;
+  } else $("wxHours").hidden = true;
+  const age = ageDays(f);
+  $("hAge").hidden = age < 2;
+  $("hAge").textContent = t(current(f) ? "ageCur" : "ageOld", {a: age});
+  $("hPlan").textContent = !current(f) ? t("planOld")
+    : rk === "bad" ? (slotList().length ? t("planOn", {s: slotList().join(", ")}) : t("planOff"))
+    : t("planIdle");
+  $("hSrc").textContent = f.sample ? t("srcSample")
+    : t("srcModel", {d: longDate(f.asof || f.date, locale())}) + t("srcTail") + (I ? t("srcIn") : "");
+}
+
 function renderElder() {
-  const now = new Date(), r = S.request, f = forecast(), lv = level(f);
+  const now = new Date(), r = S.request, f = forecast(), rk = risk(f);
   $("eClock").textContent = hm(now);
   $("eDate").textContent = longDate(dayKey(), "zh-HK") + " · " + longDate(dayKey());
+  const ein = $("eIn");
+  if (f && f.indoor && f.date === dayKey()) {
+    const c = f.indoor.hours[now.getHours()], il = ilevel(c);
+    ein.hidden = false; ein.className = "indoor " + il;
+    const h = `<span class="zh" lang="zh-HK">家中現在約</span><span class="t">${c.toFixed(0)}°</span><span class="en">Indoors now (forecast)</span>`;
+    if (ein.dataset.h !== h) { ein.innerHTML = h; ein.dataset.h = h; }
+  } else ein.hidden = true;
   const asking = r && r.status === "waiting";
   $("elder").classList.toggle("asking", !!asking);
   const m = $("eMsg");
   let cls = "msg", h;
   if (asking) { cls += " ask"; h = `<span class="zh" lang="zh-HK">家人想知道你是否安好</span><span class="en">Your family is checking on you. Please press the green button.</span>`; }
-  else if (r && r.status === "help" ) { h = `<span class="zh" lang="zh-HK">已通知家人，他們會盡快聯絡你</span><span class="en">Your family has been told. They will contact you soon.</span>`; }
-  else if (f && lv === "bad" && current(f)) {
+  else if (r && r.status === "help") { cls += " told"; h = `<span class="zh" lang="zh-HK">已通知家人，他們會盡快聯絡你。如有緊急情況，請致電 999。</span><span class="en">Your family has been told and will contact you soon. In an emergency, call 999.</span>`; }
+  else if (f && rk === "bad" && current(f)) {
     cls += " hot";
     const when = f.date === dayKey() ? ["今天", "Today"] : ["明天", "Tomorrow"];
     h = `<span class="zh" lang="zh-HK">${when[0]}非常炎熱。請多喝水，留在陰涼地方，開風扇或冷氣。</span><span class="en">${when[1]} will be very hot. Drink water, stay somewhere cool, use a fan or air conditioning.</span>`;
