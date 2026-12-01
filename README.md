@@ -470,6 +470,8 @@ To show the two screens on separate tabs, open `demo/index.html?view=family` and
 
 Pitch script that takes about a minute: **Make today very hot**, **Check on Mum now**, wait out the 1-minute window, and show the red alert and the call button. Then **Check on Mum now** again and press **I'm OK** on the home screen.
 
+**Landing page.** `index.html` at the repo root is a product page for GitHub Pages: a hero with the live family app, then the phone and home screen side by side (both live and synced), features, and how the forecast works. It embeds `demo/index.html?view=family&sample=hot` and `?view=home&sample=hot`; `?sample=hot` (or `mild`) starts the demo with the sample family and a sample day, once.
+
 ## B.3 How the forecast gets in
 
 The page loads `demo/forecast.js` written by `pipeline.py` (Part A, Section 9). It reads either field set: `target`, `pred`, `alert_at`, `asof` (what `pipeline.py` writes today) or `forecast_date`, `predicted_max_c`, `alert_at_c`, `last_data_date` (the contract in Section 9). If the file is missing, the page says so and the check-in flow still works.
@@ -500,7 +502,9 @@ The heat forecast on Today is a weather-app style card:
 - **One plain sentence**, for example "Hottest indoors 13:00 to 22:00. Fan or air conditioning on."
 - **Hourly row** (06:00 to 23:00), current slot underlined.
 
-The home screen shows "Indoors now" in the top corner when there is an indoor forecast for today.
+**Home screen (tablet):** the top third is a drawn sky in the day's heat colour with a big clock, the indoor temperature and the voice button, and the day's heat in one word ("今天酷熱 / Very hot"). Below it, one short message with a big icon (hot day, check-in request, reminder, help sent, checked in), the big green **我沒事 I'm OK** button and the **我需要幫助 I need help** button.
+
+**Today tab** is kept short: status, last and next check-in, the check button, the heat card, the last three log entries (tap to show all), and the forecast notes and accuracy folded into "About this forecast".
 
 **Indoor forecast (planned field, `ai` branch).** `pipeline.py` does not write this yet. The page reads it when present:
 
@@ -571,3 +575,5 @@ Both choices are saved on that device only, so the family's phone and the older 
 - Family account with members and roles, first-run setup with consent, home profile, privacy and delete (B.5).
 - Week view (B.6), hot-day reminders and Cantonese voice on the home screen (B.7).
 - Forecast colour now follows the actual temperature, with a drawn Hong Kong scene in the card (B.4). New demo buttons: Sample family, Make today mild, Show a reminder, Fill a sample week.
+- Redesigned the home screen (drawn sky, short messages with icons, bigger buttons) and cut the text on the Today tab and in setup.
+- Added the landing page `index.html` for GitHub Pages.
