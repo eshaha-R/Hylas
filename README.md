@@ -105,7 +105,7 @@ data/
    ```
    python pipeline.py
    ```
-   It prints which file became which variable and the first date of each variable, picks a model on the validation years (2021 to 2023), reports it once on the test years (2024 onwards), and writes `demo/forecast.js` and `reports/model_report.html`. Runs in about 30 seconds, most of it the hyperparameter search.
+   It prints which file became which variable and the first date of each variable, picks a model on the validation years (2021 to 2023), reports it once on the test years (2024 onwards), and writes `demo/forecast.js` and `reports/model_report.html`. Runs in about 45 seconds, most of it the hyperparameter search.
 4. Open the demo page in a browser (see [Section 12](#12-known-inconsistencies-in-this-repository) for which `index.html` and folder).
 
 ### Google Colab
@@ -232,7 +232,9 @@ All features use only data available at the end of day $t$. Do not add anything 
 | Ridge | Linear regression with L2 penalty (scikit-learn `Ridge`, `alpha` tuned) | Simple, stable, interpretable |
 | Boosting | scikit-learn `HistGradientBoostingRegressor`, settings tuned (see 7.5), `random_state=0`, `early_stopping=False` | Captures non-linear effects |
 
-Early stopping is off on purpose: with more than 10,000 rows scikit-learn turns it on by default and holds out a *random* 10% of training days, which mixes time. The number of trees is tuned instead.
+| Neural network (`ann`) | scikit-learn `MLPRegressor` (multilayer perceptron, ReLU, Adam) on standardised features, settings tuned (see 7.5), `early_stopping=False` | Comparison only: not eligible for the live forecast (see 7.7) |
+
+Early stopping is off on purpose for boosting and the network: with more than 10,000 rows scikit-learn turns it on by default and holds out a *random* 10% of training days, which mixes time. The number of trees (boosting) and training epochs (network) are tuned instead.
 
 ### 7.2 Split
 
@@ -271,14 +273,16 @@ Also printed: MAE restricted to May to October (`mae_may_oct`), when alerts matt
 
 ### 7.4 Current results
 
-Data to 2026-10-31, test period 2024-01-01 to 2026-10-30 (1,034 days, 142 very hot days). Validation chose tuned boosting (validation MAE 1.388 vs Ridge 1.451 °C).
+Data to 2026-10-31, test period 2024-01-01 to 2026-10-30 (1,034 days, 142 very hot days). Validation MAE: network 1.385, boosting 1.388, Ridge 1.451 °C. The live forecast uses boosting, chosen among `LIVE_CANDIDATES` (Ridge, boosting).
 
 | Test | MAE °C | RMSE °C | Skill vs persistence | MAE May–Oct | Hit rate | False alarm ratio | CSI | Hits / false alarms / misses |
 |---|---|---|---|---|---|---|---|---|
 | Persistence | 1.60 | 2.10 | 0 | 1.37 | 0.82 | 0.50 | 0.45 | 116 / 118 / 26 |
 | Ridge (tuned) | 1.46 | 1.86 | 0.09 | 1.35 | 0.73 | 0.42 | 0.48 | 103 / 75 / 39 |
 | **Boosting (tuned)** | **1.42** | **1.80** | **0.11** | **1.29** | 0.70 | 0.37 | 0.50 | 100 / 59 / 42 |
+| Neural network (tuned) | 1.42 | 1.80 | 0.11 | 1.33 | 0.61 | 0.37 | 0.45 | 87 / 51 / 55 |
 | Boosting (default settings) | 1.43 | 1.81 | 0.11 | 1.29 | 0.69 | 0.37 | 0.49 | 98 / 58 / 44 |
+| Neural network (default settings) | 1.44 | 1.84 | 0.10 | 1.34 | 0.67 | 0.35 | 0.49 | 95 / 52 / 47 |
 
 The model beats persistence on error, but at `ALERT_AT = 32` it misses 42 of 142 very hot days. The threshold sweep on the test years shows 31.5 would catch 85% with a false alarm ratio of 0.45. Do not change `ALERT_AT` from the test numbers: pick it on the validation years.
 
@@ -290,12 +294,21 @@ The model beats persistence on error, but at `ALERT_AT = 32` it misses 42 of 142
 |---|---|---|
 | Ridge | `alpha` 0.1, 1, 10, 100, 1000 | 0.1 |
 | Boosting | `learning_rate` 0.02, 0.05, 0.1 × `max_iter` 200, 500 × `max_leaf_nodes` 15, 31 × `min_samples_leaf` 20, 80 × `l2_regularization` 0, 1 (48 settings) | 0.05, 500, 15, 80, 0 |
+| Neural network | `hidden_layer_sizes` (32), (64), (64, 32) × `alpha` 0.1, 1, 3 × `max_iter` (epochs) 50, 200 (18 settings) | (64), 0.1, 50 |
+
+Larger networks and weak regularisation overfit (validation MAE up to 1.50 °C in a trial run), so the grid favours small, strongly regularised networks.
 
 Tuning lowered validation MAE from 1.454 (worst setting) to 1.388 °C, but test MAE only from 1.429 to 1.424 °C (very hot days caught 98 → 100). The features, not the settings, limit accuracy now.
 
 ### 7.6 Visual report
 
-`reports/model_report.html` is a single static page (no server; works from `file://`, light and dark mode) with: headline numbers; predicted vs actual by year; predicted vs actual scatter split into caught / missed / false alarms; hit rate and false alarm ratio against alert level; error distribution; error by month against persistence; every tuning setting's validation error; and the full metric table. Hover any chart for exact values.
+`reports/model_report.html` is a single static page (no server; works from `file://`, light and dark mode) comparing boosting, the neural network and persistence: head-to-head table; predicted vs actual by year (models toggle on and off); hit rate against false alarm ratio as the alert level moves; every test day split into caught / missed / false alarms, per model; error by month; error distribution; every tuning setting's validation error; and the full metric table. Hover any chart for exact values. Each model keeps one colour throughout.
+
+### 7.7 Decision trees vs neural network
+
+On the test years the two are a tie on average error (network 1.419, boosting 1.424 °C). The network's result also depends on its random starting weights: over `ANN_SEEDS = 5` starts its test MAE ranged 1.381 to 1.419 °C, so differences under about 0.04 °C are noise. Where they differ, boosting is better for this product: lower error in May to October (1.29 vs 1.33 °C) and more very hot days caught at `ALERT_AT` (100 vs 87 of 142, CSI 0.50 vs 0.45).
+
+So the network is trained and reported but kept out of `LIVE_CANDIDATES`. The plain "lowest validation MAE" rule would have picked it by 0.003 °C. To make it eligible, add `"ann"` to `LIVE_CANDIDATES`; better first: average several seeds into one prediction, and choose the live model on validation hit rate as well as MAE.
 ---
 
 ## 8. Alert logic
