@@ -68,15 +68,18 @@ Hylas/
 └── Demo/              demo folder (capital D; see Section 12)
 ```
 
-Created locally and **not** committed:
+Written by `pipeline.py` and committed so the family app on `ui` can use it:
+
+```
+demo/forecast.js       latest forecast, test metrics and day-by-day replay of the test years
+```
+
+Created locally and **not** committed (listed in `.gitignore`):
 
 ```
 data/
-└── raw/               HKO daily CSV files from data.gov.hk (you download these)
-demo/forecast.js       written by pipeline.py (path as given in the original README)
+└── raw/               HKO daily CSV files (copy them from the DATA-1.0--initial branch, see Quick start)
 ```
-
-`data/raw/` should stay out of git. Add it to `.gitignore` if that file does not exist yet.
 
 ---
 
@@ -84,7 +87,13 @@ demo/forecast.js       written by pipeline.py (path as given in the original REA
 
 ### Local
 
-1. Download the HKO daily CSV files listed in [Section 4](#4-data) from data.gov.hk and put them in `data/raw/`. Use the "All Year" files. Add the "Current Year" files to top up the most recent months.
+1. Put the HKO daily CSV files listed in [Section 4](#4-data) in `data/raw/`. The team keeps a copy on the `DATA-1.0--initial` branch:
+   ```
+   git fetch origin DATA-1.0--initial
+   mkdir -p data/raw
+   for f in $(git ls-tree --name-only origin/DATA-1.0--initial | grep csv); do git show origin/DATA-1.0--initial:$f > data/raw/$f; done
+   ```
+   To refresh, download the "All Year" files from data.gov.hk (and "Current Year" files to top up recent months).
 2. Install dependencies:
    ```
    pip install -r requirements.txt
@@ -93,7 +102,7 @@ demo/forecast.js       written by pipeline.py (path as given in the original REA
    ```
    python pipeline.py
    ```
-   It prints which file became which variable and the first date of each variable, compares the three models on the last two years, and writes `demo/forecast.js`.
+   It prints which file became which variable and the first date of each variable, picks a model on the validation years (2021 to 2023), reports it once on the test years (2024 onwards), and writes `demo/forecast.js`. Runs in about 5 seconds.
 4. Open the demo page in a browser (see [Section 12](#12-known-inconsistencies-in-this-repository) for which `index.html` and folder).
 
 ### Google Colab
@@ -127,17 +136,20 @@ The daily files are updated about monthly, not daily. **[unverified: check the u
 
 ### 4.2 Variables used
 
-| Variable | Station | Notes |
-|---|---|---|
-| Daily maximum temperature | HKO headquarters | Also the forecast target (next day) |
-| Daily mean temperature | HKO headquarters | |
-| Daily minimum temperature | HKO headquarters | |
-| Mean relative humidity | HKO headquarters **[confirm in code]** | |
-| Mean pressure | HKO headquarters **[confirm in code]** | Also used for day-on-day pressure change |
-| Cloud amount | HKO headquarters **[confirm in code]** | |
-| Total rainfall | HKO headquarters **[confirm in code]** | |
-| Mean wind speed | **[confirm in code: station]** | |
-| Global solar radiation | King's Park | Not measured at HKO headquarters |
+Files on the `DATA-1.0--initial` branch, all ending 2026-10-31:
+
+| Variable (column) | File | Station | Starts |
+|---|---|---|---|
+| Daily maximum temperature (`tmax`) | `CLMMAXT_HKO_.csv` | HKO headquarters | 1884. Also the forecast target (next day) |
+| Mean pressure (`pres`) | `daily_HKO_MSLP_ALL.csv` | HKO headquarters | 1884. Also used for day-on-day pressure change |
+| Total rainfall (`rain`) | `daily_HKO_RF_ALL.csv` | HKO headquarters | 1884 |
+| Mean relative humidity (`humi`) | `daily_HKO_RH_ALL.csv` | HKO headquarters | 1947 |
+| Mean cloud amount (`cloud`) | `daily_HKO_CLD_ALL.csv` | HKO headquarters | 1949 |
+| Bright sunshine (`sun`) | `daily_KP_SUN_ALL.csv` | King's Park | 1961 |
+| Global solar radiation (`solar`) | `daily_KP_GSR_ALL.csv` | King's Park | 1978 |
+| Mean wind speed (`wind`) | `daily_KP_WSPD_ALL.csv` | King's Park | 1992-07, so training starts 1992-07-01 |
+
+There are no daily minimum or mean temperature files yet. The code would pick them up as `tmin` and `tmean` if added.
 
 ### 4.3 Files deliberately ignored
 
@@ -145,15 +157,16 @@ Files for heat index, dew point, wet bulb temperature, UV index, sea temperature
 
 ### 4.4 How files are matched to variables
 
-The pipeline recognises each CSV and maps it to a variable, then prints the mapping. **[confirm in code: whether matching is by filename pattern or by header text, and what happens to an unrecognised file]**. Always read that printout after adding or renaming files.
+The pipeline maps each CSV to a variable by keywords in its file name (`RULES` and `EXCLUDE` in `pipeline.py`, matching both words like `rain` and HKO codes like `RF`, `RH`, `MSLP`, `GSR`, `WSPD`). An unrecognised file is printed as `IGNORED` and skipped. Always read that printout after adding or renaming files.
 
 ### 4.5 File format to expect
 
-HKO daily CSVs typically have a few header lines of title text (often in both Chinese and English), then columns for year, month, day, value and a data-completeness flag, and footer remarks. **[unverified: confirm the exact header row count, column names and flag codes against a downloaded file]**. Specific things to handle:
+Checked against the files on `DATA-1.0--initial`: two title lines (Chinese, then English), a header `年/Year,月/Month,日/Day,數值/Value,數據完整性/data Completeness`, data rows, then footer remarks. The reader keeps any line starting `year,month,day,` and ignores the rest.
 
-- Missing values appear as `***` or blank. **[unverified]**
-- Rainfall can be recorded as `Trace` for amounts below the measurable minimum. **[unverified: confirm the exact token and decide whether to map it to 0 or a small value]**
-- The completeness flag marks days computed from incomplete data. **[confirm in code: whether these rows are kept]**
+- Missing values are `***` and become NaN.
+- Rainfall below 0.05 mm is `Trace` and becomes 0.
+- The completeness flag is `C` (complete) or `#` (incomplete). `#` rows are kept; they are rare except for King's Park wind (about 800 days).
+- Feature gaps of up to 3 days are filled forward (never from later days). Days with a missing observed maximum are never used as a target.
 
 ### 4.6 Variable start dates
 
@@ -163,20 +176,14 @@ Variables begin in different years. The training window starts when the **latest
 
 ## 5. Pipeline, step by step
 
-The order below is inferred from the original README. **[confirm in code: function names and exact order]**
+Functions in `pipeline.py`, in the order `main()` uses them:
 
-1. **Load.** Read every CSV in `data/raw/`, parse dates, and coerce values to numbers.
-2. **Merge flavours.** For each variable, combine the All Year and Current Year files and drop duplicate dates.
-3. **Join.** Join all variables on date into one daily table.
-4. **Trim.** Start the table at the latest variable start date. Print each variable's start date.
-5. **Climatology.** Compute the seasonal average maximum temperature for each day of the year.
-6. **Target.** Next-day maximum temperature minus that seasonal average (an anomaly).
-7. **Features.** Lags 0, 1 and 2 of each variable, pressure change and day of year (see [Section 6](#6-target-and-features)).
-8. **Split.** Last 730 days are the test set. Everything before is training.
-9. **Fit and compare.** Persistence, Ridge regression and gradient boosting.
-10. **Select.** Pick the better model on the test set (see the caveat in [Section 11](#11-known-limits)).
-11. **Forecast.** Predict the day after the last date in the data, add the seasonal average back, and compare to `ALERT_AT`.
-12. **Export.** Write `demo/forecast.js`.
+1. **Load** (`load`, `read_csv`). Read every CSV in `data/raw/`, map it to a variable, merge files for the same variable (later file wins on duplicate dates), join on date, and start the table at the latest variable start date (1992-07-01, set by wind speed).
+2. **Design** (`design`, `climatology`, `features`). Seasonal average from the fitting period only, target = next-day maximum minus seasonal average, features as in [Section 6](#6-target-and-features).
+3. **Select** (`run`, `table`). Fit Ridge and boosting on 1992-07 to 2020, score them and persistence on 2021 to 2023 (validation). The lower validation MAE wins.
+4. **Test** (`run`, `table`). Refit on 1992-07 to 2023 and score all three on 2024-01-01 to the end of the data. Reported once; nothing is chosen on these numbers. Also prints a sweep of alert thresholds on the test years, for information only.
+5. **Forecast.** Refit the chosen model on all data, predict the day after the last date, add the seasonal average back, and compare to `ALERT_AT`.
+6. **Export.** Write `demo/forecast.js`.
 
 ---
 
@@ -196,18 +203,16 @@ $$
 \hat{T}^{\max}_{t+1} = \hat{y}_t + \overline{T}^{\max}_{\mathrm{doy}(t+1)}
 $$
 
-**[confirm in code]**
-- How the seasonal average is computed: a raw day-of-year mean, a smoothed curve (rolling window or harmonics), or something else.
-- Whether it is computed **on training data only**. If it uses the test years, that is mild leakage and should be fixed.
-- How 29 February is handled.
+The seasonal average is the mean maximum for each day of year (1 to 366), smoothed with a 31-day centred window that wraps around the new year. It is computed **only from the period the model is fitted on** (before 2021 for validation, before 2024 for test). Day of year is used as is, so in leap years dates after 28 February are one slot off; on a 31-day smoothed curve that difference is negligible.
 
 ### 6.2 Features
 
 For each variable $v$ and lag $k \in \{0, 1, 2\}$: $v_{t-k}$ (today, yesterday and the day before).
 
 Plus:
-- **Pressure change:** $p_t - p_{t-1}$ **[confirm in code: one-day difference, or another span]**
-- **Day of year:** **[confirm in code: raw integer or sine and cosine encoding]**. Sine and cosine is preferred because it keeps 31 December next to 1 January.
+- **Pressure change:** $p_t - p_{t-1}$ (one day).
+- **Day of year:** sine and cosine encoding, so 31 December sits next to 1 January.
+- **Today's anomaly** (`anom0`): today's maximum minus the seasonal average, and its **7-day trailing mean** (`anom7`).
 
 All features use only data available at the end of day $t$. Do not add anything measured on day $t+1$.
 
@@ -219,17 +224,25 @@ All features use only data available at the end of day $t$. Do not add anything 
 
 | Model | Description | Role |
 |---|---|---|
-| Persistence | Tomorrow's max equals today's max (equivalently, today's anomaly carried forward **[confirm in code]**) | Baseline. Any model must beat it to be worth using. |
+| Persistence | Tomorrow's max equals today's max | Baseline. Any model must beat it to be worth using. |
 | Ridge | Linear regression with L2 penalty | Simple, stable, interpretable |
-| Boosting | Gradient-boosted trees **[confirm in code: scikit-learn `GradientBoostingRegressor`, `HistGradientBoostingRegressor`, or XGBoost/LightGBM]** | Captures non-linear effects |
+| Boosting | scikit-learn `HistGradientBoostingRegressor` (300 iterations, learning rate 0.05, `random_state=0`) | Captures non-linear effects |
 
 ### 7.2 Split
 
-Time-based, not random. The last 730 days (about two years) are the test set. Random splits would leak information between neighbouring days and inflate scores.
+By calendar year, not random. Earlier years train the model, recent years test it:
+
+| Set | Dates | Used for |
+|---|---|---|
+| Train | 1992-07-01 to 2020-12-31 | Fitting, seasonal average |
+| Validation | 2021-01-01 to 2023-12-31 | Choosing between Ridge and boosting |
+| Test | 2024-01-01 to end of data (2026-10-30 as target dates allow) | Reported once, after refitting on train + validation |
+
+The boundaries are `VAL_START` and `TEST_START` at the top of `pipeline.py`. Random splits would leak information between neighbouring days and inflate scores.
 
 ### 7.3 Metrics
 
-**[confirm in code: which metrics are printed today]**. The set below is what the project should report. Items not yet printed by the script are worth adding.
+The script prints all of these for validation and test, for every model.
 
 Temperature accuracy, in °C on the test set:
 - **MAE** (mean absolute error), the headline number.
@@ -248,7 +261,19 @@ Very hot day detection, treating "observed max of 33°C or more" as the event an
 - **Critical success index:** $a / (a + b + c)$.
 - Report the counts $a, b, c, d$ as well as the ratios, because very hot days are rare outside summer and small counts make ratios noisy.
 
-Also useful: MAE restricted to May to October, when alerts matter.
+Also printed: MAE restricted to May to October (`mae_may_oct`), when alerts matter.
+
+### 7.4 Current results
+
+Data to 2026-10-31, test period 2024-01-01 to 2026-10-30 (1,034 days, 142 very hot days). Validation chose boosting (MAE 1.43 vs Ridge 1.45 °C).
+
+| Test | MAE °C | RMSE °C | Skill vs persistence | MAE May–Oct | Hit rate | False alarm ratio | CSI | Hits / false alarms / misses |
+|---|---|---|---|---|---|---|---|---|
+| Persistence | 1.60 | 2.10 | 0 | 1.37 | 0.82 | 0.50 | 0.45 | 116 / 118 / 26 |
+| Ridge | 1.46 | 1.86 | 0.09 | 1.35 | 0.73 | 0.42 | 0.48 | 103 / 75 / 39 |
+| **Boosting** | **1.42** | **1.80** | **0.11** | **1.29** | 0.65 | 0.37 | 0.47 | 92 / 53 / 50 |
+
+The model beats persistence on error, but at `ALERT_AT = 32` it misses 50 of 142 very hot days. The threshold sweep on the test years shows 31.5 would catch 87% with a false alarm ratio of 0.43. Do not change `ALERT_AT` from the test numbers: pick it on the validation years.
 
 ---
 
@@ -261,7 +286,7 @@ Also useful: MAE restricted to May to October, when alerts matter.
 
 The one-degree margin is deliberate. It trades more false alarms for fewer missed hot days, because a missed hot day costs more for older people than an unnecessary warning.
 
-`ALERT_AT` is defined in `pipeline.py` **[confirm in code: as a module-level constant]**. If you change it, re-run the pipeline and report the new hit rate and false alarm ratio, not just MAE.
+`ALERT_AT` is a module-level constant near the top of `pipeline.py`. If you change it, re-run the pipeline and report the new hit rate and false alarm ratio, not just MAE.
 
 Do not confuse the 33°C climatological definition with HKO's **Very Hot Weather Warning**. The warning is issued by forecasters using their own judgement and criteria, not by a fixed 33°C rule. **[unverified: read HKO's page on the Very Hot Weather Warning before quoting how it is issued]**
 
@@ -271,25 +296,28 @@ Do not confuse the 33°C climatological definition with HKO's **Very Hot Weather
 
 `pipeline.py` writes `demo/forecast.js`, which the demo page loads with a plain `<script>` tag. Using a `.js` file rather than `.json` lets the page work when opened straight from disk (`file://`), where browsers block `fetch` of local JSON.
 
-**[confirm in code: the actual variable name and fields]**. The intended contract is:
+The file sets `window.FORECAST` (one line of JSON). Fields as written today:
 
 ```js
 // Generated by pipeline.py. Do not edit by hand.
-const FORECAST = {
-  generated_at: "2026-11-30T12:00:00+08:00", // when the pipeline ran
-  last_data_date: "2026-10-31",             // last day of observed data
-  forecast_date: "2026-11-01",              // the day being forecast
-  predicted_max_c: 27.4,                    // predicted maximum temperature
-  seasonal_avg_max_c: 26.8,                 // climatology for forecast_date
-  alert_at_c: 32,                           // ALERT_AT
-  very_hot_threshold_c: 33,
-  alert: false,                             // predicted_max_c >= alert_at_c
-  model: "ridge",                           // selected model
-  test_metrics: { mae_c: 1.1, rmse_c: 1.4, pod: 0.8, far: 0.3 } // example values only
+window.FORECAST = {
+  asof: "2026-10-31",        // last day of observed data
+  target: "2026-11-01",      // the day being forecast
+  pred: 28.9,                // predicted maximum temperature, °C
+  alert_at: 32.0,            // ALERT_AT
+  very_hot_at: 33.0,         // very hot day threshold
+  alert: false,              // pred >= alert_at
+  model: "boost",            // model chosen on the validation years
+  test_from: "2024-01-01", test_to: "2026-10-30",   // test period (dates of the "today" side)
+  persistence_mae: 1.602,    // baseline on the same test days
+  mae: 1.423, rmse: 1.804, skill: 0.112, mae_may_oct: 1.293,   // test metrics of the chosen model
+  recall: 0.648, false: 0.366, csi: 0.472,                    // hit rate, false alarm ratio, CSI
+  hits: 92, false_alarms: 53, misses: 50, correct_neg: 839, hot_days: 142,
+  replay: [{ d: "2024-01-02", p: 20.6, a: 20.5 }, ...]       // every test day: date forecast, predicted, actual
 };
 ```
 
-The values above are placeholders, not results. If the real file differs, update this section to match the code, not the other way round, unless you are deliberately changing the contract (in which case update `pipeline.py`, the demo page and this section together).
+`asof`, `target`, `pred`, `alert_at`, `mae`, `recall`, `false`, `hot_days` and `replay` are read by the family app on `ui`; do not rename them without changing that page in the same change.
 
 ---
 
@@ -312,7 +340,7 @@ Design rules for the demo:
 ## 11. Known limits
 
 - **Not live.** The daily files update roughly monthly, so the "latest" forecast is for the day after the last data date, which can be weeks ago.
-- **Optimistic test scores.** The better model is picked on the test years, so the test numbers are slightly optimistic. A clean fix is a three-way split: train, validation (for selection and tuning), test (reported once).
+- **Test scores are from one period.** The model is chosen on 2021 to 2023 and tested once on 2024 onwards, so the test numbers are honest, but three years of summers is still a small sample of very hot days.
 - **One location.** HKO headquarters is in urban Tsim Sha Tsui. Temperatures in the New Territories and in older, poorly ventilated flats can differ a lot.
 - **Outdoor, not indoor.** Indoor heat in a flat can lag and exceed outdoor heat, especially at night. This model does not capture that.
 - **Maximum temperature only.** Humidity and hot nights also drive heat stress. A hot night (minimum of 28°C or above, per HKO) is not modelled yet.
@@ -327,7 +355,7 @@ Fix these before adding features. Each one has broken or will break a run.
 1. **Folder casing.** The committed folder is `Demo/` but the pipeline writes `demo/forecast.js`. On macOS and Windows these usually resolve to the same folder. On Linux and Colab they are two different folders, so the page in `Demo/` will not see the new forecast. Pick lowercase `demo/` and rename with `git mv Demo demo-tmp && git mv demo-tmp demo` (two steps, so case-insensitive file systems register the change).
 2. **Demo page location.** The original README says to open `demo/index.html`, but `index.html` is at the repository root. Either move it into `demo/` or update the script tag path and these instructions. Keep `index.html` and `forecast.js` in the same folder so the relative `<script src="forecast.js">` works.
 3. **Colab folder name.** `%cd hylas` should be `%cd Hylas`.
-4. **`data/raw/` is not in the repo.** That is intended, but the script should fail with a clear message listing the expected variables if the folder is missing or empty. **[confirm in code: current behaviour]**
+4. **`data/raw/` is not in the repo.** That is intended (it is in `.gitignore`). If the folder is missing or empty the script stops with a message saying where to get the files.
 
 ---
 
@@ -335,17 +363,17 @@ Fix these before adding features. Each one has broken or will break a run.
 
 Whoever next reads `pipeline.py` should answer these, then delete the **[confirm in code]** markers above:
 
-- [ ] Function names and their order (Section 5).
-- [ ] How files are matched to variables, and what happens to an unknown file (4.4).
-- [ ] Handling of `***`, blanks, `Trace` and the completeness flag (4.5).
-- [ ] How the seasonal average is computed, and whether it uses test years (6.1).
-- [ ] Day-of-year encoding and pressure change span (6.2).
-- [ ] Which boosting library (7.1).
-- [ ] Which metrics are printed (7.3).
-- [ ] Exact name and fields of the object in `forecast.js` (9).
-- [ ] Random seeds set for reproducibility.
-- [ ] Python version used.
-- [ ] Whether `requirements.txt` pins versions.
+- [x] Function names and their order (Section 5).
+- [x] How files are matched to variables, and what happens to an unknown file (4.4).
+- [x] Handling of `***`, blanks, `Trace` and the completeness flag (4.5).
+- [x] How the seasonal average is computed, and whether it uses test years (6.1): training period only.
+- [x] Day-of-year encoding and pressure change span (6.2).
+- [x] Which boosting library (7.1).
+- [x] Which metrics are printed (7.3).
+- [x] Exact name and fields of the object in `forecast.js` (9).
+- [x] Random seeds set for reproducibility (`SEED = 0`).
+- [x] Python version used: 3.13.
+- [x] Whether `requirements.txt` pins versions: yes, minimum versions.
 
 ---
 
@@ -354,7 +382,7 @@ Whoever next reads `pipeline.py` should answer these, then delete the **[confirm
 Ordered by what most helps the January 2027 mid-term review. Items 1 to 4 are small and should come first.
 
 1. **Fix the repository inconsistencies** in Section 12.
-2. **Clean evaluation:** add a validation split for model selection, and print hit rate, false alarm ratio and the contingency counts alongside MAE.
+2. ~~**Clean evaluation:** add a validation split for model selection, and print hit rate, false alarm ratio and the contingency counts alongside MAE.~~ Done.
 3. **Hot nights:** add a second target for next-day minimum temperature and flag nights of 28°C or above.
 4. **Multi-day lead:** forecast 2 to 3 days ahead, since a provider needs time to call or visit.
 5. **Live inputs:** replace the monthly files with HKO's open data API for current observations and HKO's own multi-day forecast as a feature. **[unverified: check the HKO Open Data API documentation for available endpoints and terms of use]**
