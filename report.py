@@ -17,7 +17,7 @@ def build(t, preds, best, res_test, res_def, tuning, params, spread, meta):
     sweep = {}
     for n in SHOWN:
         sweep[n] = []
-        for thr in np.arange(30.0, 34.01, 0.25):
+        for thr in np.round(np.arange(30.0, 34.01, 0.1), 1):
             al = preds[n] >= thr
             a, b, c = int((al & hot).sum()), int((al & ~hot).sum()), int((~al & hot).sum())
             sweep[n].append(dict(t=float(thr), recall=a / max(a + c, 1), far=b / max(a + b, 1), hits=a, fa=b, miss=c))
@@ -29,10 +29,10 @@ def build(t, preds, best, res_test, res_def, tuning, params, spread, meta):
         r = tuning[tuning.model == n]
         tun[n] = [dict(mae=float(x.val_mae), params={k: (list(v) if isinstance(v, tuple) else v.item() if hasattr(v, "item") else v)
                                                      for k, v in x.items() if k in params[n]}) for _, x in r.iterrows()]
-    keep = ["mae", "rmse", "skill", "mae_may_oct", "recall", "false", "csi", "hits", "false_alarms", "misses", "correct_neg"]
-    metrics = {n: {k: r[k] for k in keep} for n, r in res_test.items()}
+    keep = ["alert_at", "mae", "rmse", "skill", "mae_may_oct", "recall", "false", "csi", "hits", "false_alarms", "misses", "correct_neg"]
+    metrics = {n: {k: r.get(k) for k in keep} for n, r in res_test.items()}
     for n in ML:
-        metrics[f"{n}_default"] = {k: res_def[n][k] for k in keep}
+        metrics[f"{n}_default"] = {k: res_def[n].get(k, meta["levels"][n]) for k in keep}
     for n in metrics:
         metrics[n]["within2"] = float(((preds[n.replace("_default", "")] - t).abs() <= 2).mean()) if n in preds else None
     return dict(meta=dict(meta, best=best, n=len(t), hot_days=int(hot.sum())), names=NAMES, shown=SHOWN, ml=ML,
@@ -110,7 +110,7 @@ td.win{font-weight:600}
 
 <div class="card">
   <h2>Catching very hot days: the trade-off</h2>
-  <p class="sub">Each line moves the alert level from 30°C (top right: catches almost every very hot day, many false alarms) upwards (towards bottom left), stopping where fewer than 15 alerts fire. Higher and further left is better. Dots mark today's alert level, <span id="alertat"></span>.</p>
+  <p class="sub">Each line moves the alert level from 30°C (top right: catches almost every very hot day, many false alarms) upwards (towards bottom left), stopping where fewer than 15 alerts fire. Higher and further left is better. Dots mark <span id="alertat"></span>.</p>
   <div class="legend" id="sweepLegend"></div>
   <div id="sweep"></div>
 </div>
@@ -218,21 +218,22 @@ function chips(id, label, items, selected, multi, onChange) {
 
 // ---------- intro and head-to-head
 const B = D.metrics.boost, A = D.metrics.ann, P = D.metrics.persistence;
-$("intro").textContent = `All three models get the same inputs (8 HKO weather variables over the last 3 days), are trained on ${M.train}, ` +
+$("intro").textContent = `All three models get the same inputs (${M.n_vars} HKO weather variables over the last 3 days), are trained on ${M.train}, ` +
   `tuned on ${M.val}, and tested once on ${fmtD(M.test_from)} to ${fmtD(M.test_to)}: ${M.n.toLocaleString()} days, ${M.hot_days} of them very hot (${M.hot}°C or more). ` +
-  `The alert fires when the predicted maximum is ${M.alert_at}°C or more.`;
+  `Each model's alert level is chosen on ${M.val}: the highest level that still caught ${pct(M.target_hit_rate)} of very hot days there (` +
+  [...D.ml, "persistence"].map(n => `${N[n]} ${M.levels[n].toFixed(1)}°C`).join(", ") + `). The live forecast alerts at ${M.alert_at.toFixed(1)}°C.`;
 const R = D.metrics.rf, rank = D.ml.slice().sort((a, b) => D.metrics[a].mae - D.metrics[b].mae);
 $("verdict").textContent = `Average error, best first: ` + rank.map(n => `${N[n]} ${D.metrics[n].mae.toFixed(3)}°C`).join(", ") +
-  `; "tomorrow = today" ${f2(P.mae)}°C. Very hot days caught at ${M.alert_at}°C: ` + D.ml.map(n => `${N[n]} ${D.metrics[n].hits}`).join(", ") + ` of ${M.hot_days}.`;
+  `; "tomorrow = today" ${f2(P.mae)}°C. Very hot days caught at each model's alert level: ` + D.ml.map(n => `${N[n]} ${D.metrics[n].hits}`).join(", ") + ` of ${M.hot_days}.`;
 (function () {
   const f3 = x => x.toFixed(3);
-  const rows = [["Average error", "mae", f3, -1, "°C"], ["Large-miss error (RMSE)", "rmse", f3, -1, "°C"], ["Average error May–Oct", "mae_may_oct", f3, -1, "°C"],
+  const rows = [["Alert level (chosen on validation)", "alert_at", x => x.toFixed(1), 0, "°C"], ["Average error", "mae", f3, -1, "°C"], ["Large-miss error (RMSE)", "rmse", f3, -1, "°C"], ["Average error May–Oct", "mae_may_oct", f3, -1, "°C"],
     ["Within 2°C of actual", "within2", pct, 1, ""], ["Very hot days caught", "hits", x => `${x} of ${M.hot_days}`, 1, ""],
     ["False alarms", "false_alarms", x => x, -1, ""], ["Alerts that were false", "false", pct, -1, ""], ["CSI (alert quality)", "csi", f2, 1, ""]];
   const ms = [...D.ml, "persistence"];
   let h = `<table><thead><tr><th></th>${ms.map(n => `<th><span class="sw" style="--c:var(--${n});display:inline-block;width:8px;height:8px;border-radius:50%;background:var(--c);margin-right:6px"></span>${N[n]}${n === M.best ? " ✓" : ""}</th>`).join("")}</tr></thead><tbody>`;
   for (const [label, k, f, dir, u] of rows) {
-    const vals = D.ml.map(n => D.metrics[n][k]), bestv = dir < 0 ? Math.min(...vals) : Math.max(...vals);
+    const vals = D.ml.map(n => D.metrics[n][k]), bestv = dir === 0 ? null : dir < 0 ? Math.min(...vals) : Math.max(...vals);
     h += `<tr><td>${label}</td>` + ms.map(n => { const v = D.metrics[n][k];
       return `<td class="${n !== "persistence" && v === bestv && new Set(vals).size > 1 ? "win" : ""}">${f(v)}${u}</td>`; }).join("") + "</tr>";
   }
@@ -291,7 +292,7 @@ drawLine();
 
 // ---------- trade-off curves: false alarm ratio (x) vs hit rate (y), one line per model
 (function () {
-  $("alertat").textContent = M.alert_at + "°C";
+  $("alertat").textContent = "each model's alert level chosen on " + M.val;
   legend("sweepLegend", D.shown);
   const W = 900, H = 380, m = {l: 44, r: 150, t: 12, b: 40};
   const x = lin(0, .7, m.l, W - m.r), y = lin(0, 1, H - m.b, m.t);
@@ -304,7 +305,7 @@ drawLine();
     const S = D.sweep[n].filter(s => s.hits + s.fa >= 15);  // fewer alerts than this make the ratio noise
     el("path", {d: S.map((s, i) => (i ? "L" : "M") + x(s.far) + "," + y(s.recall)).join(""), fill: "none", stroke: col(n), "stroke-width": 2, "stroke-linejoin": "round"}, g);
     S.forEach(s => pts.push([n, s]));
-    const cur = S.find(s => s.t === M.alert_at);
+    const cur = S.find(s => Math.abs(s.t - M.levels[n]) < 1e-6);
     if (cur) el("circle", {cx: x(cur.far), cy: y(cur.recall), r: 5, fill: col(n), stroke: css("--surface"), "stroke-width": 2}, g);
   });
   const ring = el("circle", {r: 5, fill: "none", stroke: css("--ink"), "stroke-width": 1.5, opacity: 0}, g);
@@ -315,7 +316,7 @@ drawLine();
     if (!best) { tip.style.opacity = 0; ring.setAttribute("opacity", 0); return; }
     const [n, s] = best;
     ring.setAttribute("cx", x(s.far)); ring.setAttribute("cy", y(s.recall)); ring.setAttribute("opacity", 1);
-    showTip($("sweep"), svg, tip, x(s.far), y(s.recall), [row(col(n), N[n], ""), head(`Alert at ${s.t}°C`),
+    showTip($("sweep"), svg, tip, x(s.far), y(s.recall), [row(col(n), N[n], ""), head(`Alert at ${s.t.toFixed(1)}°C`),
       row(null, pct(s.recall), `very hot days caught (${s.hits} of ${s.hits + s.miss})`), row(null, pct(s.far), `alerts false (${s.fa} of ${s.hits + s.fa})`)]);
   };
   hit.onpointerleave = () => { tip.style.opacity = 0; ring.setAttribute("opacity", 0); };
@@ -325,7 +326,7 @@ drawLine();
 let scModel = M.best;
 chips("scModels", "Model", D.shown.map(n => [n, N[n], n]), [scModel], false, s => { scModel = s[0]; drawScatter(); });
 function drawScatter() {
-  const n = scModel, mm = D.metrics[n], W = 900, H = 420, m = {l: 40, r: 20, t: 12, b: 36};
+  const n = scModel, mm = D.metrics[n], L = M.levels[n], W = 900, H = 420, m = {l: 40, r: 20, t: 12, b: 36};
   const all = D.daily.flatMap(r => [r.a, ...D.shown.map(k => r[k])]);
   const lo = Math.floor(Math.min(...all)) - 1, hi = Math.ceil(Math.max(...all)) + 1;
   const x = lin(lo, hi, m.l, W - m.r), y = lin(lo, hi, H - m.b, m.t);
@@ -334,13 +335,13 @@ function drawScatter() {
   el("text", {x: (m.l + W - m.r) / 2, y: H - 2, "text-anchor": "middle"}, g, "Predicted maximum");
   el("text", {x: m.l + 4, y: m.t + 10}, g, "Actual maximum");
   el("line", {x1: x(lo), y1: y(lo), x2: x(hi), y2: y(hi), stroke: css("--axis")}, g);
-  el("line", {x1: x(M.alert_at), x2: x(M.alert_at), y1: m.t, y2: H - m.b, stroke: css("--ink2"), opacity: .6}, g);
+  el("line", {x1: x(L), x2: x(L), y1: m.t, y2: H - m.b, stroke: css("--ink2"), opacity: .6}, g);
   el("line", {x1: m.l, x2: W - m.r, y1: y(M.hot), y2: y(M.hot), stroke: css("--ink2"), opacity: .6}, g);
-  el("text", {x: x(M.alert_at) + 4, y: H - m.b - 6}, g, `Alert at ${M.alert_at}°`);
+  el("text", {x: x(L) + 4, y: H - m.b - 6}, g, `Alert at ${L}°`);
   el("text", {x: m.l + 4, y: y(M.hot) - 6}, g, `Very hot ${M.hot}°`);
   for (const r of D.daily) el("circle", {cx: x(r[n]), cy: y(r.a), r: 3, fill: col(n), "fill-opacity": .45}, g);
   el("text", {x: W - m.r - 4, y: m.t + 14, "text-anchor": "end", class: "lbl"}, g, `Caught: ${mm.hits}`);
-  el("text", {x: x(M.alert_at) - 6, y: m.t + 14, "text-anchor": "end", class: "lbl"}, g, `Missed: ${mm.misses}`);
+  el("text", {x: x(L) - 6, y: m.t + 14, "text-anchor": "end", class: "lbl"}, g, `Missed: ${mm.misses}`);
   el("text", {x: W - m.r - 4, y: y(M.hot) + 18, "text-anchor": "end", class: "lbl"}, g, `False alarms: ${mm.false_alarms}`);
   const ring = el("circle", {r: 5, fill: col(n), stroke: css("--surface"), "stroke-width": 2, opacity: 0}, g);
   const hit = el("rect", {x: m.l, y: m.t, width: W - m.l - m.r, height: H - m.t - m.b, fill: "transparent"}, svg);
@@ -432,7 +433,7 @@ drawScatter();
 
 // ---------- table
 (function () {
-  const cols = [["mae", "Avg error °C", 2], ["rmse", "RMSE °C", 2], ["skill", "Skill", "%"], ["mae_may_oct", "Avg error May–Oct", 2],
+  const cols = [["alert_at", "Alert level °C", 1], ["mae", "Avg error °C", 2], ["rmse", "RMSE °C", 2], ["skill", "Skill", "%"], ["mae_may_oct", "Avg error May–Oct", 2],
     ["recall", "Hit rate", "%"], ["false", "False alarm ratio", "%"], ["csi", "CSI", 2], ["hits", "Caught", 0], ["misses", "Missed", 0], ["false_alarms", "False alarms", 0]];
   const order = ["boost", "rf", "ann", "ridge", "persistence", "boost_default", "rf_default", "ann_default"];
   const name = n => n.endsWith("_default") ? N[n.replace("_default", "")] + ", before tuning" : N[n] + (n === "persistence" ? "" : ", tuned");

@@ -22,7 +22,12 @@ import report
 HERE = Path(__file__).parent
 RAW, OUT = HERE / "data" / "raw", HERE / "demo" / "forecast.js"
 REPORT = HERE / "reports" / "model_report.html"
-HOT, ALERT_AT = 33.0, 32.0             # very-hot-day threshold (HKO climatological definition), alert trigger
+HOT = 33.0                             # very-hot-day threshold (HKO climatological definition)
+# Alert level: chosen per model on the validation years as the highest level that still catches TARGET_HIT_RATE
+# of very hot days there (searched over ALERT_RANGE in 0.1 °C steps). A missed hot day costs more than a false alarm.
+TARGET_HIT_RATE = 0.85
+ALERT_RANGE = (30.0, 34.0)
+ALERT_AT = 32.0                        # the previous fixed level, still printed for comparison
 VAL_START, TEST_START = "2021-01-01", "2024-01-01"  # train < 2021, validate 2021-2023, test 2024 onwards
 LAGS = (0, 1, 2)                       # today, yesterday, the day before
 FILL_DAYS = 3                          # carry a value forward over gaps of up to this many days
@@ -213,9 +218,16 @@ def score(t, p, ref_mae=None, alert_at=ALERT_AT):
                 hits=a, false_alarms=b, misses=c, correct_neg=d, hot_days=a + c)
 
 
-def table(t, preds):
+def choose_alert(t, p):
+    """Highest alert level (0.1 °C steps) whose hit rate on these days is at least TARGET_HIT_RATE."""
+    levels = np.round(np.arange(ALERT_RANGE[0], ALERT_RANGE[1] + 1e-9, 0.1), 1)
+    ok = [a for a in levels if score(t, p, alert_at=a)["recall"] >= TARGET_HIT_RATE]
+    return float(max(ok)) if ok else float(ALERT_RANGE[0])
+
+
+def table(t, preds, levels):
     ref = float((t - preds["persistence"]).abs().mean())
-    res = {n: score(t, p, ref) for n, p in preds.items()}
+    res = {n: dict(score(t, p, ref, alert_at=levels[n]), alert_at=levels[n]) for n, p in preds.items()}
     print(pd.DataFrame(res).T.round(3).to_string())
     return res
 
@@ -229,20 +241,27 @@ def main():
 
     print(f"\n2) Model selection on validation (tuned settings; these scores are slightly optimistic because tuning used them)")
     t_val, p_val = run(df, val, params, test)
-    res_val = table(t_val, p_val)
+    levels = {n: choose_alert(t_val, p) for n, p in p_val.items()}
+    print(f"alert levels chosen on validation (highest level catching >= {TARGET_HIT_RATE:.0%} of very hot days): "
+          + ", ".join(f"{n} {a}" for n, a in levels.items()))
+    res_val = table(t_val, p_val, levels)
     best = min(LIVE_CANDIDATES, key=lambda n: res_val[n]["mae"])
     print(f"chosen on validation MAE among {', '.join(LIVE_CANDIDATES)}: {best} (the others are compared, not eligible for the live forecast)")
 
     print(f"\n3) Test (reported once): refit on everything before {TEST_START}, test on {TEST_START} onwards")
     t_test, p_test = run(df, test, params)
-    res_test = table(t_test, p_test)
+    res_test = table(t_test, p_test, levels)
+    fixed = score(t_test, p_test[best], alert_at=ALERT_AT)
+    print(f"  {best} at the old fixed level {ALERT_AT}: caught {fixed['hits']}/{fixed['hot_days']}, false alarms {fixed['false_alarms']}, "
+          f"CSI {fixed['csi']:.3f}; at the chosen {levels[best]}: caught {res_test[best]['hits']}, false alarms {res_test[best]['false_alarms']}, "
+          f"CSI {res_test[best]['csi']:.3f}")
     t_def, p_def = run(df, test, DEFAULTS)
-    res_def = {n: score(t_def, p_def[n], res_test["persistence"]["mae"]) for n in DEFAULTS}
+    res_def = {n: score(t_def, p_def[n], res_test["persistence"]["mae"], alert_at=levels[n]) for n in DEFAULTS}
     print("  before tuning (default settings), test MAE: " + ", ".join(f"{n} {r['mae']:.3f}" for n, r in res_def.items()))
     spread = seed_spread(df, test, params["ann"], t_test)
     print(f"  neural network over {ANN_SEEDS} random starts, test MAE: {min(spread):.3f} .. {max(spread):.3f} (mean {np.mean(spread):.3f})")
-    print(f"\nalert threshold sweep for {best} on the TEST years (for information; ALERT_AT stays {ALERT_AT}):")
-    for a in (31, 31.5, 32, 32.5, 33):
+    print(f"\nalert level sweep for {best} on the TEST years (for information; the level is chosen on validation):")
+    for a in sorted({31, 31.5, 32, 32.5, 33, levels[best]}):
         r = score(t_test, p_test[best], alert_at=a)
         print(f"  alert at {a}: recall {r['recall']:.2f}, false alarm ratio {r['false']:.2f}, "
               f"hits {r['hits']}, false alarms {r['false_alarms']}, misses {r['misses']}")
@@ -255,16 +274,17 @@ def main():
     latest = float(base.iloc[-1] + model.predict(X.iloc[[-1]])[0])
     rb = res_test[best]
     out = dict(asof=str(last.date()), target=str((last + pd.Timedelta(days=1)).date()), pred=round(latest, 1),
-               alert_at=ALERT_AT, very_hot_at=HOT, alert=latest >= ALERT_AT, model=best, params=params[best],
+               alert_at=levels[best], very_hot_at=HOT, alert=latest >= levels[best], model=best, params=params[best],
+               target_hit_rate=TARGET_HIT_RATE,
                test_from=str(test.date()), test_to=str(t_test.index[-1].date()),
                persistence_mae=round(res_test["persistence"]["mae"], 3),
-               **{k: (round(v, 3) if isinstance(v, float) else v) for k, v in rb.items()},
+               **{k: (round(v, 3) if isinstance(v, float) else v) for k, v in rb.items() if k != "alert_at"},
                replay=[dict(d=str((i + pd.Timedelta(days=1)).date()), p=round(float(p_test[best][i]), 1), a=round(float(t_test[i]), 1))
                        for i in t_test.index])
     OUT.parent.mkdir(parents=True, exist_ok=True)
     OUT.write_text("// Generated by pipeline.py. Do not edit by hand.\nwindow.FORECAST = " + json.dumps(out) + ";\n")
     report.write(REPORT, report.build(t_test, p_test, best, res_test, res_def, tuning, params, spread, dict(
-        hot=HOT, alert_at=ALERT_AT, test_from=out["test_from"], test_to=out["test_to"],
+        hot=HOT, n_vars=df.shape[1], alert_at=levels[best], levels=levels, target_hit_rate=TARGET_HIT_RATE, test_from=out["test_from"], test_to=out["test_to"],
         train=f"{df.index[0]:%b %Y} to {val - pd.Timedelta(days=1):%Y}", val=f"{val:%Y} to {test - pd.Timedelta(days=1):%Y}")))
     print(f"wrote {REPORT}")
     print(f"forecast for {out['target']}: {out['pred']}°C (alert {'ON' if out['alert'] else 'off'}). model: {best}. wrote {OUT}")

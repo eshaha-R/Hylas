@@ -186,9 +186,9 @@ Functions in `pipeline.py`, in the order `main()` uses them:
 1. **Load** (`load`, `read_csv`). Read every CSV in `data/raw/`, map it to a variable, merge files for the same variable (later file wins on duplicate dates), join on date, and start the table at the latest variable start date (1992-07-01, set by wind speed).
 2. **Design** (`design`, `climatology`, `features`). Seasonal average from the fitting period only, target = next-day maximum minus seasonal average, features as in [Section 6](#6-target-and-features).
 3. **Tune** (`tune`). Grid search over `GRID` for each model: fit on 1992-07 to 2020, score MAE on 2021 to 2023 (validation). The best setting per model is kept.
-4. **Select** (`run`, `table`). Score the tuned models and persistence on the validation years. The lower validation MAE wins. These scores are slightly optimistic because tuning used the same years.
+4. **Select** (`run`, `table`). Score the tuned models and persistence on the validation years. The lower validation MAE wins, then each model's alert level is chosen on the same years (Section 8). These scores are slightly optimistic because tuning used the same years.
 5. **Test** (`run`, `table`). Refit on 1992-07 to 2023 and score all three on 2024-01-01 to the end of the data. Reported once; nothing is chosen on these numbers. Also prints the untuned (`DEFAULTS`) test error for comparison, and a sweep of alert thresholds on the test years, for information only.
-6. **Forecast.** Refit the chosen model on all data, predict the day after the last date, add the seasonal average back, and compare to `ALERT_AT`.
+6. **Forecast.** Refit the chosen model on all data, predict the day after the last date, add the normal back, and compare to the chosen model's alert level.
 7. **Export.** Write `demo/forecast.js` and `reports/model_report.html` (`report.py`).
 
 ---
@@ -258,7 +258,7 @@ Temperature accuracy, in °C on the test set:
 - **RMSE**, which punishes large misses.
 - **Skill versus persistence:** $1 - \mathrm{MAE}_{\mathrm{model}} / \mathrm{MAE}_{\mathrm{persistence}}$.
 
-Very hot day detection, treating "observed max of 33°C or more" as the event and "predicted max of `ALERT_AT` or more" as the alert:
+Very hot day detection, treating "observed max of 33°C or more" as the event and "predicted max at or above the model's alert level" (Section 8) as the alert:
 
 | | Observed very hot | Observed not very hot |
 |---|---|---|
@@ -276,15 +276,15 @@ Also printed: MAE restricted to May to October (`mae_may_oct`), when alerts matt
 
 Data to 2026-10-31, test period 2024-01-01 to 2026-10-30 (1,034 days, 142 very hot days), with the warming trend and 10 variables. Validation MAE: network 1.302, boosting 1.330, random forest 1.362, Ridge 1.379 °C. The live forecast uses boosting, chosen among `LIVE_CANDIDATES` (Ridge, boosting).
 
-| Test | MAE °C | RMSE °C | Skill vs persistence | MAE May–Oct | Hit rate | False alarm ratio | CSI | Hits / false alarms / misses |
-|---|---|---|---|---|---|---|---|---|
-| Persistence | 1.60 | 2.10 | 0 | 1.37 | 0.82 | 0.50 | 0.45 | 116 / 118 / 26 |
-| Ridge (tuned) | 1.37 | 1.75 | 0.15 | 1.27 | 0.80 | 0.46 | 0.47 | 113 / 98 / 29 |
-| **Boosting (tuned, live)** | 1.35 | 1.73 | 0.16 | 1.21 | 0.81 | 0.42 | 0.51 | 115 / 82 / 27 |
-| Random forest (tuned) | 1.37 | 1.74 | 0.15 | 1.24 | 0.80 | 0.41 | 0.52 | 113 / 77 / 29 |
-| Neural network (tuned) | 1.28 | 1.64 | 0.20 | 1.18 | 0.80 | 0.44 | 0.49 | 114 / 90 / 28 |
+| Test | Alert level °C | MAE °C | RMSE °C | Skill vs persistence | MAE May–Oct | Hit rate | False alarm ratio | CSI | Hits / false alarms / misses |
+|---|---|---|---|---|---|---|---|---|---|
+| Persistence | 32.1 | 1.60 | 2.10 | 0 | 1.37 | 0.80 | 0.49 | 0.45 | 113 / 108 / 29 |
+| Ridge (tuned) | 31.9 | 1.37 | 1.75 | 0.15 | 1.27 | 0.85 | 0.46 | 0.49 | 121 / 104 / 21 |
+| **Boosting (tuned, live)** | 31.8 | 1.35 | 1.73 | 0.16 | 1.21 | 0.87 | 0.45 | 0.51 | 123 / 101 / 19 |
+| Random forest (tuned) | 31.8 | 1.37 | 1.74 | 0.15 | 1.24 | 0.87 | 0.45 | 0.51 | 124 / 100 / 18 |
+| Neural network (tuned) | 31.9 | 1.28 | 1.64 | 0.20 | 1.18 | 0.85 | 0.47 | 0.49 | 120 / 105 / 22 |
 
-Alert metrics are at `ALERT_AT = 32`. See 7.9 for how each change moved these numbers.
+Alert metrics are at each model's alert level, chosen on the validation years (Section 8). See 7.9 for how each change moved these numbers.
 
 ### 7.5 Hyperparameter tuning
 
@@ -317,10 +317,11 @@ The random forest is the weakest of the three on average error, before the trend
 
 Each change is chosen on the validation years (2021 to 2023); test numbers are reported after the change, not used to choose it.
 
-| Change | Validation MAE, boosting | Test MAE, boosting / network | Very hot days caught at 32 °C, boosting (test) |
+| Change | Validation MAE, boosting | Test MAE, boosting / network | Boosting on test: alert level, caught, false alarms |
 |---|---|---|---|
-| Tuned models, 8 variables (November 2026) | 1.388 | 1.424 / 1.419 | 100 of 142 |
-| 1. Warming trend in the normal, + dew point and wet bulb | 1.330 | 1.352 / 1.280 | 115 of 142 |
+| Tuned models, 8 variables (November 2026) | 1.388 | 1.424 / 1.419 | 32.0, 100 of 142, 59 |
+| 1. Warming trend in the normal, + dew point and wet bulb | 1.330 | 1.352 / 1.280 | 32.0, 115 of 142, 82 |
+| 2. Alert level chosen on validation for an 85% hit rate | 1.330 | 1.352 / 1.280 | 31.8, 123 of 142, 101 |
 
 ---
 
@@ -328,12 +329,14 @@ Each change is chosen on the validation years (2021 to 2023); test numbers are r
 
 | Constant | Value | Meaning |
 |---|---|---|
-| Very hot day threshold | 33°C | HKO's climatological definition of a very hot day (maximum temperature of 33°C or above). **Verified** on the HKO climate change page, see [References](#17-references). |
-| `ALERT_AT` | 32 | Predicted maximum at which the alert fires, one degree below the threshold |
+| `HOT` | 33°C | Very hot day: HKO's climatological definition (maximum temperature of 33°C or above). **Verified** on the HKO climate change page, see [References](#17-references). |
+| `TARGET_HIT_RATE` | 0.85 | Share of very hot days the alert must catch on the validation years |
+| `ALERT_RANGE` | 30 to 34°C | Levels searched, in 0.1°C steps |
+| `ALERT_AT` | 32°C | The previous fixed level. No longer used for the alert; printed for comparison |
 
-The one-degree margin is deliberate. It trades more false alarms for fewer missed hot days, because a missed hot day costs more for older people than an unnecessary warning.
+The alert level is **chosen on the validation years** (2021 to 2023), separately for each model (`choose_alert`): the highest level whose hit rate there is at least `TARGET_HIT_RATE`. A higher level gives fewer false alarms, so this is the fewest false alarms that still catch 85% of very hot days. Missing a hot day costs more for older people than an unnecessary warning, which is why the rule fixes the hit rate rather than balancing the two.
 
-`ALERT_AT` is a module-level constant near the top of `pipeline.py`. If you change it, re-run the pipeline and report the new hit rate and false alarm ratio, not just MAE.
+Chosen now: boosting 31.8°C (live), random forest 31.8, neural network 31.9, Ridge 31.9, persistence 32.1. On the test years boosting at 31.8°C catches 123 of 142 very hot days (87%) with 101 false alarms (45% of alerts); the old fixed 32°C caught 115 with 82 false alarms. Changing `TARGET_HIT_RATE` is a product decision: the report's trade-off chart and the printed sweep show what each level costs.
 
 Do not confuse the 33°C climatological definition with HKO's **Very Hot Weather Warning**. The warning is issued by forecasters using their own judgement and criteria, not by a fixed 33°C rule. **[unverified: read HKO's page on the Very Hot Weather Warning before quoting how it is issued]**
 
@@ -350,17 +353,18 @@ The file sets `window.FORECAST` (one line of JSON). Fields as written today:
 window.FORECAST = {
   asof: "2026-10-31",        // last day of observed data
   target: "2026-11-01",      // the day being forecast
-  pred: 28.7,                // predicted maximum temperature, °C
-  alert_at: 32.0,            // ALERT_AT
+  pred: 29.0,                // predicted maximum temperature, °C
+  alert_at: 31.8,            // alert level chosen on the validation years (Section 8)
   very_hot_at: 33.0,         // very hot day threshold
   alert: false,              // pred >= alert_at
+  target_hit_rate: 0.85,     // TARGET_HIT_RATE used to choose alert_at
   model: "boost",            // model chosen on the validation years
-  params: { learning_rate: 0.05, max_iter: 500, ... },     // its tuned settings
+  params: { learning_rate: 0.1, max_iter: 200, ... },     // its tuned settings
   test_from: "2024-01-01", test_to: "2026-10-30",   // test period (dates of the "today" side)
   persistence_mae: 1.602,    // baseline on the same test days
-  mae: 1.424, rmse: 1.798, skill: 0.111, mae_may_oct: 1.291,   // test metrics of the chosen model
-  recall: 0.704, false: 0.371, csi: 0.498,                    // hit rate, false alarm ratio, CSI
-  hits: 100, false_alarms: 59, misses: 42, correct_neg: 833, hot_days: 142,
+  mae: 1.352, rmse: 1.725, skill: 0.156, mae_may_oct: 1.212,   // test metrics of the chosen model
+  recall: 0.866, false: 0.451, csi: 0.506,                    // hit rate, false alarm ratio, CSI at alert_at
+  hits: 123, false_alarms: 101, misses: 19, correct_neg: 791, hot_days: 142,
   replay: [{ d: "2024-01-02", p: 20.6, a: 20.5 }, ...]       // every test day: date forecast, predicted, actual
 };
 ```
@@ -459,7 +463,7 @@ Read this section before changing anything.
 - Keep the demo a static page with no build step that works from `file://`.
 - Keep the time-based split. Any new feature must use only data available at the end of day $t$.
 - Compare every model change against persistence and against the previous best, using MAE **and** very hot day hit rate and false alarm ratio.
-- Keep constants (`ALERT_AT`, the 33°C threshold, test length 730 days, lags) as named module-level constants near the top of the file.
+- Keep constants (`HOT`, `TARGET_HIT_RATE`, `VAL_START`, `TEST_START`, lags) as named module-level constants near the top of the file.
 - Print what the script did: files read, variable start dates, rows used, metrics, the forecast written.
 - Set random seeds for anything stochastic.
 - Update this README in the same change whenever you change behaviour, file paths, constants or the `forecast.js` contract.
