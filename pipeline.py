@@ -27,6 +27,7 @@ VAL_START, TEST_START = "2021-01-01", "2024-01-01"  # train < 2021, validate 202
 LAGS = (0, 1, 2)                       # today, yesterday, the day before
 FILL_DAYS = 3                          # carry a value forward over gaps of up to this many days
 SEED = 0
+WARMING_TREND = True                   # add a linear warming trend (fitted on the training years) to the seasonal average
 # Hyperparameter grids, searched on the validation years only (train < VAL_START, score VAL_START..TEST_START).
 DEFAULTS = {"ridge": dict(alpha=10.0),
             "boost": dict(learning_rate=0.05, max_iter=300, max_leaf_nodes=31, min_samples_leaf=20, l2_regularization=0.0),
@@ -44,13 +45,14 @@ GRID = {"ridge": dict(alpha=[0.1, 1.0, 10.0, 100.0, 1000.0]),
 LIVE_CANDIDATES = ("ridge", "boost")
 ANN_SEEDS = 5                          # the network is refitted with this many random starts to show its spread
 # Column is chosen by keywords in the file name (letters only, lowercase), checked in order.
-# HKO file codes: MAXT max temp, MSLP mean pressure, RF rainfall, RH humidity, CLD cloud,
-# GSR global solar radiation, SUN sunshine, WSPD wind speed. Edit if your files differ.
-RULES = [("tmax", ["maxt", "maximum"]), ("tmin", ["mint", "minimum"]),
+# HKO file codes: MAXT max temp, MSLP mean pressure, RF rainfall, RH humidity, CLD cloud, DEW dew point,
+# WET wet-bulb temperature, GSR global solar radiation, SUN sunshine, WSPD wind speed. Edit if your files differ.
+RULES = [("dew", ["dew"]), ("wet", ["wetbulb", "hkowet"]), ("tmax", ["maxt", "maximum"]), ("tmin", ["mint", "minimum"]),
          ("humi", ["humid", "rhum", "hkorh"]), ("cloud", ["cloud", "cld"]), ("pres", ["pres", "mslp"]),
          ("solar", ["solar", "gsr"]), ("sun", ["sunshine", "kpsun"]), ("wind", ["wind", "wspd"]),
          ("rain", ["rain", "hkorf"]), ("tmean", ["temp"])]
-EXCLUDE = ["heat", "uv", "dew", "wet", "sea", "grass", "spatial", "direction", "prevailing", "pdir"]
+# Wind direction is left out: it did not help on the validation years (README 4.3).
+EXCLUDE = ["heat", "uv", "sea", "grass", "spatial", "direction", "prevailing", "pdir"]
 
 
 def read_csv(path):
@@ -94,8 +96,9 @@ def climatology(tmax):
     return ext.rolling(31, center=True).mean().iloc[15:-15]
 
 
-def features(obs, clim):
-    """Features known at the end of day t. obs is already gap-filled forward only (no future values)."""
+def features(obs, norm):
+    """Features known at the end of day t. obs is already gap-filled forward only (no future values).
+    norm is the normal maximum for each day (seasonal average, plus warming trend if on)."""
     X = pd.DataFrame(index=obs.index)
     for c in obs:
         for k in LAGS:
@@ -104,7 +107,7 @@ def features(obs, clim):
         X["dpres"] = obs.pres - obs.pres.shift(1)  # falling pressure often precedes weather change
     doy = obs.index.dayofyear
     X["sin"], X["cos"] = np.sin(2 * np.pi * doy / 365.25), np.cos(2 * np.pi * doy / 365.25)
-    anom = obs.tmax - clim.reindex(doy).values
+    anom = obs.tmax - norm
     X["anom0"], X["anom7"] = anom, anom.rolling(7).mean()  # today's and last week's departure from normal
     return X
 
@@ -148,12 +151,28 @@ def tune(df):
     return best, rows
 
 
+def warming(tmax, clim):
+    """Linear trend (°C per year) of the yearly mean departure from the seasonal average. Returns slope, intercept."""
+    a = tmax - clim.reindex(tmax.index.dayofyear).values
+    yr = a.groupby(a.index.year).agg(["mean", "count"])
+    yr = yr[yr["count"] >= 300]  # whole years only
+    return np.polyfit(yr.index.values.astype(float), yr["mean"].values, 1)
+
+
+def normal(dates, clim, k):
+    """Normal maximum for each date: seasonal average plus the warming trend at that date."""
+    trend = np.polyval(k, dates.year + (dates.dayofyear - 0.5) / 365.25) if k is not None else 0.0
+    return pd.Series(clim.reindex(dates.dayofyear).values + trend, index=dates)
+
+
 def design(df, fit_end):
-    """Features, seasonal baseline and target, with the seasonal average taken from data before fit_end only."""
-    clim = climatology(df.tmax[df.index < fit_end].dropna())
+    """Features, normal and target. Seasonal average and warming trend come from data before fit_end only."""
+    fit_tmax = df.tmax[df.index < fit_end].dropna()
+    clim = climatology(fit_tmax)
+    k = warming(fit_tmax, clim) if WARMING_TREND else None
     obs = df.ffill(limit=FILL_DAYS)
-    X = features(obs, clim)
-    base = pd.Series(clim.reindex((df.index + pd.Timedelta(days=1)).dayofyear).values, index=df.index)
+    X = features(obs, normal(df.index, clim, k).values)
+    base = pd.Series(normal(df.index + pd.Timedelta(days=1), clim, k).values, index=df.index)
     truth = df.tmax.shift(-1)  # observed max tomorrow (NaN if missing, so never filled)
     return X, base, truth
 

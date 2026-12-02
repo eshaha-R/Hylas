@@ -147,6 +147,8 @@ Files on the `DATA-1.0--initial` branch, all ending 2026-10-31:
 | Mean pressure (`pres`) | `daily_HKO_MSLP_ALL.csv` | HKO headquarters | 1884. Also used for day-on-day pressure change |
 | Total rainfall (`rain`) | `daily_HKO_RF_ALL.csv` | HKO headquarters | 1884 |
 | Mean relative humidity (`humi`) | `daily_HKO_RH_ALL.csv` | HKO headquarters | 1947 |
+| Mean wet-bulb temperature (`wet`) | `daily_HKO_WET_ALL.csv` | HKO headquarters | 1947 |
+| Mean dew point (`dew`) | `daily_HKO_DEW_ALL.csv` | HKO headquarters | 1961 |
 | Mean cloud amount (`cloud`) | `daily_HKO_CLD_ALL.csv` | HKO headquarters | 1949 |
 | Bright sunshine (`sun`) | `daily_KP_SUN_ALL.csv` | King's Park | 1961 |
 | Global solar radiation (`solar`) | `daily_KP_GSR_ALL.csv` | King's Park | 1978 |
@@ -156,7 +158,7 @@ There are no daily minimum or mean temperature files yet. The code would pick th
 
 ### 4.3 Files deliberately ignored
 
-Files for heat index, dew point, wet bulb temperature, UV index, sea temperature, grass temperature and wind direction are skipped on purpose. If you add any of them, document why, and check that the variable is actually available at forecast time (see leakage rules in [Section 15](#15-guidance-for-ai-coding-assistants)).
+Files for heat index, UV index, sea temperature, grass temperature and wind direction are skipped on purpose. Wind direction (`daily_KP_PDIR_ALL.csv`, on the data branch) was tried and did not lower validation error. Dew point and wet bulb were added in December 2026 because they lowered validation MAE from 1.388 to 1.370 °C on their own; both are measured on day $t$, so they are known at forecast time. If you add any other file, document why, and check that the variable is actually available at forecast time (see leakage rules in [Section 15](#15-guidance-for-ai-coding-assistants)).
 
 ### 4.4 How files are matched to variables
 
@@ -196,18 +198,16 @@ Functions in `pipeline.py`, in the order `main()` uses them:
 ### 6.1 Target
 
 $$
-y_t = T^{\max}_{t+1} - \overline{T}^{\max}_{\mathrm{doy}(t+1)}
+y_t = T^{\max}_{t+1} - N_{t+1}, \qquad N_d = \overline{T}^{\max}_{\mathrm{doy}(d)} + a + b \cdot \mathrm{year}(d)
 $$
 
-where $T^{\max}_{t+1}$ is tomorrow's HKO maximum temperature and $\overline{T}^{\max}_{\mathrm{doy}}$ is the seasonal average maximum for that day of year. Forecasting the anomaly removes the strong seasonal cycle so the model spends its capacity on day-to-day weather.
+where $T^{\max}_{t+1}$ is tomorrow's HKO maximum temperature and $N_d$ is the **normal** maximum for date $d$: the seasonal average for that day of year plus a linear warming trend. Forecasting the departure from normal removes the seasonal cycle and the long-term warming, so the model spends its capacity on day-to-day weather. The predicted temperature is $\hat{T}^{\max}_{t+1} = \hat{y}_t + N_{t+1}$.
 
-The predicted temperature is recovered as
+- **Seasonal average:** the mean maximum for each day of year (1 to 366), smoothed with a 31-day centred window that wraps around the new year. Day of year is used as is; in leap years dates after 28 February are one slot off, which is negligible on a 31-day smoothed curve.
+- **Warming trend** (`WARMING_TREND = True`, functions `warming` and `normal`): a straight line through each whole year's mean departure from the seasonal average, extrapolated forward. Fitted on 1992 to 2020 it rises 0.41 °C per decade; fitted on 1992 to 2023, 0.50 °C per decade.
+- Both are computed **only from the period the model is fitted on** (before 2021 for validation, before 2024 for test, all data for the live forecast).
 
-$$
-\hat{T}^{\max}_{t+1} = \hat{y}_t + \overline{T}^{\max}_{\mathrm{doy}(t+1)}
-$$
-
-The seasonal average is the mean maximum for each day of year (1 to 366), smoothed with a 31-day centred window that wraps around the new year. It is computed **only from the period the model is fitted on** (before 2021 for validation, before 2024 for test). Day of year is used as is, so in leap years dates after 28 February are one slot off; on a 31-day smoothed curve that difference is negligible.
+Why the trend: without it the normal comes from 1992 to 2020, but 2021 to 2023 averaged 1.15 °C and 2024 to 2026 1.28 °C above that normal. The models inherited that cold start: they were on average 0.4 °C too cool and 1.3 °C too cool on very hot days.
 
 ### 6.2 Features
 
@@ -216,7 +216,7 @@ For each variable $v$ and lag $k \in \{0, 1, 2\}$: $v_{t-k}$ (today, yesterday a
 Plus:
 - **Pressure change:** $p_t - p_{t-1}$ (one day).
 - **Day of year:** sine and cosine encoding, so 31 December sits next to 1 January.
-- **Today's anomaly** (`anom0`): today's maximum minus the seasonal average, and its **7-day trailing mean** (`anom7`).
+- **Today's departure from normal** (`anom0`): today's maximum minus the normal (6.1), and its **7-day trailing mean** (`anom7`).
 
 All features use only data available at the end of day $t$. Do not add anything measured on day $t+1$.
 
@@ -274,20 +274,17 @@ Also printed: MAE restricted to May to October (`mae_may_oct`), when alerts matt
 
 ### 7.4 Current results
 
-Data to 2026-10-31, test period 2024-01-01 to 2026-10-30 (1,034 days, 142 very hot days). Validation MAE: network 1.385, boosting 1.388, random forest 1.418, Ridge 1.451 °C. The live forecast uses boosting, chosen among `LIVE_CANDIDATES` (Ridge, boosting).
+Data to 2026-10-31, test period 2024-01-01 to 2026-10-30 (1,034 days, 142 very hot days), with the warming trend and 10 variables. Validation MAE: network 1.302, boosting 1.330, random forest 1.362, Ridge 1.379 °C. The live forecast uses boosting, chosen among `LIVE_CANDIDATES` (Ridge, boosting).
 
 | Test | MAE °C | RMSE °C | Skill vs persistence | MAE May–Oct | Hit rate | False alarm ratio | CSI | Hits / false alarms / misses |
 |---|---|---|---|---|---|---|---|---|
 | Persistence | 1.60 | 2.10 | 0 | 1.37 | 0.82 | 0.50 | 0.45 | 116 / 118 / 26 |
-| Ridge (tuned) | 1.46 | 1.86 | 0.09 | 1.35 | 0.73 | 0.42 | 0.48 | 103 / 75 / 39 |
-| **Boosting (tuned)** | **1.42** | **1.80** | **0.11** | **1.29** | 0.70 | 0.37 | 0.50 | 100 / 59 / 42 |
-| Random forest (tuned) | 1.44 | 1.82 | 0.10 | 1.31 | 0.66 | 0.39 | 0.47 | 94 / 60 / 48 |
-| Neural network (tuned) | 1.42 | 1.80 | 0.11 | 1.33 | 0.61 | 0.37 | 0.45 | 87 / 51 / 55 |
-| Boosting (default settings) | 1.43 | 1.81 | 0.11 | 1.29 | 0.69 | 0.37 | 0.49 | 98 / 58 / 44 |
-| Random forest (default settings) | 1.44 | 1.82 | 0.10 | 1.32 | 0.67 | 0.38 | 0.47 | 95 / 58 / 47 |
-| Neural network (default settings) | 1.44 | 1.84 | 0.10 | 1.34 | 0.67 | 0.35 | 0.49 | 95 / 52 / 47 |
+| Ridge (tuned) | 1.37 | 1.75 | 0.15 | 1.27 | 0.80 | 0.46 | 0.47 | 113 / 98 / 29 |
+| **Boosting (tuned, live)** | 1.35 | 1.73 | 0.16 | 1.21 | 0.81 | 0.42 | 0.51 | 115 / 82 / 27 |
+| Random forest (tuned) | 1.37 | 1.74 | 0.15 | 1.24 | 0.80 | 0.41 | 0.52 | 113 / 77 / 29 |
+| Neural network (tuned) | 1.28 | 1.64 | 0.20 | 1.18 | 0.80 | 0.44 | 0.49 | 114 / 90 / 28 |
 
-The model beats persistence on error, but at `ALERT_AT = 32` it misses 42 of 142 very hot days. The threshold sweep on the test years shows 31.5 would catch 85% with a false alarm ratio of 0.45. Do not change `ALERT_AT` from the test numbers: pick it on the validation years.
+Alert metrics are at `ALERT_AT = 32`. See 7.9 for how each change moved these numbers.
 
 ### 7.5 Hyperparameter tuning
 
@@ -295,14 +292,14 @@ The model beats persistence on error, but at `ALERT_AT = 32` it misses 42 of 142
 
 | Model | Grid | Chosen |
 |---|---|---|
-| Ridge | `alpha` 0.1, 1, 10, 100, 1000 | 0.1 |
-| Boosting | `learning_rate` 0.02, 0.05, 0.1 × `max_iter` 200, 500 × `max_leaf_nodes` 15, 31 × `min_samples_leaf` 20, 80 × `l2_regularization` 0, 1 (48 settings) | 0.05, 500, 15, 80, 0 |
-| Random forest | `n_estimators` 200 × `max_features` 0.33, 0.6 × `min_samples_leaf` 2, 5, 10 (6 settings; each fit takes 10 to 40 s) | 200, 0.6, 2 |
-| Neural network | `hidden_layer_sizes` (32), (64), (64, 32) × `alpha` 0.1, 1, 3 × `max_iter` (epochs) 50, 200 (18 settings) | (64), 0.1, 50 |
+| Ridge | `alpha` 0.1, 1, 10, 100, 1000 | 100 |
+| Boosting | `learning_rate` 0.02, 0.05, 0.1 × `max_iter` 200, 500 × `max_leaf_nodes` 15, 31 × `min_samples_leaf` 20, 80 × `l2_regularization` 0, 1 (48 settings) | 0.1, 200, 31, 80, 1 |
+| Random forest | `n_estimators` 200 × `max_features` 0.33, 0.6 × `min_samples_leaf` 2, 5, 10 (6 settings; each fit takes 10 to 40 s) | 200, 0.6, 5 |
+| Neural network | `hidden_layer_sizes` (32), (64), (64, 32) × `alpha` 0.1, 1, 3 × `max_iter` (epochs) 50, 200 (18 settings) | (64, 32), 1, 200 |
 
 Larger networks and weak regularisation overfit (validation MAE up to 1.50 °C in a trial run), so the grid favours small, strongly regularised networks.
 
-Tuning lowered validation MAE from 1.454 (worst setting) to 1.388 °C, but test MAE only from 1.429 to 1.424 °C (very hot days caught 98 → 100). The features, not the settings, limit accuracy now.
+Tuning matters little: on the test years the tuned settings moved MAE by 0.04 °C at most (boosting 1.350 untuned vs 1.352 tuned, network 1.314 vs 1.280, random forest 1.377 vs 1.370). The features and the target, not the settings, limit accuracy.
 
 ### 7.6 Visual report
 
@@ -310,13 +307,21 @@ Tuning lowered validation MAE from 1.454 (worst setting) to 1.388 °C, but test 
 
 ### 7.7 Decision trees vs neural network
 
-On the test years the two are a tie on average error (network 1.419, boosting 1.424 °C). The network's result also depends on its random starting weights: over `ANN_SEEDS = 5` starts its test MAE ranged 1.381 to 1.419 °C, so differences under about 0.04 °C are noise. Where they differ, boosting is better for this product: lower error in May to October (1.29 vs 1.33 °C) and more very hot days caught at `ALERT_AT` (100 vs 87 of 142, CSI 0.50 vs 0.45).
-
-So the network is trained and reported but kept out of `LIVE_CANDIDATES`. The plain "lowest validation MAE" rule would have picked it by 0.003 °C. To make it eligible, add `"ann"` to `LIVE_CANDIDATES`; better first: average several seeds into one prediction, and choose the live model on validation hit rate as well as MAE.
+Before the warming trend (7.9) the two tied on test MAE (network 1.419, boosting 1.424 °C) and boosting caught more very hot days (100 vs 87), so the network was kept out of `LIVE_CANDIDATES`. With the trend the network is ahead: test MAE 1.280 vs 1.352 °C, and over `ANN_SEEDS = 5` random starts its test MAE ranged 1.280 to 1.311 °C, all better than boosting. It now catches as many very hot days (114 vs 115).
 
 ### 7.8 Random forest
 
-The random forest is the weakest of the three on the test years: average error 1.438 °C (boosting 1.424, network 1.419), May to October 1.31 °C, and 94 of 142 very hot days caught (boosting 100). Tuning did not help on test (1.436 untuned). Boosting fits each tree to the errors of the previous ones, which suits this small, mostly linear signal better than averaging independent deep trees. The forest stays in the comparison but out of `LIVE_CANDIDATES`; dropping it from `GRID` would halve the run time.
+The random forest is the weakest of the three on average error, before the trend (1.438 °C) and after (1.370 °C). Boosting fits each tree to the errors of the previous ones, which suits this small, mostly linear signal better than averaging independent deep trees. It stays in the comparison but out of `LIVE_CANDIDATES`; dropping it from `GRID` would halve the run time.
+
+### 7.9 Improvement log
+
+Each change is chosen on the validation years (2021 to 2023); test numbers are reported after the change, not used to choose it.
+
+| Change | Validation MAE, boosting | Test MAE, boosting / network | Very hot days caught at 32 °C, boosting (test) |
+|---|---|---|---|
+| Tuned models, 8 variables (November 2026) | 1.388 | 1.424 / 1.419 | 100 of 142 |
+| 1. Warming trend in the normal, + dew point and wet bulb | 1.330 | 1.352 / 1.280 | 115 of 142 |
+
 ---
 
 ## 8. Alert logic
@@ -384,6 +389,7 @@ Design rules for the demo:
 
 - **Not live.** The daily files update roughly monthly, so the "latest" forecast is for the day after the last data date, which can be weeks ago.
 - **Tuning reuses the validation years.** Settings and model are both chosen on 2021 to 2023, so validation scores are optimistic; test scores are not.
+- **Warming trend is a straight line.** It is extrapolated up to three years past the fitting period; an unusually hot or cool run of years will bend it. Refit (rerun the pipeline) when new data arrives.
 - **Test scores are from one period.** The model is chosen on 2021 to 2023 and tested once on 2024 onwards, so the test numbers are honest, but three years of summers is still a small sample of very hot days.
 - **One location.** HKO headquarters is in urban Tsim Sha Tsui. Temperatures in the New Territories and in older, poorly ventilated flats can differ a lot.
 - **Outdoor, not indoor.** Indoor heat in a flat can lag and exceed outdoor heat, especially at night. This model does not capture that.
