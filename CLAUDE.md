@@ -12,7 +12,7 @@ Hylas HomeHeat: a home heat-risk alert service for older people in Hong Kong, so
 - Branches: `ai` for forecasting model work, `ui` for the family app. The user says which one per session; if they don't, pick by the task.
 - `main` is merged by the team via pull request. Do not push to `main`.
 - Do not base work on old `claude/*` branches. Their fixes are already on `ui`.
-- Follow README Part A Section 15: time-based splits only, no leakage, keep `python pipeline.py` as the single command, no backend, database, framework or build tool without asking.
+- Follow README Part A Section 15: time-based splits only, no leakage, keep `python pipeline.py` as the single command, no backend, database, framework or build tool without asking (Supabase is agreed; anything beyond it still needs asking).
 
 ## What exists
 
@@ -22,8 +22,9 @@ Hylas HomeHeat: a home heat-risk alert service for older people in Hong Kong, so
   - Family phone: heat forecast, "Check on Mum now", alert with call button if no reply in the set time. Traditional Chinese or English and an A+ larger-text mode, saved per device. All family app text is in the `T` table in the script; add new strings in both languages.
   - Family app tabs: Today (status, heat card with drawn scene, log), Week (7-day summary), Family (account members and roles, person looked after, home profile, check-in and reminder settings, privacy and delete). First-run setup with consent.
   - Home screen: bilingual (Traditional Chinese and English) I'm OK / I need help buttons, automatic check-ins and water/cooling reminders on very hot days, optional Cantonese voice.
-  - State lives in `localStorage`, so the screens only sync within one browser.
+  - State lives in `localStorage`. With Supabase configured in `demo/config.js`, `demo/sync.js` mirrors it to the database so phones sync, and shows the HomeHeat sensor's readings and button presses (README B.13).
 - Phone install (README B.10): `demo/manifest.webmanifest`, icons and `demo/sw.js` (network-first service worker). Installed from https://eshaha-r.github.io/Hylas/demo/ with Add to Home Screen.
+- `supabase/schema.sql` + `supabase/README.md`: database tables, security rules and setup steps (the team agreed to Supabase). `tools/fake_device.py`: simulated device, writes `source = "simulated"`.
 - `demo/bot.html` (on `ui`): message bot preview (README B.9). The older person's chat and the family group chat, sharing the app's state. Holds the rules risk score (Low/Moderate/High/Severe with reasons and actions), evening heads-up, morning reminder, reply 1/2, STOP/START, daily cap and forecast fail-safe. Nothing is really sent: a real bot needs a backend, which the team must agree first.
 
 ## How to work

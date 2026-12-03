@@ -600,17 +600,19 @@ Install it once, from `demo/`. The family app, the home screen and the bot then 
 
 Files: `demo/manifest.webmanifest` (name, icon, start page), `demo/icon-192.png`, `demo/icon-512.png`, `demo/apple-touch-icon.png`, and `demo/sw.js`. `sw.js` is a small service worker: it always asks the network first, so every push to `ui` shows on the phone the next time the app opens online, and it keeps the last copy so the app still opens offline.
 
-Two phones (for example yours for the family and another one for Mum) will **not** sync with each other yet. That needs the backend in B.11.
+Two phones (for example yours for the family and another one for Mum) sync with each other once Supabase is set up (B.13). Without it, they don't.
 
 ## B.11 Limits of this prototype
 
-- **No server.** The family account (B.5) and all state are kept in the browser's local storage, so the two screens only sync when they're open in the same browser on the same device. Real use, with the family's phone and the older person's screen on different devices, needs a small backend and push notifications. Per Part A Section 15.3, the team has to agree before adding one.
+- **Sync needs Supabase (B.13).** Without `demo/config.js` filled in, the family account (B.5) and all state stay in one browser's local storage. With it, phones sync, but there is no login yet, so only fake names and test data may be used. Two people editing at the same moment: the last save wins.
 - **Alerts need the page open.** A closed tab can't alert. System notifications also need the page served over https or localhost.
-- **Outdoor forecast only.** No indoor sensor is connected, and the page says so.
+- **Outdoor forecast plus live indoor readings.** There is no indoor *forecast* yet. With Supabase on, the HomeHeat sensor's latest reading is shown (B.13); simulated readings are always labelled.
 - **Not an emergency service.** The page tells the family to call 999 in an emergency.
 - **The bot sends nothing.** `demo/bot.html` only shows what the messages would look like; the app and the bot also use slightly different "very hot" rules until the app adopts the risk score (B.9).
 
 ## B.12 Changes in this branch
+
+- Added Supabase sync and the HomeHeat device link (B.13): `demo/config.js`, `demo/sync.js`, `supabase/schema.sql`, `supabase/README.md`, `tools/fake_device.py`. The service worker now leaves other sites' requests alone and caches the two new files.
 
 - Moved the page to `demo/index.html` and deleted the stray 1-byte `Demo` file, so the page sits next to `demo/forecast.js` written by `pipeline.py`. This fixes items 1 and 2 in Part A Section 12.
 - Added `.gitignore` with `data/raw/`.
@@ -629,3 +631,30 @@ Two phones (for example yours for the family and another one for Mum) will **not
 - Added the landing page `index.html` for GitHub Pages.
 - Added the message bot `demo/bot.html` with the risk score, family group chat, STOP, daily message cap and forecast fail-safe (B.9), linked from the app and the landing page.
 - Made the demo installable on a phone (manifest, icons, offline service worker) with Family / Home screen / Chats tabs on small screens (B.10).
+
+## B.13 Supabase sync and the HomeHeat device
+
+The team agreed to add Supabase (a hosted Postgres database with live updates) so different phones share one family, and so the HomeHeat device can send readings and button presses. Setup steps, the requests the device makes, and the security notes are in [`supabase/README.md`](supabase/README.md).
+
+```
+ESP32 + SHT40 ──readings, button presses──▶ Supabase ◀──live sync──▶ demo/index.html, demo/bot.html (every phone)
+tools/fake_device.py (simulated) ─────────▶
+```
+
+**How the pages sync.** The pages still save to `localStorage` exactly as before. `demo/sync.js` notices those saves and uploads them to the `household_state` table. When another phone changes something, it writes the new state into `localStorage` and fires the same `storage` event the pages already listen to, so the page code barely changed. The family app state and the bot's chats are each stored as one JSON value; split them into proper tables when the provider dashboard needs to query them.
+
+**When sync is off.** It is off, and the page behaves exactly as before, when `demo/config.js` has no URL or key, when the supabase-js library can't load, and on preview links with `?sample=`, `?embed=` or `?sync=off`, so the landing page demos never overwrite the real household. Use `?household=<id>` to open a different household.
+
+**The device in the app.**
+
+| Device event | What the app does |
+|---|---|
+| New reading | The family heat card shows "Sensor now 29.4° · humidity 71% · 14:05", and the home screen's "Indoors now" uses it. Simulated readings say "(simulated)". |
+| No reading for 3 intervals | "Sensor offline since 14:05". |
+| Measured indoor temperature at or above 32°C (`IN_BAD`) | Counts as a very hot day, so the automatic check-ins run, as with a very hot forecast. |
+| Button press (`checkins` row) | Answered as I'm OK (or I need help for a long press), logged as "pressed OK on the HomeHeat button". The first open family app claims the row, so it is applied once however many phones are open. |
+| Family taps Check on Mum now | The device learns it from `device_status` and chimes until the button is pressed. |
+
+**Simulated data.** `tools/fake_device.py` writes with `source = "simulated"`, and the database keeps that label for good, so simulated readings can't be presented as measurements.
+
+**Tested** with a stand-in for the Supabase API and two separate browsers (family phone, home screen) plus the bot page and the fake device: seeding, sync both ways, Check on Mum now reaching the other screen and the device, I'm OK, sensor display and offline state, the device button applied exactly once, device help, the preview pages not writing, and the page with no config making no outside requests. The schema was run twice on Postgres 16 and the anon permissions were checked. Not yet tested against a real Supabase project.

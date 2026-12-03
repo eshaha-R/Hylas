@@ -464,6 +464,8 @@ body.single .elder{min-height:100vh}
 </div>
 
 <script src="forecast.js" onerror="window.FORECAST=window.FORECAST||null"></script>
+<script src="config.js"></script>
+<script src="sync.js"></script>
 <script>
 (() => {
 const KEY = "hylas-checkin-v1", PREF = "hylas-prefs-v1";
@@ -573,7 +575,8 @@ const T = {
     lAskBot: "Hylas sent {n} a check-in message.", lOkMsg: "{n} replied OK by message.", lHelpMsg: "{n} asked for help by message.",
     lBotAck: "{m} is calling {n} (family chat).", lBotStop: "{n} stopped Hylas messages (STOP).", lBotStart: "{n} turned Hylas messages back on.",
     lBotHeads: "Hylas sent the heat heads-up to {n} and the family chat.", lBotMorn: "Hylas sent {n} the hot-day morning reminder.", lAskAuto: "Hot-day check-in: Hylas asked {n} to check in.",
-    lOk: "{n} pressed I'm OK.", lHelp: "{n} pressed I need help.", lMiss: "No reply from {n} within {w} min.",
+    lOk: "{n} pressed I'm OK.", lHelp: "{n} pressed I need help.", lOkDev: "{n} pressed OK on the HomeHeat button.", lHelpDev: "{n} asked for help on the HomeHeat button.",
+    snNow: "Sensor now {c}° · humidity {h}% · {t}", snOff: "Sensor offline since {t}", snSim: " (simulated)", lMiss: "No reply from {n} within {w} min.",
     lCancel: "{m} cancelled the request.", lReached: "{m} reached {n}.", lDemoHot: "Demo: today set to very hot.", lDemoCool: "Demo: today set to mild.",
     lRemwater: "{n} confirmed the {s} water reminder.", lRemcool: "{n} confirmed the {s} reminder to turn on cooling.",
     lRemMisswater: "{n} did not confirm the {s} water reminder.", lRemMisscool: "{n} did not confirm the {s} cooling reminder.",
@@ -677,7 +680,8 @@ const T = {
     lAskBot: "Hylas 向{n}發出問安訊息。", lOkMsg: "{n}以訊息回覆沒事。", lHelpMsg: "{n}以訊息求助。",
     lBotAck: "{m}正在致電{n}（家庭群組）。", lBotStop: "{n}停止接收 Hylas 訊息（STOP）。", lBotStart: "{n}重新接收 Hylas 訊息。",
     lBotHeads: "Hylas 已向{n}及家庭群組發出炎熱預先通知。", lBotMorn: "Hylas 已向{n}發出酷熱日早上提醒。", lAskAuto: "酷熱日自動問安：Hylas 請{n}報平安。",
-    lOk: "{n}按了「我沒事」。", lHelp: "{n}按了「我需要幫助」。", lMiss: "{n}在 {w} 分鐘內沒有回覆。",
+    lOk: "{n}按了「我沒事」。", lHelp: "{n}按了「我需要幫助」。", lOkDev: "{n}在 HomeHeat 裝置上按了「沒事」。", lHelpDev: "{n}在 HomeHeat 裝置上求助。",
+    snNow: "感應器現在 {c}° · 濕度 {h}% · {t}", snOff: "感應器自 {t} 起離線", snSim: "（模擬）", lMiss: "{n}在 {w} 分鐘內沒有回覆。",
     lCancel: "{m}取消了請求。", lReached: "{m}已聯絡上{n}。", lDemoHot: "示範：把今天設為酷熱。", lDemoCool: "示範：把今天設為溫和。",
     lRemwater: "{n}確認了 {s} 的喝水提示。", lRemcool: "{n}確認了 {s} 的降溫提示。",
     lRemMisswater: "{n}沒有確認 {s} 的喝水提示。", lRemMisscool: "{n}沒有確認 {s} 的降溫提示。",
@@ -821,7 +825,18 @@ function ilevel(c) { return c >= IN_BAD ? "bad" : c >= IN_WATCH ? "watch" : "ok"
 // Overall risk for the day: the worse of outdoor and indoor.
 function risk(f) { if (!f) return null; const a = level(f), b = f.indoor ? ilevel(f.indoor.max) : "ok", r = ["ok", "watch", "bad"];
   return r[Math.max(r.indexOf(a), r.indexOf(b))]; }
-function hotToday() { const f = forecast(); return f && f.date === dayKey() && risk(f) === "bad"; }
+// Live HomeHeat sensor (demo/sync.js, README B.13). null when there is no sensor or it is offline.
+const SYNC = window.HYLAS_SYNC || null;
+function sensor() { return SYNC && SYNC.sensorState() === "live" ? SYNC.reading : null; }
+function sensorText() {
+  const st = SYNC ? SYNC.sensorState() : "none", r = SYNC && SYNC.reading;
+  if (st === "none") return "";
+  const sim = r.source === "simulated" ? t("snSim") : "";
+  if (st === "offline") return t("snOff", {t: hm(r.at)}) + sim;
+  return t("snNow", {c: r.temp_c.toFixed(1), h: r.rh_pct == null ? "–" : r.rh_pct.toFixed(0), t: hm(r.at)}) + sim;
+}
+// Very hot today: by the forecast, or because the sensor measures it indoors right now.
+function hotToday() { const f = forecast(), s = sensor(); return (f && f.date === dayKey() && risk(f) === "bad") || (!!s && s.temp_c >= IN_BAD); }
 function slotList() { return S.slots.split(",").map(s => s.trim()).filter(s => /^\d{1,2}:\d{2}$/.test(s)); }
 function hotSpan(hrs) {  // first and last hour at or above IN_BAD
   const hot = hrs.map((c, h) => c >= IN_BAD ? h : -1).filter(h => h >= 0);
@@ -848,12 +863,14 @@ function ask(auto) {
   log(auto ? "lAskAuto" : "lAskYou");
   save();
 }
-function answer(status) {
-  const now = Date.now(), wasAsked = S.request && S.request.status === "waiting";
+// opts.device: a press on the HomeHeat button, opts.at: when it was pressed (ms).
+function answer(status, opts) {
+  opts = opts || {};
+  const now = opts.at || Date.now(), wasAsked = S.request && S.request.status === "waiting";
   const r = wasAsked ? S.request : (S.request = {at: now, due: now, status, own: true});
   r.status = status; r.answeredAt = now;
-  if (status === "ok") { S.lastOk = now; H().ok++; if (wasAsked) H().resp.push(Math.max(0, (now - r.at) / 60000)); log("lOk", null, "ok"); }
-  else { H().help++; log("lHelp", null, "bad"); alertFamily(t("aHelp"), t("aHelpB", {t: hm(now)})); }
+  if (status === "ok") { S.lastOk = now; H().ok++; if (wasAsked) H().resp.push(Math.max(0, (now - r.at) / 60000)); log(opts.device ? "lOkDev" : "lOk", null, "ok"); }
+  else { H().help++; log(opts.device ? "lHelpDev" : "lHelp", null, "bad"); alertFamily(t("aHelp"), t("aHelpB", {t: hm(now)})); }
   save();
 }
 function ackReminder() {
@@ -1041,14 +1058,14 @@ function renderFamily() {
 /* ---------- heat card (weather-app style, colour and scene from the temperature) ---------- */
 const STRIP = [6, 9, 12, 15, 18, 21, 23];
 function renderHeat() {
-  const f = forecast(), card = $("heatCard"), sig = JSON.stringify([f, P.lang, new Date().getHours(), S.slots, S.name, S.careRole]);
+  const f = forecast(), card = $("heatCard"), sig = JSON.stringify([f, P.lang, new Date().getHours(), S.slots, S.name, S.careRole, sensorText()]);
   if (card.dataset.sig === sig) return; card.dataset.sig = sig;
   if (!f) {
     card.className = "wx none"; card.style.background = ""; card.style.boxShadow = "";
     document.documentElement.style.setProperty("--tint", "rgba(150,140,130,.12)");
     $("wxScene").innerHTML = "";
     $("wxWhere").textContent = t("hHeat"); $("hDate").textContent = "";
-    $("wxDeg").textContent = "–"; $("wxLvl").textContent = t("noFc"); $("wxSub").textContent = "";
+    $("wxDeg").textContent = "–"; $("wxLvl").textContent = t("noFc"); $("wxSub").textContent = sensorText();
     $("wxHint").textContent = t("srcNone"); $("wxHours").hidden = true;
     $("hAge").hidden = true; $("hPlan").textContent = ""; $("hSrc").textContent = ""; $("hAgeCur").textContent = "";
     return;
@@ -1064,7 +1081,7 @@ function renderHeat() {
   $("hDate").textContent = (ahead === 0 ? t("today") + " · " : ahead === 1 ? t("tomorrow") + " · " : ahead < 0 ? t("past") + " · " : "") + shortDate(f.date, locale());
   $("wxDeg").textContent = main.toFixed(0) + "°";
   $("wxLvl").textContent = t("lv" + lv);
-  $("wxSub").textContent = I ? t("wxOutSub", {c: f.pred.toFixed(0)}) : t("wxNoIn");
+  $("wxSub").textContent = sensorText() || (I ? t("wxOutSub", {c: f.pred.toFixed(0)}) : t("wxNoIn"));
   let hint = "";
   if (I) { const sp = hotSpan(I.hours); hint = sp ? t("wxHot", {a: pad(sp[0]), b: pad(sp[1] % 24)}) : lv === "watch" ? t("wxWarm") : t("wxFine"); }
   else hint = rk === "bad" ? t("wxHotOut") : "";
@@ -1287,9 +1304,9 @@ function renderElder() {
   if ($("eHero").dataset.h !== hs) { $("eHero").dataset.h = hs; $("eHero").style.background = heatBg(c); $("elScene").innerHTML = scene(c, "el"); }
   const dh = live ? `<b lang="zh-HK">${f.date === dayKey() ? "今天" : "明天"}${ELV[rk][0]}</b><span>${f.date === dayKey() ? "Today" : "Tomorrow"}: ${ELV[rk][1]} · 室外 Outdoors ${f.pred.toFixed(0)}°</span>` : "";
   if ($("eDay").dataset.h !== dh) { $("eDay").innerHTML = dh; $("eDay").dataset.h = dh; }
-  const ein = $("eIn");
-  if (f && f.indoor && f.date === dayKey()) {
-    const ci = f.indoor.hours[now.getHours()];
+  const ein = $("eIn"), sn = sensor();
+  if (sn || (f && f.indoor && f.date === dayKey())) {
+    const ci = sn ? sn.temp_c : f.indoor.hours[now.getHours()];
     ein.hidden = false;
     const h = `<span class="t">${ci.toFixed(0)}°</span><span><span class="zh" lang="zh-HK">家中現在</span><span class="en">Indoors now</span></span>`;
     if (ein.dataset.h !== h) { ein.innerHTML = h; ein.dataset.h = h; }
@@ -1446,6 +1463,9 @@ window.addEventListener("storage", e => {
   if (e.key === KEY) { load(); fillSettings(); render(); }
   if (e.key === PREF) { try { P = Object.assign(P, JSON.parse(e.newValue)); } catch (x) {} applyPrefs(); }
 });
+// HomeHeat device (README B.13): a button press arrives as a check-in row; new readings redraw the screens.
+if (SYNC) SYNC.onCheckin = row => { load(); answer(row.status === "help" ? "help" : "ok", {device: true, at: Math.min(Date.now(), new Date(row.at).getTime())}); };
+window.addEventListener("hylas:reading", () => render());
 load(); fillSettings(); applyPrefs(); stopTitle(); renderVoice(); setInterval(tick, 1000);
 // ?sample=hot or ?sample=mild (used by the landing page): start with the sample family and a sample day, once.
 const sp = new URLSearchParams(location.search).get("sample");
