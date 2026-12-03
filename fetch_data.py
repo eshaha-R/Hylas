@@ -1,4 +1,4 @@
-"""Download HKO station temperature files into data/stations/, where pipeline.py reads them (USE_STATIONS).
+"""Download HKO station temperature files into data/stations/, read by pipeline.py only when USE_STATIONS = True (off by default).
 Run: python fetch_data.py            (or: python fetch_data.py <folder> to save somewhere else)
 
 Gets daily maximum (CLMMAXT) and minimum (CLMMINT) temperature for the stations in STATIONS, plus the
