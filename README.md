@@ -601,17 +601,54 @@ Install it once, from `demo/`. The family app, the home screen and the bot then 
 
 Files: `demo/manifest.webmanifest` (name, icon, start page), `demo/icon-192.png`, `demo/icon-512.png`, `demo/apple-touch-icon.png`, and `demo/sw.js`. `sw.js` is a small service worker: it always asks the network first, so every push to `ui` shows on the phone the next time the app opens online, and it keeps the last copy so the app still opens offline.
 
-Two phones (for example yours for the family and another one for Mum) will **not** sync with each other yet. That needs the backend in B.11.
+Two phones (for example yours for the family and another one for Mum) will **not** sync with each other yet. That needs a family code (B.11).
 
-## B.11 Limits of this prototype
+## B.11 Linking phones (Supabase)
 
-- **No server.** The family account (B.5) and all state are kept in the browser's local storage, so the two screens only sync when they're open in the same browser on the same device. Real use, with the family's phone and the older person's screen on different devices, needs a small backend and push notifications. Per Part A Section 15.3, the team has to agree before adding one.
+The team agreed to a small backend on 3 December 2026. Phones and tablets that share a **family code** now keep the same state through a Supabase project: the family's phones, and the older person's tablet showing the Home screen tab.
+
+**Setting it up (once per Supabase project).** Open the project, go to **SQL Editor → New query**, paste all of `supabase/setup.sql`, and press **Run**. It's safe to run again. It creates:
+
+- `families`: one row per family, holding the app's shared state as JSON and a revision number;
+- `sensor_readings`: empty for now, for the indoor sensors later;
+- five functions: `hylas_create_family`, `hylas_get_family`, `hylas_family_rev`, `hylas_save_family` and `hylas_delete_family`.
+
+Both tables have row level security on, no policies and no grants. The publishable key in `demo/sync.js` therefore can't read or change them directly; it can only call the functions, and each function needs the family code. The code is 12 characters from 32 letters and digits (no 0, O, 1 or I), about 60 bits of randomness.
+
+**Using it.**
+
+1. On the first phone, go to **Family → Link phones → Create family code**.
+2. On every other phone or tablet, either:
+   - open the shared link, which ends in `?family=CODE`; or
+   - type the code under **Already have a family code?** in first-run setup, or in **Family → Link phones**.
+
+**Joining replaces whatever was on that phone.**
+
+**How it syncs** (`demo/sync.js`, plain `fetch`, no library):
+
+- **Sending.** About 0.4 s after a change, the phone saves the whole state together with the revision it last saw.
+- **Clashes.** If another phone saved in between, the server sends its copy back. The phone merges field by field and saves again:
+  - a field only one side changed keeps that side's version;
+  - if both sides changed the log or the daily history, the two are combined;
+  - for anything else, this phone's latest action wins.
+- **Receiving.** Every 3 seconds (every 15 seconds while the app is in the background), the phone asks for the revision number, and fetches the full state only when it has changed. A check-in started on one phone reached the other in about 2 to 3 seconds in testing.
+- **Offline.** The app keeps working. The card says "Offline", and changes are sent when the connection comes back.
+- **Not synced.** Language, text size, theme and "Who is using this phone?" stay per device.
+- **Delete.** **Delete the family account** on a linked phone also deletes the online copy. The other phones then show "This family code no longer exists".
+
+Tested with Playwright against a stand-in that behaves like the SQL functions, with two and three separate browser profiles. The cloud session used for development can't reach the real Supabase project, so the first real test is on a phone.
+
+Still to do: live push instead of 3-second polling, real sign-in instead of a shared code, and the WhatsApp bot running as a Supabase function (B.9).
+
+## B.12 Limits of this prototype
+
+- **Simple sync, no real sign-in.** Without a family code, everything stays in this browser's local storage. With one (B.11), phones sync through Supabase every few seconds, but anyone with the code can see and change the family's data. Use made-up or consented test data only. Real alerts also need push notifications.
 - **Alerts need the page open.** A closed tab can't alert. System notifications also need the page served over https or localhost.
 - **Outdoor forecast only.** No indoor sensor is connected, and the page says so.
 - **Not an emergency service.** The page tells the family to call 999 in an emergency.
 - **The bot sends nothing.** `demo/bot.html` only shows what the messages would look like; the app and the bot also use slightly different "very hot" rules until the app adopts the risk score (B.9).
 
-## B.12 Changes in this branch
+## B.13 Changes in this branch
 
 - Moved the page to `demo/index.html` and deleted the stray 1-byte `Demo` file, so the page sits next to `demo/forecast.js` written by `pipeline.py`. This fixes items 1 and 2 in Part A Section 12.
 - Added `.gitignore` with `data/raw/`.
@@ -631,3 +668,4 @@ Two phones (for example yours for the family and another one for Mum) will **not
 - Added the message bot `demo/bot.html` with the risk score, family group chat, STOP, daily message cap and forecast fail-safe (B.9), linked from the app and the landing page.
 - Made the demo installable on a phone (manifest, icons, offline service worker) with Family / Home screen / Chats tabs on small screens (B.10).
 - Added a Light / Dark / Auto theme button to the family app, with Light as the default (B.8). Before this the app always followed the phone, so a phone in dark mode always showed it dark.
+- Linked phones through Supabase with a family code: `supabase/setup.sql`, `demo/sync.js`, a Link phones card in Family and a join option in setup (B.11). Privacy text updated to say what is stored online.

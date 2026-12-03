@@ -235,6 +235,15 @@ html.dark .carefor{background:linear-gradient(135deg,#3a2810,#3d1a14)}
 .hero{border-radius:28px;overflow:hidden;background:linear-gradient(160deg,#f3a03a,#df4a2a)}
 .hero svg{width:100%;height:auto}
 .err{color:var(--danger);font-size:.85rem;margin:0}
+.fcode{margin:6px 0 10px;padding:12px 14px;border-radius:14px;background:var(--surface);font:700 1.45rem/1.2 ui-monospace,"SF Mono",Menlo,monospace;letter-spacing:.08em;text-align:center}
+.lnst{display:flex;align-items:center;gap:8px;margin:0 0 12px;font-size:.88rem;color:var(--ink2)}
+.lnst i{width:10px;height:10px;border-radius:50%;background:var(--mute);flex:none}
+.lnst.ok i{background:var(--safe)}.lnst.busy i{background:var(--watch)}.lnst.offline i,.lnst.gone i{background:var(--danger)}
+.lnrow{display:flex;flex-wrap:wrap;gap:8px;align-items:end}
+.lnrow .field{flex:1 1 180px;margin:0}
+.lnrow input{text-transform:uppercase;letter-spacing:.06em}
+details.join{margin:14px 0 0;padding:12px 14px;border-radius:14px;background:var(--card);box-shadow:var(--soft)}
+details.join summary{cursor:pointer;font-weight:700}
 .tabs{position:sticky;bottom:0;margin:0 -16px;padding:8px 14px 14px;display:grid;grid-template-columns:repeat(3,1fr);gap:4px;
   background:color-mix(in srgb,var(--card) 88%,transparent);backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px);border-top:1px solid var(--line);z-index:4}
 .tabs button{display:flex;flex-direction:column;align-items:center;gap:2px;padding:6px 0;border:0;border-radius:12px;background:none;font-size:.75rem;color:var(--mute);cursor:pointer}
@@ -394,6 +403,7 @@ html.dark .msg.rem{background:#13263b;color:#dbe9fb}
             <!-- SETTINGS -->
             <div class="pane" data-pane="settings" hidden>
               <div class="card" id="famBox"></div>
+              <div class="card" id="linkBox"></div>
               <div class="card">
                 <h2 data-t="sCare">The person we look after</h2>
                 <div class="two">
@@ -469,6 +479,7 @@ html.dark .msg.rem{background:#13263b;color:#dbe9fb}
 </div>
 
 <script src="forecast.js" onerror="window.FORECAST=window.FORECAST||null"></script>
+<script src="sync.js"></script>
 <script>
 (() => {
 const KEY = "hylas-checkin-v1", PREF = "hylas-prefs-v1";
@@ -626,10 +637,18 @@ const T = {
     suF1: "Heat forecast for their home", suF2: "Check-ins and reminders on hot days",
     suF3: "Alerts the whole family",
     pvTitle: "Your data", pvWhat: "What is kept: check-in times, button presses, reminders, family members and the home details you enter.",
-    pvWhere: "Where: in this prototype, only in this browser on this device. Nothing is sent to a server.",
+    lnTitle: "Link phones", lnLead: "Share these updates with the rest of the family and with {n}'s screen. Create a family code here, then enter it in Hylas on each other phone or tablet.",
+    lnCreate: "Create family code", lnOr: "Or join a family with its code", lnPh: "12-letter code", lnJoin: "Join", lnCode: "Family code",
+    lnReplace: "Joining replaces what is saved on this phone.", lnLinked: "Linked phones", lnOk: "Up to date · {t}", lnBusy: "Syncing…",
+    lnOff: "Offline. Changes will sync when the connection is back.", lnGone: "This family code no longer exists. Unlink this phone and create a new one.",
+    lnShare: "Share link", lnCopy: "Copy code", lnCopied: "Copied", lnLeave: "Unlink this phone",
+    lnPrivate: "Keep this code private: anyone who has it can see and change your family's Hylas.",
+    lnBad: "No family found with that code. Check it and try again.", lnNet: "Couldn't reach Hylas. Check the internet connection and try again.",
+    lnShareText: "Join our family on Hylas with this code: ", suJoinQ: "Already have a family code? Join instead",
+    pvWhere: "Where: in this browser on this device. If you link phones, also in Hylas's online database, which can only be reached with your family code.",
     pvWho: "Who sees it: the family members in this account. A telecare provider only with your permission.",
-    pvDelete: "You can delete everything at any time under Family.",
-    suAgree1: "They know about Hylas and agree to check-ins", suAgree2: "I agree to how our data is used", pvShort: "Your data stays on this device. Delete it any time.", pvMore: "What we keep", acProtoS: "Prototype: no real sign-in yet",
+    pvDelete: "You can delete everything at any time under Family. On linked phones this also deletes the online copy.",
+    suAgree1: "They know about Hylas and agree to check-ins", suAgree2: "I agree to how our data is used", pvShort: "Your data stays on this device unless you link phones. Delete it any time.", pvMore: "What we keep", acProtoS: "Prototype: no real sign-in yet",
     suNeed: "Please tick both boxes to continue.", next: "Continue", skip: "Skip for now", finish: "Finish", back: "Back",
     suWho: "Who do you look after?", suWhoLead: "This person has the Hylas screen at home.",
     suHome: "About their home", suHomeLead: "Helps judge how hot the home gets.",
@@ -728,10 +747,18 @@ const T = {
     suF1: "家居高溫預報", suF2: "酷熱日問安及提示",
     suF3: "即時通知全家",
     pvTitle: "你的資料", pvWhat: "會保存甚麼：報平安時間、按鈕記錄、提示記錄、家庭成員，以及你輸入的家居資料。",
-    pvWhere: "儲存在哪裏：在此原型中，只儲存在此裝置的瀏覽器內，不會傳送到伺服器。",
+    lnTitle: "連結手機", lnLead: "與其他家人及{n}的螢幕同步。在這裏建立家庭代碼，然後在其他手機或平板的 Hylas 輸入。",
+    lnCreate: "建立家庭代碼", lnOr: "或輸入代碼加入家庭", lnPh: "12 位代碼", lnJoin: "加入", lnCode: "家庭代碼",
+    lnReplace: "加入後會取代此手機上的資料。", lnLinked: "已連結手機", lnOk: "已同步 · {t}", lnBusy: "同步中…",
+    lnOff: "離線中。恢復連線後會自動同步。", lnGone: "此家庭代碼已不存在。請取消連結此手機，再建立新代碼。",
+    lnShare: "分享連結", lnCopy: "複製代碼", lnCopied: "已複製", lnLeave: "取消連結此手機",
+    lnPrivate: "請保密此代碼：任何人取得代碼都可以查看及更改你家庭的 Hylas。",
+    lnBad: "找不到此代碼的家庭，請檢查後再試。", lnNet: "未能連接 Hylas，請檢查網絡連線後再試。",
+    lnShareText: "用這個代碼加入我們在 Hylas 的家庭：", suJoinQ: "已有家庭代碼？按此加入",
+    pvWhere: "儲存在哪裏：此裝置的瀏覽器內。如連結手機，亦會儲存在 Hylas 的網上資料庫，只有持家庭代碼才可存取。",
     pvWho: "誰可以看到：此帳戶內的家庭成員。只有得到你同意，平安鐘服務機構才可查看。",
-    pvDelete: "你可以隨時在「家人」中刪除所有資料。",
-    suAgree1: "對方知道 Hylas，並同意接受問安", suAgree2: "我同意資料的使用方式", pvShort: "資料只儲存在此裝置，可隨時刪除。", pvMore: "會保存甚麼", acProtoS: "原型：暫未有真正登入",
+    pvDelete: "你可以隨時在「家人」中刪除所有資料。已連結的手機會一併刪除網上副本。",
+    suAgree1: "對方知道 Hylas，並同意接受問安", suAgree2: "我同意資料的使用方式", pvShort: "資料只儲存在此裝置，連結手機後才會同步到網上。可隨時刪除。", pvMore: "會保存甚麼", acProtoS: "原型：暫未有真正登入",
     suNeed: "請剔選兩個方格以繼續。", next: "繼續", skip: "暫時略過", finish: "完成", back: "返回",
     suWho: "你照顧誰？", suWhoLead: "這位家人家中會有 Hylas 螢幕。",
     suHome: "對方的家居資料", suHomeLead: "有助判斷家中有多熱。",
@@ -800,7 +827,7 @@ function load() {
   if (S.name === "Mum") S.name = "";             // old default; now shown by role and language
   if (S.heatOverride === true) S.heatOverride = "hot";  // old demo flag
 }
-function save() { try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) {} render(); }
+function save() { try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) {} if (window.HylasSync) HylasSync.changed(); render(); }
 // Log entries are stored as a string key plus values, so they show in the reader's language.
 function log(k, v, kind) {
   v = Object.assign({m: meName()}, v);
@@ -1212,17 +1239,64 @@ function renderPrivacy() {
   const f = factsHTML(); if ($("privFacts").dataset.h !== f) { $("privFacts").innerHTML = f; $("privFacts").dataset.h = f; }
   $("delBtn").textContent = Date.now() - delArmed < 5000 ? t("delSure") : t("del");
 }
-function wipe() { S = fresh(); P.me = ""; savePrefs(); setupStep = 1; tab = "today"; save(); fillSettings(); stopTitle(); }
+function wipe() { if (window.HylasSync) HylasSync.leave(true); S = fresh(); P.me = ""; savePrefs(); setupStep = 1; tab = "today"; save(); fillSettings(); stopTitle(); }
 $("delBtn").addEventListener("click", () => {
   if (Date.now() - delArmed < 5000) { delArmed = 0; wipe(); return; }
   delArmed = Date.now(); renderPrivacy();
 });
 
+/* ---------- linking phones (demo/sync.js, README B.11) ---------- */
+let joinErr = "", joinBusy = false, lnMsg = "";
+const fmtCode = c => c.replace(/(.{4})(?=.)/g, "$1 ");
+const joinHTML = pre => `<p class="note" style="margin:6px 0 8px">${esc(t("lnReplace"))}</p>
+  <div class="lnrow"><label class="field"><span>${esc(t("lnCode"))}</span><input id="${pre}Code" autocomplete="off" autocapitalize="characters" spellcheck="false" maxlength="16" placeholder="${esc(t("lnPh"))}"></label>
+  <button class="btn sm" data-ln="join" data-pre="${pre}"${joinBusy ? " disabled" : ""}>${esc(t("lnJoin"))}</button></div>
+  ${joinErr ? `<p class="err" role="alert" style="margin-top:8px">${esc(t(joinErr))}</p>` : ""}`;
+function renderLinkBox() {
+  const box = $("linkBox"), I = HylasSync.info();
+  const sig = JSON.stringify([I, P.lang, joinErr, joinBusy, lnMsg, S.name, S.careRole]);
+  if (box.dataset.sig === sig) return; box.dataset.sig = sig;
+  if (!I.code) {
+    box.innerHTML = `<h2>${esc(t("lnTitle"))}</h2><p class="note" style="margin:0 0 12px">${esc(t("lnLead"))}</p>
+      <button class="btn solid sm" data-ln="create"${joinBusy ? " disabled" : ""}>${esc(t("lnCreate"))}</button>
+      <p class="sub" style="margin-top:16px">${esc(t("lnOr"))}</p>${joinHTML("ln")}`;
+    return;
+  }
+  const st = {ok: t("lnOk", {t: I.at ? hm(I.at) : "—"}), busy: t("lnBusy"), offline: t("lnOff"), gone: t("lnGone")}[I.status] || t("lnBusy");
+  box.innerHTML = `<h2>${esc(t("lnLinked"))}</h2><p class="lnst ${I.status}"><i></i><span>${esc(st)}</span></p>
+    <p class="sub" style="margin:0">${esc(t("lnCode"))}</p><div class="fcode" id="lnShow">${esc(fmtCode(I.code))}</div>
+    <div class="lnrow"><button class="btn solid sm" data-ln="share">${esc(t("lnShare"))}</button><button class="btn sm" data-ln="copy">${esc(t(lnMsg || "lnCopy"))}</button>
+      <button class="btn quiet sm" data-ln="leave">${esc(t("lnLeave"))}</button></div>
+    <p class="note">${esc(t("lnPrivate"))}</p>`;
+}
+async function doJoin(pre) {
+  const el = $(pre + "Code"); if (!el) return;
+  joinBusy = true; joinErr = ""; render();
+  try { await HylasSync.join(el.value); joinErr = ""; }
+  catch (e) { joinErr = e.bad ? "lnBad" : "lnNet"; }
+  joinBusy = false; $("setup").dataset.sig = ""; $("linkBox").dataset.sig = ""; render();
+}
+document.addEventListener("click", async e => {
+  const b = e.target.closest("[data-ln]"); if (!b || !window.HylasSync) return;
+  const a = b.dataset.ln;
+  if (a === "join") doJoin(b.dataset.pre);
+  if (a === "create") { joinBusy = true; render(); try { await HylasSync.create(); joinErr = ""; } catch (x) { joinErr = "lnNet"; } joinBusy = false; render(); }
+  if (a === "leave") { HylasSync.leave(false); }
+  if (a === "copy" || a === "share") {
+    const url = HylasSync.shareUrl(), code = fmtCode(HylasSync.info().code);
+    if (a === "share" && navigator.share) { try { await navigator.share({title: "Hylas", text: t("lnShareText") + code, url}); } catch (x) {} return; }
+    try { await navigator.clipboard.writeText(a === "copy" ? code : t("lnShareText") + code + "\n" + url); lnMsg = "lnCopied"; }
+    catch (x) { lnMsg = ""; const r = document.createRange(); r.selectNodeContents($("lnShow")); getSelection().removeAllRanges(); getSelection().addRange(r); }
+    render(); setTimeout(() => { lnMsg = ""; render(); }, 2000);
+  }
+});
+document.addEventListener("keydown", e => { if (e.key === "Enter" && /^(su|ln)Code$/.test(e.target.id)) doJoin(e.target.id.slice(0, 2)); });
+
 /* ---------- first-run setup: account, how it works and consent, who you look after, their home ---------- */
 let setupStep = 1, setupErr = false;
 const HERO = () => `<div class="hero">${scene(33.5, "hero").replace('preserveAspectRatio="xMaxYMax slice"', 'preserveAspectRatio="xMidYMax slice" style="aspect-ratio:2.4"')}</div>`;
 function renderSetup() {
-  const box = $("setup"), sig = JSON.stringify([setupStep, setupErr, P.lang, S.account, S.members, S.name, S.careRole, S.phone, S.profile]);
+  const box = $("setup"), sig = JSON.stringify([setupStep, setupErr, joinErr, joinBusy, P.lang, S.account, S.members, S.name, S.careRole, S.phone, S.profile]);
   if (box.dataset.sig === sig) return; box.dataset.sig = sig;
   const steps = `<div class="steps">${[1, 2, 3, 4].map(i => `<i class="${i <= setupStep ? "on" : ""}"></i>`).join("")}</div>`;
   const err = k => setupErr ? `<p class="err" role="alert">${esc(t(k))}</p>` : "";
@@ -1236,7 +1310,8 @@ function renderSetup() {
           <label class="field"><span>${esc(t("suYourRole"))}</span><select id="suYourRole">${roleOpts(m0.role || "daughter")}</select></label></div>
         ${err("acNeedName")}</div>
       <div class="actions"><button class="btn solid" data-su="next1">${esc(t("next"))}</button></div>
-      <p class="note" style="text-align:center;margin:0">${esc(t("acProtoS"))}</p>`;
+      <p class="note" style="text-align:center;margin:0">${esc(t("acProtoS"))}</p>
+      ${window.HylasSync ? `<details class="join"${joinErr ? " open" : ""}><summary>${esc(t("suJoinQ"))}</summary>${joinHTML("su")}</details>` : ""}`;
   } else if (setupStep === 2) {
     h = `${steps}<h1>${esc(t("suWelcome"))}</h1>
       <div class="feat">${[["sun", "suF1"], ["i2", "suF2"], ["i3", "suF3"]].map(([i, k]) => `<div><span>${i === "sun" ? EI.sun : ICON[i]}</span><b>${esc(t(k))}</b></div>`).join("")}</div>
@@ -1356,8 +1431,8 @@ $("eMsg").addEventListener("click", e => {
   if (a.dataset.act === "repeat") speak(lastSay);
 });
 
-function render() { renderFamily(); renderElder(); }
-function renderAll() { ["heatCard", "week", "pfBox", "setup", "famBox"].forEach(id => { $(id).dataset.sig = ""; }); render(); renderVoice(); }
+function render() { renderFamily(); renderElder(); if (S.consent) renderLinkBox(); }
+function renderAll() { ["heatCard", "week", "pfBox", "setup", "famBox", "linkBox"].forEach(id => { $(id).dataset.sig = ""; }); render(); renderVoice(); }
 
 /* ---------- accuracy (test-set results from pipeline.py) ---------- */
 function setupAccuracy() {
@@ -1462,10 +1537,14 @@ $("sEld").addEventListener("click", () => { show("home"); sessionStorage.setItem
   show(view === "home" || (!view && last === "home") ? "home" : "family"); }
 
 window.addEventListener("storage", e => {
-  if (e.key === KEY) { load(); fillSettings(); render(); }
+  if (e.key === KEY) { load(); fillSettings(); render(); if (window.HylasSync) HylasSync.changed(); }
   if (e.key === PREF) { try { P = Object.assign(P, JSON.parse(e.newValue)); } catch (x) {} applyPrefs(); }
 });
 load(); fillSettings(); applyPrefs(); stopTitle(); renderVoice(); setInterval(tick, 1000);
+if (window.HylasSync) HylasSync.init({
+  onRemote() { const had = !!S.consent; load(); fillSettings(); if (!had && S.consent) tab = "settings"; renderAll(); },
+  onStatus() { $("linkBox").dataset.sig = ""; render(); },
+});
 // ?sample=hot or ?sample=mild (used by the landing page): start with the sample family and a sample day, once.
 const sp = new URLSearchParams(location.search).get("sample");
 if ((sp === "hot" || sp === "mild") && !S.consent) { S.heatOverride = sp; sampleFamily(); }
