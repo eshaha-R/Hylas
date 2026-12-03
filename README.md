@@ -544,14 +544,15 @@ Each has a big **好 · Done** button. The family log records whether it was con
 
 **Voice:** the **聲音 / Voice** button on the home screen reads prompts aloud in Cantonese (check-in request, reminders, thank you, help sent), with a **再聽一次** (repeat) button. It uses the device's own Cantonese (zh-HK) voice; if the device has none it says so and stays silent rather than speak Mandarin. Browsers only allow speech after a tap, so the voice is off until someone taps the button. The spoken text is in written Cantonese (for example 「記得飲水呀」) so it sounds natural; **[have a native speaker check it]**.
 
-## B.8 Language and text size
+## B.8 Language, text size and light or dark mode
 
-The family app can be shown in Traditional Chinese or English. Two buttons in its top corner control this:
+The family app can be shown in Traditional Chinese or English. Three buttons in its top corner control how it looks:
 
 - **中文 / English** switches the language. On first open the page picks Chinese if the browser or phone is set to Chinese, otherwise English.
 - **A+** makes all text about 25% larger.
+- **Sun / moon button** switches the theme: **Light** (the default), **Dark**, or **Auto**, which follows the phone's own light or dark setting. The theme is applied before the page draws, so a phone in dark mode doesn't flash dark first. It covers the family app and the home screen; the message bot page still follows the phone's setting.
 
-Both choices are saved on that device only, so the family's phone and the older person's screen can differ. The **Today** log, alerts and accuracy section all follow the chosen language. If no name is set in Settings, the app calls the older person "Mum" in English and "媽媽" in Chinese. The home screen always shows Chinese and English together, and the demo strip stays in English for presenters.
+All three choices are saved on that device only, so the family's phone and the older person's screen can differ. The **Today** log, alerts and accuracy section all follow the chosen language. If no name is set in Settings, the app calls the older person "Mum" in English and "媽媽" in Chinese. The home screen always shows Chinese and English together, and the demo strip stays in English for presenters.
 
 ## B.9 Message bot (`demo/bot.html`)
 
@@ -629,3 +630,4 @@ Two phones (for example yours for the family and another one for Mum) will **not
 - Added the landing page `index.html` for GitHub Pages.
 - Added the message bot `demo/bot.html` with the risk score, family group chat, STOP, daily message cap and forecast fail-safe (B.9), linked from the app and the landing page.
 - Made the demo installable on a phone (manifest, icons, offline service worker) with Family / Home screen / Chats tabs on small screens (B.10).
+- Added a Light / Dark / Auto theme button to the family app, with Light as the default (B.8). Before this the app always followed the phone, so a phone in dark mode always showed it dark.

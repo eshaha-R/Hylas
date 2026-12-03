@@ -15,8 +15,14 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Atkinson+Hyperlegible:wght@400;700&family=Noto+Sans+HK:wght@400;500;700&display=swap" rel="stylesheet">
+<script>
+// Theme before first paint, so a dark-mode phone never flashes the wrong colours. Default: light.
+(function () { var th = "light"; try { th = (JSON.parse(localStorage.getItem("hylas-prefs-v1") || "{}").theme) || "light"; } catch (e) {}
+  if (th === "dark" || (th === "auto" && matchMedia("(prefers-color-scheme: dark)").matches)) document.documentElement.classList.add("dark"); })();
+</script>
 <style>
 /* Hylas HomeHeat prototype.
+   Theme: light by default; the theme button switches Light / Dark / Auto (follows the phone), saved per device (html.dark).
    Look: soft care product. Warm-grey ground, white cards with soft shadows, ink buttons.
    Temperature colour (blue -> amber -> orange -> red) comes from the actual degrees (heatRGB in the script)
    and tints the forecast card, its drawn Hong Kong scene, the week view and the page backdrop (--tint).
@@ -29,11 +35,9 @@
   --soft:0 1px 2px rgba(30,20,10,.04),0 10px 24px -14px rgba(30,20,10,.14);
   color-scheme:light;
 }
-@media (prefers-color-scheme:dark){
-  :root{--bg:#131110;--card:#1e1b19;--surface:#171513;--ink:#f3eee9;--ink2:#d6cec6;--mute:#a69c92;--line:#36302b;
+html.dark{--bg:#131110;--card:#1e1b19;--surface:#171513;--ink:#f3eee9;--ink2:#d6cec6;--mute:#a69c92;--line:#36302b;
     --safe:#4fc28d;--safe-bg:#143326;--watch:#f2a541;--watch-bg:#3a2810;--danger:#ff7468;--danger-bg:#401713;
     --focus:#7aa7ff;--bezel:#000;--shadow:0 30px 60px -20px rgba(0,0,0,.7);--soft:0 10px 24px -14px rgba(0,0,0,.6);color-scheme:dark}
-}
 *{box-sizing:border-box;min-width:0}
 html.big{font-size:125%}
 body{margin:0;background:radial-gradient(1100px 520px at 50% -120px,var(--tint),transparent 70%) no-repeat,var(--bg);color:var(--ink);
@@ -93,6 +97,7 @@ body.single .notch,body.single .cap{display:none}
 .prefs{display:flex;gap:6px;flex:none}
 .prefs button{min-width:44px;height:40px;padding:0 10px;border:0;border-radius:12px;background:var(--card);font-size:.8rem;font-weight:700;cursor:pointer;box-shadow:var(--soft)}
 .prefs button[aria-pressed=true]{background:var(--ink);color:var(--card)}
+#themeBtn{display:grid;place-items:center}
 .card{background:var(--card);border-radius:24px;padding:16px;box-shadow:var(--soft)}
 .card h2{font-size:1rem;margin:0 0 10px;display:flex;justify-content:space-between;align-items:baseline;gap:8px}
 .card h2 small{font-weight:400;color:var(--mute);font-size:.8rem}
@@ -208,7 +213,7 @@ details[open] summary::after{transform:rotate(-135deg)}
 .members .nm small{display:block;color:var(--mute);font-size:.8rem}
 .members .x{width:36px;height:36px;border:0;border-radius:10px;background:var(--surface);cursor:pointer;color:var(--mute);font-size:1.1rem}
 .carefor{display:flex;align-items:center;gap:12px;padding:12px;border-radius:18px;background:linear-gradient(135deg,#fff3e2,#fde6dc)}
-@media (prefers-color-scheme:dark){.carefor{background:linear-gradient(135deg,#3a2810,#3d1a14)}}
+html.dark .carefor{background:linear-gradient(135deg,#3a2810,#3d1a14)}
 .carefor b{display:block}.carefor small{color:var(--ink2)}
 .sub{font-size:.85rem;font-weight:700;color:var(--ink2);margin:16px 0 0}
 .setup{display:flex;flex-direction:column;gap:14px;padding-bottom:20px}
@@ -268,7 +273,7 @@ body.single .elder{min-height:100vh}
 .msg.ask .mi{background:var(--watch);color:#fff}
 .msg.told{background:var(--danger-bg)}.msg.told .mi{background:var(--danger);color:#fff}
 .msg.rem{background:#e6f0fb;color:#14365e}.msg.rem .mi{background:#1f5fa8;color:#fff}
-@media (prefers-color-scheme:dark){.msg.rem{background:#13263b;color:#dbe9fb}}
+html.dark .msg.rem{background:#13263b;color:#dbe9fb}
 .msg.done{background:var(--safe-bg)}.msg.done .mi{background:var(--safe);color:#fff}
 .msg .mrow{grid-column:2;display:flex;gap:10px;flex-wrap:wrap;margin-top:8px}
 .msg .mbtn{min-height:54px;padding:8px 22px;border-radius:16px;border:0;background:#1f5fa8;color:#fff;font-size:1.15rem;font-weight:700;cursor:pointer}
@@ -336,7 +341,7 @@ body.single .elder{min-height:100vh}
           <div class="main" id="main">
             <header class="hello">
               <div><p id="g1"></p><p class="g2" id="g2"></p></div>
-              <div class="prefs"><button id="langBtn" lang="zh-HK">中文</button><button id="bigBtn" aria-pressed="false">A+</button></div>
+              <div class="prefs"><button id="langBtn" lang="zh-HK">中文</button><button id="bigBtn" aria-pressed="false">A+</button><button id="themeBtn" type="button"></button></div>
             </header>
 
             <!-- TODAY -->
@@ -528,7 +533,7 @@ const AV = ["#f07b23", "#4f8fd6", "#16794f", "#9b5de5", "#d9381e", "#2a9d8f", "#
 const T = {
   en: {
     tabFam: "Family", tabBot: "Chats", tabHome: "Home screen", capFam: "Family member's phone", capHome: "Screen in the older person's home",
-    langBtn: "中文", langLabel: "切換至中文", bigLabel: "Larger text",
+    langBtn: "中文", langLabel: "切換至中文", bigLabel: "Larger text", thLight: "Light", thDark: "Dark", thAuto: "Auto", thLabel: "Theme: {v}. Tap to change.",
     gm: "Good morning,", ga: "Good afternoon,", ge: "Good evening,",
     tabToday: "Today", tabWeek: "Week", tabSet: "Family",
     r_mum: "Mum", r_dad: "Dad", r_grandma: "Grandma", r_grandpa: "Grandpa", r_daughter: "Daughter", r_son: "Son",
@@ -632,7 +637,7 @@ const T = {
   },
   zh: {
     tabFam: "家人", tabBot: "對話", tabHome: "長者螢幕", capFam: "家人的手機", capHome: "長者家中的螢幕",
-    langBtn: "EN", langLabel: "Switch to English", bigLabel: "放大字體",
+    langBtn: "EN", langLabel: "Switch to English", bigLabel: "放大字體", thLight: "淺色", thDark: "深色", thAuto: "自動", thLabel: "顯示模式：{v}。按一下更改。",
     gm: "早晨，", ga: "午安，", ge: "晚上好，",
     tabToday: "今天", tabWeek: "本週", tabSet: "家人",
     r_mum: "媽媽", r_dad: "爸爸", r_grandma: "婆婆", r_grandpa: "公公", r_daughter: "女兒", r_son: "兒子",
@@ -738,7 +743,7 @@ const PROFILE = [["floor", "pfFloor", ["low", "mid", "high", "top"], "fl_"], ["f
 
 let P;
 try { P = JSON.parse(localStorage.getItem(PREF) || "null"); } catch (e) {}
-P = Object.assign({lang: /^zh/i.test(navigator.language || "") ? "zh" : "en", big: false, voice: false, me: ""}, P || {});
+P = Object.assign({lang: /^zh/i.test(navigator.language || "") ? "zh" : "en", big: false, voice: false, me: "", theme: "light"}, P || {});
 const locale = () => P.lang === "zh" ? "zh-HK" : "en-GB";
 const roleName = r => T[P.lang]["r_" + (r || "mum")] || T.en.r_other;
 const who = () => S.name || roleName(S.careRole);
@@ -761,6 +766,7 @@ function applyPrefs() {
   $("langBtn").setAttribute("aria-label", t("langLabel")); $("langBtn").title = t("langLabel");
   $("bigBtn").setAttribute("aria-label", t("bigLabel")); $("bigBtn").title = t("bigLabel");
   $("bigBtn").setAttribute("aria-pressed", P.big);
+  applyTheme();
   $("setRole").innerHTML = ROLES.map(r => `<option value="${r}">${esc(roleName(r))}</option>`).join("");
   if (S) { $("setRole").value = S.careRole; $("setName").placeholder = roleName(S.careRole); }
   if (notifKey) $("notifNote").textContent = t(notifKey);
@@ -768,6 +774,19 @@ function applyPrefs() {
 }
 $("langBtn").addEventListener("click", () => { P.lang = P.lang === "zh" ? "en" : "zh"; savePrefs(); });
 $("bigBtn").addEventListener("click", () => { P.big = !P.big; savePrefs(); });
+// Theme: Light (default) -> Dark -> Auto (follows the phone's setting).
+const TH_ICON = {light: '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><circle cx="12" cy="12" r="4.2" fill="currentColor"/><path d="M12 2.5v2.2M12 19.3v2.2M2.5 12h2.2M19.3 12h2.2M5.3 5.3l1.5 1.5M17.2 17.2l1.5 1.5M5.3 18.7l1.5-1.5M17.2 6.8l1.5-1.5"/></svg>',
+  dark: '<svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor"><path d="M20 14.5A8.5 8.5 0 0 1 9.5 4a8.5 8.5 0 1 0 10.5 10.5z"/></svg>',
+  auto: '<svg width="20" height="20" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5" fill="none" stroke="currentColor" stroke-width="2.2"/><path d="M12 3.5a8.5 8.5 0 0 1 0 17z" fill="currentColor"/></svg>'};
+const sysDark = matchMedia("(prefers-color-scheme: dark)");
+function applyTheme() {
+  const th = TH_ICON[P.theme] ? P.theme : "light", name = t("th" + th[0].toUpperCase() + th.slice(1));
+  document.documentElement.classList.toggle("dark", th === "dark" || (th === "auto" && sysDark.matches));
+  $("themeBtn").innerHTML = TH_ICON[th];
+  $("themeBtn").setAttribute("aria-label", t("thLabel", {v: name})); $("themeBtn").title = t("thLabel", {v: name});
+}
+$("themeBtn").addEventListener("click", () => { P.theme = {light: "dark", dark: "auto", auto: "light"}[P.theme] || "dark"; savePrefs(); });
+try { sysDark.addEventListener("change", applyTheme); } catch (e) {}
 $("bigBtn").textContent = "A+";
 
 const DEFAULTS = {name: "", careRole: "mum", phone: "", backup: "", windowMin: 1, slots: "10:00, 14:00, 18:00",
