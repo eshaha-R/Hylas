@@ -16,7 +16,7 @@ Hylas HomeHeat: a home heat-risk alert service for older people in Hong Kong, so
 
 ## What exists
 
-- `pipeline.py`: trains Ridge and gradient boosting on HKO daily data in `data/raw/` (not committed), predicts tomorrow's maximum temperature, writes `demo/forecast.js`. The alert fires at a predicted 32°C; a very hot day is 33°C or more.
+- `pipeline.py`: trains Ridge, gradient boosting and a neural network on HKO daily data in `data/raw/` (not committed; copy it from the `DATA-1.0--initial` branch), predicts tomorrow's maximum temperature, writes `demo/forecast.js` and `reports/model_report.html` (built by `report.py`). The alert level is chosen on the 2021-2023 validation years (README Part A Section 8); a very hot day is 33°C or more.
 - `demo/index.html` (on `ui`): one static page, two screens.
   - Family phone: heat forecast, "Check on Mum now", alert with call button if no reply in the set time.
   - Home screen: bilingual (Traditional Chinese and English) I'm OK / I need help buttons, automatic check-ins on very hot days.
@@ -27,3 +27,5 @@ Hylas HomeHeat: a home heat-risk alert service for older people in Hong Kong, so
 - Test UI changes in a browser (Playwright is available) before committing, with and without `demo/forecast.js`.
 - Update the README in the same commit when behaviour, paths or the `forecast.js` fields change.
 - Tell the user what you changed and how you checked it.
+- Every time the user asks to update the model, rerun `python pipeline.py` and send them `reports/model_report.html` (the visual report), checked in a browser first. Say what changed against the previous run.
+- Commit as the repo owner: `git config user.name "eshaha-R"` and `git config user.email "esharautela17@gmail.com"` in the checkout. No `Co-Authored-By` or session-link lines in commit messages.
