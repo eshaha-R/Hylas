@@ -191,6 +191,12 @@ Checked against the files on `DATA-1.0--initial`: two title lines (Chinese, then
 
 Variables begin in different years. The training window starts when the **latest-starting** variable starts, so one short series shortens the whole training period. The script prints each variable's start date. If the window looks too short, the fix is usually to drop the late-starting variable, not to impute decades of it.
 
+### 4.7 HKO's past forecasts (archive)
+
+`python fetch_forecasts.py` downloads HKO's 9-day forecasts as issued from data.gov.hk's Historical Archive API (`api.data.gov.hk`, free, no key) into `data/forecasts/HKO_9DAY_FORECAST_ARCHIVE.csv` (not committed). Columns: `issue_time`, `forecast_date`, `max_temp`, `min_temp`, `max_rh`, `min_rh`, `psr`, `weather`; whole degrees, as HKO publishes them. One bulletin per day: the last one archived that day, so a forecast for tomorrow is one that was available the evening before.
+
+Coverage: the old feed (`SeveralDaysWeatherForecast.xml`) from 2018-12-07 to 2021-04-13 (674 days archived, so some gaps), then the current feed (`SeveralDaysWeatherForecast_v2.xml`). Nothing earlier is archived, so the forecast cannot be used in the 1992 to 2020 training years; it is being tested as a second step fitted on the validation years (7.10). The pipeline does not read this file yet. Rerunning the script skips days already saved.
+
 ---
 
 ## 5. Pipeline, step by step

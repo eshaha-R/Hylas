@@ -1,3 +1,4 @@
 data/raw/
 data/stations/
 __pycache__/
+data/forecasts/
