@@ -64,7 +64,7 @@ Hylas/
 ├── README.md          this file
 ├── pipeline.py        data loading, feature building, training, evaluation, export
 ├── requirements.txt   Python dependencies
-├── fetch_data.py      optional: downloads extra HKO station files into data/stations/ (not used by the pipeline, see 7.10)
+├── fetch_data.py      downloads the HKO station files the pipeline needs into data/stations/ (4.2)
 ├── index.html         demo page (see Section 12 on its location)
 └── Demo/              demo folder (capital D; see Section 12)
 ```
@@ -83,7 +83,7 @@ Created locally and **not** committed (listed in `.gitignore`):
 ```
 data/
 ├── raw/               HKO daily CSV files (copy them from the DATA-1.0--initial branch, see Quick start)
-└── stations/          optional, from `python fetch_data.py`; the pipeline does not read this folder
+└── stations/          HKO station temperature files, from `python fetch_data.py` (4.2)
 ```
 
 ---
@@ -103,6 +103,11 @@ data/
    ```
    pip install -r requirements.txt
    ```
+   Then download the station files (about 15 small files from HKO's Open Data API, into `data/stations/`):
+   ```
+   python fetch_data.py
+   ```
+   Without them the pipeline stops and says so; set `USE_STATIONS = False` in `pipeline.py` to run without them.
 3. Run the pipeline:
    ```
    python pipeline.py
@@ -116,6 +121,7 @@ data/
 !git clone https://github.com/eshaha-R/Hylas.git
 %cd Hylas
 !pip install -r requirements.txt
+!python fetch_data.py
 # upload the HKO CSVs into data/raw/ first
 !python pipeline.py
 ```
@@ -156,7 +162,15 @@ Files on the `DATA-1.0--initial` branch, all ending 2026-10-31:
 | Global solar radiation (`solar`) | `daily_KP_GSR_ALL.csv` | King's Park | 1978 |
 | Mean wind speed (`wind`) | `daily_KP_WSPD_ALL.csv` | King's Park | 1992-07, so training starts 1992-07-01 |
 
-There are no daily minimum or mean temperature files yet. The code would pick them up as `tmin` and `tmean` if added.
+From other stations, downloaded by `fetch_data.py` into `data/stations/` (HKO Open Data API) and read only when `USE_STATIONS = True` (the default since December 2026, 7.10):
+
+| Variable (column) | File | Station | Starts | Used as |
+|---|---|---|---|---|
+| Daily minimum temperature (`tmin`) | `CLMMINT_HKO_.csv` | HKO headquarters | 1884 | Today, yesterday, the day before, like the variables above |
+| Daily maximum and minimum (`tmax_TKL`, `tmin_TKL`) | `CLMMAXT_TKL.csv`, `CLMMINT_TKL.csv` | Ta Kwu Ling (inland, north) | 1988-06 | Today's difference from HKO headquarters (`dtmax_TKL`, `dtmin_TKL`) |
+| Daily maximum and minimum (`tmax_WGL`, `tmin_WGL`) | `CLMMAXT_WGL.csv`, `CLMMINT_WGL.csv` | Waglan Island (sea, south-east) | 1989-09 | Today's difference from HKO headquarters (`dtmax_WGL`, `dtmin_WGL`) |
+
+`STATIONS` in `pipeline.py` lists the stations. `fetch_data.py` also downloads 5 more stations (Sha Tin, Lau Fau Shan, Sai Kung, Tseung Kwan O, Cheung Chau) that the pipeline does not use. Any minimum temperature file in `data/raw/` is replaced by the one in `data/stations/`, so `tmin` has one source. No daily mean temperature file yet; the code would pick one up as `tmean`.
 
 ### 4.3 Files deliberately ignored
 
@@ -279,16 +293,18 @@ Also printed: MAE restricted to May to October (`mae_may_oct`), when alerts matt
 
 ### 7.4 Current results
 
-Data to 2026-10-31, test period 2024-01-01 to 2026-10-30 (1,034 days, 142 very hot days), with the warming trend and 10 variables. Validation MAE: network 5 starts averaged 1.292, blend 1.294, single network 1.302, boosting 1.330, Ridge 1.379 °C. The live forecast uses the averaged network, chosen among `LIVE_CANDIDATES` (Ridge, boosting, averaged network, blend). It beat the blend by only 0.002 °C on validation, which is a tie.
+Data to 2026-10-31, test period 2024-01-01 to 2026-10-30 (1,034 days, 142 very hot days), with the warming trend, 10 variables and the station data (42 inputs). Validation MAE: network 5 starts averaged 1.268, blend 1.284, single network 1.286, boosting 1.330, Ridge 1.381 °C. The live forecast uses the averaged network, chosen among `LIVE_CANDIDATES` (Ridge, boosting, averaged network, blend).
 
 | Test | Alert level °C | MAE °C | RMSE °C | Skill vs persistence | MAE May–Oct | Hit rate | False alarm ratio | CSI | Hits / false alarms / misses |
 |---|---|---|---|---|---|---|---|---|---|
 | Persistence | 32.1 | 1.60 | 2.10 | 0 | 1.37 | 0.80 | 0.49 | 0.45 | 113 / 108 / 29 |
-| Ridge (tuned) | 31.9 | 1.37 | 1.75 | 0.15 | 1.27 | 0.85 | 0.46 | 0.49 | 121 / 104 / 21 |
-| Boosting (tuned) | 31.8 | 1.35 | 1.73 | 0.16 | 1.21 | 0.87 | 0.45 | 0.51 | 123 / 101 / 19 |
-| Network, single start | 31.9 | 1.28 | 1.64 | 0.20 | 1.18 | 0.85 | 0.47 | 0.49 | 120 / 105 / 22 |
-| **Network, 5 starts averaged (live)** | 32.0 | 1.27 | 1.64 | 0.21 | 1.16 | 0.85 | 0.44 | 0.51 | 120 / 93 / 22 |
-| Blend (boosting + averaged network) | 31.8 | 1.29 | 1.66 | 0.19 | 1.17 | 0.90 | 0.46 | 0.51 | 128 / 107 / 14 |
+| Ridge (tuned) | 31.7 | 1.35 | 1.70 | 0.16 | 1.27 | 0.88 | 0.49 | 0.48 | 125 / 119 / 17 |
+| Boosting (tuned) | 31.8 | 1.33 | 1.67 | 0.17 | 1.22 | 0.87 | 0.45 | 0.51 | 124 / 101 / 18 |
+| Network, single start | 32.0 | 1.29 | 1.63 | 0.19 | 1.21 | 0.82 | 0.44 | 0.50 | 116 / 90 / 26 |
+| **Network, 5 starts averaged (live)** | 32.0 | 1.28 | 1.63 | 0.20 | 1.18 | 0.75 | 0.45 | 0.47 | 107 / 88 / 35 |
+| Blend (boosting + averaged network) | 31.9 | 1.29 | 1.63 | 0.20 | 1.19 | 0.85 | 0.44 | 0.51 | 120 / 93 / 22 |
+
+The live model catches only 75% of very hot days on the test years, below the 85% it was set for on validation: with the station data it forecasts very hot days 0.1°C lower on average, and 19 of them landed between 31.5 and 32.0°C, just under its alert level (11 before). See 7.10.
 
 Alert metrics are at each model's alert level, chosen on the validation years (Section 8). See 7.9 for how each change moved these numbers.
 
@@ -333,24 +349,35 @@ Each change is chosen on the validation years (2021 to 2023); test numbers are r
 | 3. HKO 9-day forecast as an input | Waiting for data (roadmap item 5) | | | |
 | 4. Network averaged over 5 starts and blend as live candidates; random forest off by default | Network, 5 starts averaged | 1.292 | 1.273 | 32.0, 120 of 142, 93 |
 | 5. Chance of a very hot day added as an output (8.1) | Network, 5 starts averaged | 1.292 | 1.273 | Unchanged (the chance is an extra output, not a new alert rule) |
-| 6. Other HKO stations as inputs | Not adopted (7.10) | | | |
+| 6. HKO minimum + Ta Kwu Ling and Waglan as inputs (7.10) | Network, 5 starts averaged | 1.268 | 1.282 | 32.0, 107 of 142, 88 |
 | 7. Open-Meteo weather-model forecasts as inputs | Not adopted (7.10) | | | |
 
-Overall since November: test MAE 1.424 → 1.273 °C (−11%); very hot days caught 100 → 120 of 142, with false alarms 59 → 93.
+Overall since November: test MAE 1.424 → 1.282 °C (−10%); very hot days caught 100 → 107 of 142, with false alarms 59 → 88. The best test result so far was before step 6: MAE 1.273, 120 of 142 caught, 93 false alarms.
 
-### 7.10 Inputs tried and not adopted (December 2026)
+### 7.10 Other inputs tried (December 2026)
 
 **Other HKO stations.** `fetch_data.py` downloads daily maximum and minimum temperature for 7 stations with records from 1992 or earlier (Ta Kwu Ling, Sha Tin, Lau Fau Shan, Waglan Island, Sai Kung, Tseung Kwan O, Cheung Chau) plus the HKO headquarters minimum, from HKO's Open Data API. Missing days since 1992 are 0.4% to 3.4% per station. Tested on the validation years with the averaged network (fit before 2021, score 2021 to 2023):
 
 | Version | Inputs | Validation MAE °C | False alarms at 85% caught |
 |---|---|---|---|
-| A. Current (10 variables at HKO headquarters and King's Park) | 33 | 1.292 | 91 |
-| B. A + HKO headquarters minimum | 36 | 1.281 | 98 |
+| A. Before (10 variables at HKO headquarters and King's Park) | 35 | 1.292 | 91 |
+| B. A + HKO headquarters minimum | 38 | 1.281 | 98 |
 | C. B + the 7 stations' maximum and minimum, lags 0 to 2 | 80 | 1.263 | 101 |
 | D. B + each station's difference from HKO headquarters, today only | 52 | 1.284 | 95 |
 | E. B + Ta Kwu Ling and Waglan differences, today only | 42 | 1.273 | 88 |
 
-Boosting did not improve with any version (1.330 → 1.334 to 1.340). E is the best balance, but its gain over A is small: 0.018 °C, 95% interval 0.000 to 0.038 °C (paired block bootstrap, 30-day blocks), so it may be noise. It would also make the pipeline depend on 5 more files that are not on the data branch. Not adopted; worth retesting with more validation years, and the station files are useful for district-level forecasts and hot nights (roadmap items 3 and 6).
+Boosting did not improve with any version in this test (1.330 → 1.334 to 1.340). E is the best balance, but its gain over A is small: 0.018 °C, 95% interval 0.000 to 0.038 °C (paired block bootstrap, 30-day blocks), so it may be noise.
+
+E was added to the pipeline at the team's request (`USE_STATIONS = True`). Full run, before → after, on the test years 2024 to 2026 (each model with its own alert level chosen on validation):
+
+| Model | Validation MAE °C | Test MAE °C | Very hot days caught (of 142) | False alarms |
+|---|---|---|---|---|
+| Network, 5 starts averaged (live) | 1.292 → 1.268 | 1.273 → 1.282 | 120 → 107 | 93 → 88 |
+| Blend | 1.294 → 1.284 | 1.293 → 1.290 | 128 → 120 | 107 → 93 |
+| Boosting (retuned: learning rate 0.1 → 0.05) | 1.330 → 1.330 | 1.352 → 1.330 | 123 → 124 | 101 → 101 |
+| Ridge | 1.379 → 1.381 | 1.365 → 1.351 | 121 → 125 | 104 → 119 |
+
+The validation gain for the live network did not carry over to the test years: its error rose slightly and it caught 13 fewer very hot days, because hot days are forecast about 0.1°C lower and many sit just under its 32.0°C alert level. Boosting and Ridge improved on test. Counts of very hot days caught move a lot with small shifts near the alert level, so neither direction is conclusive on 3 summers. To go back, set `USE_STATIONS = False`.
 
 **Open-Meteo weather-model forecasts.** The Previous Runs API (`previous-runs-api.open-meteo.com`, `temperature_2m_previous_day1`) returns archived next-day forecasts for 2023 and 2024 but none for 2016, so it covers about the last 3 years at most. That is too short to train on with this split (the training years end in 2020). A request covering several years hit Open-Meteo's daily request limit, so the exact start date is not confirmed. **[unverified: archive start date, and whether the free tier allows commercial use]** Revisit when the archive covers enough years, or fit a small correction on top of the current model once 2 to 3 years of overlap exist.
 
@@ -369,24 +396,24 @@ Boosting did not improve with any version (1.330 → 1.334 to 1.340). E is the b
 
 The alert level is **chosen on the validation years** (2021 to 2023), separately for each model (`choose_alert`): the highest level whose hit rate there is at least `TARGET_HIT_RATE`. A higher level gives fewer false alarms, so this is the fewest false alarms that still catch 85% of very hot days. Missing a hot day costs more for older people than an unnecessary warning, which is why the rule fixes the hit rate rather than balancing the two.
 
-Chosen now: boosting 31.8°C (live), random forest 31.8, neural network 31.9, Ridge 31.9, persistence 32.1. On the test years boosting at 31.8°C catches 123 of 142 very hot days (87%) with 101 false alarms (45% of alerts); the old fixed 32°C caught 115 with 82 false alarms. Changing `TARGET_HIT_RATE` is a product decision: the report's trade-off chart and the printed sweep show what each level costs.
+Chosen now: averaged network 32.0°C (live), blend 31.9, boosting 31.8, single network 32.0, Ridge 31.7, persistence 32.1. On the test years the averaged network at 32.0°C catches 107 of 142 very hot days (75%) with 88 false alarms (45% of alerts); see 7.4 for why that is below the 85% target. Changing `TARGET_HIT_RATE` is a product decision: the report's trade-off chart and the printed sweep show what each level costs.
 
 ### 8.1 Chance of a very hot day
 
-Alongside the yes/no alert, the pipeline gives a chance that tomorrow reaches 33°C (`chance`, `chance_model`). On the validation years the live model's errors (actual minus predicted) have a bias of +0.15°C and a spread (standard deviation) of 1.65°C. Treating tomorrow's error as normal with that bias and spread gives the chance: a forecast of 31.0°C is about a 13% chance, 32.0°C about 30%, 33.0°C about 54%.
+Alongside the yes/no alert, the pipeline gives a chance that tomorrow reaches 33°C (`chance`, `chance_model`). On the validation years the live model's errors (actual minus predicted) have a bias of +0.05°C and a spread (standard deviation) of 1.63°C. Treating tomorrow's error as normal with that bias and spread gives the chance: a forecast of 31.0°C is about a 12% chance, 32.0°C about 28%, 33.0°C about 51%.
 
 On the test years the stated chances come true about as often as they say:
 
 | Chance stated | Days | Average stated | Share that were very hot |
 |---|---|---|---|
-| Under 5% | 622 | 0% | 0% (2 days) |
-| 5 to 20% | 134 | 10% | 7% |
-| 20 to 40% | 125 | 30% | 27% |
-| 40 to 60% | 87 | 48% | 48% |
-| 60 to 80% | 61 | 69% | 84% |
-| 80% and above | 5 | 83% | 80% |
+| Under 5% | 644 | 0% | 1% (4 days) |
+| 5 to 20% | 132 | 11% | 7% |
+| 20 to 40% | 132 | 29% | 33% |
+| 40 to 60% | 75 | 49% | 59% |
+| 60 to 80% | 47 | 69% | 81% |
+| 80% and above | 4 | 81% | 75% |
 
-Brier score 0.064 (0 is perfect) against 0.118 for always stating the base rate of 14%: skill +0.46. Ranking days by the chance is the same as ranking them by the predicted temperature, so the chance does not change which days get an alert; the alert level stays as above. Margins by month or by weather type were tried on validation and did no better. The chance is for explaining an alert (for example "about a 1 in 2 chance of 33°C") and for providers who prefer their own cut-off.
+Brier score 0.067 (0 is perfect) against 0.118 for always stating the base rate of 14%: skill +0.44. From 20% upwards the chances came true a little more often than stated on the test years (the model ran slightly cool on hot days, 7.10). Ranking days by the chance is the same as ranking them by the predicted temperature, so the chance does not change which days get an alert; the alert level stays as above. Margins by month or by weather type were tried on validation and did no better. The chance is for explaining an alert (for example "about a 1 in 2 chance of 33°C") and for providers who prefer their own cut-off.
 
 Do not confuse the 33°C climatological definition with HKO's **Very Hot Weather Warning**. The warning is issued by forecasters using their own judgement and criteria, not by a fixed 33°C rule. **[unverified: read HKO's page on the Very Hot Weather Warning before quoting how it is issued]**
 
@@ -409,15 +436,15 @@ window.FORECAST = {
   alert: false,              // pred >= alert_at
   target_hit_rate: 0.85,     // TARGET_HIT_RATE used to choose alert_at
   chance_very_hot: 0.01,     // chance that target reaches very_hot_at (Section 8.1)
-  chance_brier: 0.064, chance_skill: 0.456,   // test-year Brier score of that chance, and skill vs the base rate
+  chance_brier: 0.067, chance_skill: 0.438,   // test-year Brier score of that chance, and skill vs the base rate
   model: "ann5",             // model chosen on the validation years
   params: { hidden_layer_sizes: [64, 32], alpha: 1.0, max_iter: 200 },  // its tuned settings
   test_from: "2024-01-01", test_to: "2026-10-30",   // test period (dates of the "today" side)
   persistence_mae: 1.602,    // baseline on the same test days
-  mae: 1.273, rmse: 1.642, skill: 0.205, mae_may_oct: 1.163,   // test metrics of the chosen model
-  recall: 0.845, false: 0.437, csi: 0.511,                    // hit rate, false alarm ratio, CSI at alert_at
-  hits: 120, false_alarms: 93, misses: 22, correct_neg: 799, hot_days: 142,
-  replay: [{ d: "2024-01-02", p: 20.6, a: 20.5, c: 0 }, ...]  // every test day: date forecast, predicted, actual, chance of very hot
+  mae: 1.282, rmse: 1.628, skill: 0.2, mae_may_oct: 1.18,     // test metrics of the chosen model
+  recall: 0.754, false: 0.451, csi: 0.465,                    // hit rate, false alarm ratio, CSI at alert_at
+  hits: 107, false_alarms: 88, misses: 35, correct_neg: 804, hot_days: 142,
+  replay: [{ d: "2024-01-02", p: 21.7, a: 20.5, c: 0 }, ...]  // every test day: date forecast, predicted, actual, chance of very hot
 };
 ```
 

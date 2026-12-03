@@ -1,17 +1,16 @@
-"""Download extra HKO daily climate files into data/stations/ (optional; pipeline.py neither downloads nor reads them).
+"""Download HKO station temperature files into data/stations/, where pipeline.py reads them (USE_STATIONS).
 Run: python fetch_data.py            (or: python fetch_data.py <folder> to save somewhere else)
 
 Gets daily maximum (CLMMAXT) and minimum (CLMMINT) temperature for the stations in STATIONS, plus the
 HKO headquarters minimum, from HKO's Open Data API (data.weather.gov.hk, opendata.php). Station codes and
 year ranges are from the HKO Open Data API documentation. Files are saved as CLMMAXT_<STATION>.csv etc.
 
-Tested in December 2026 as extra inputs for the HKO headquarters forecast: a small, borderline gain on the
-validation years (README Part A, 7.10), not worth the extra files, so the pipeline does not use them. They are kept for district-level
-forecasts and hot nights (minimum temperature), both on the roadmap."""
+pipeline.py uses the HKO minimum, Ta Kwu Ling (TKL) and Waglan Island (WGL); the other stations are downloaded
+for later work (district-level forecasts, hot nights). README Part A, 4.2 and 7.10."""
 import sys, time, urllib.request
 from pathlib import Path
 
-RAW = Path(__file__).parent / "data" / "stations"  # kept apart from data/raw so the pipeline ignores them
+RAW = Path(__file__).parent / "data" / "stations"  # kept apart from data/raw so the file-name rules there do not mix them up
 URL = "https://data.weather.gov.hk/weatherAPI/opendata/opendata.php?dataType={kind}&rformat=csv&station={station}"
 # Stations with records from 1992 or earlier, spread around Hong Kong (README 7.10 explains the choice).
 STATIONS = ["TKL", "SHA", "LFS", "WGL", "HKS", "JKB", "CCH"]

@@ -23,6 +23,9 @@ import report
 HERE = Path(__file__).parent
 RAW, OUT = HERE / "data" / "raw", HERE / "demo" / "forecast.js"
 REPORT = HERE / "reports" / "model_report.html"
+STATIONS_DIR = HERE / "data" / "stations"  # filled by fetch_data.py
+USE_STATIONS = True                    # add HKO minimum and Ta Kwu Ling / Waglan temperatures (README 7.10); False = without
+STATIONS = ["TKL", "WGL"]              # Ta Kwu Ling (inland, north), Waglan Island (sea, south-east)
 HOT = 33.0                             # very-hot-day threshold (HKO climatological definition)
 # Alert level: chosen per model on the validation years as the highest level that still catches TARGET_HIT_RATE
 # of very hot days there (searched over ALERT_RANGE in 0.1 °C steps). A missed hot day costs more than a false alarm.
@@ -94,8 +97,17 @@ def load():
             parts.setdefault(col, []).append(read_csv(p))
     if "tmax" not in parts:
         raise SystemExit("No daily max temperature file found in data/raw/")
+    if USE_STATIONS:
+        files = {"tmin": "CLMMINT_HKO_.csv", **{f"{k}_{s}": f"CLM{k[1:].upper()}T_{s}.csv" for s in STATIONS for k in ("tmax", "tmin")}}
+        missing = [f for f in files.values() if not (STATIONS_DIR / f).is_file()]
+        if missing:
+            raise SystemExit(f"Missing in {STATIONS_DIR}: {', '.join(missing)}. Run python fetch_data.py, or set USE_STATIONS = False.")
+        for col, f in files.items():
+            print(f"{'stations/' + f:60} -> {col}")
+            parts[col] = [read_csv(STATIONS_DIR / f)]  # replaces any minimum file in data/raw, so tmin has one source
     df = pd.DataFrame({c: pd.concat(s)[lambda x: ~x.index.duplicated(keep="last")].sort_index() for c, s in parts.items()})
     df = df[df.index.notna()].asfreq("D")
+    df = df.loc[:df.tmax.last_valid_index()]  # files can run past the last maximum; the forecast starts from it
     first = {c: df[c].first_valid_index() for c in df}
     print("first date per variable:", {c: str(d.date()) for c, d in first.items()})
     return df.loc[max(first.values()):]  # keep only the period where every variable exists
@@ -112,7 +124,9 @@ def features(obs, norm):
     """Features known at the end of day t. obs is already gap-filled forward only (no future values).
     norm is the normal maximum for each day (seasonal average, plus warming trend if on)."""
     X = pd.DataFrame(index=obs.index)
-    for c in obs:
+    for c in [c for c in obs if "_" in c]:  # other stations: today's difference from HKO headquarters only (README 7.10)
+        X[f"d{c}"] = obs[c] - obs[c.split("_")[0]]
+    for c in [c for c in obs if "_" not in c]:
         for k in LAGS:
             X[f"{c}_{k}"] = obs[c].shift(k)
     if "pres" in obs:

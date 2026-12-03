@@ -16,7 +16,7 @@ Hylas HomeHeat: a home heat-risk alert service for older people in Hong Kong, so
 
 ## What exists
 
-- `pipeline.py`: trains Ridge, gradient boosting and a neural network on HKO daily data in `data/raw/` (not committed; copy it from the `DATA-1.0--initial` branch), predicts tomorrow's maximum temperature, writes `demo/forecast.js` and `reports/model_report.html` (built by `report.py`). The alert level is chosen on the 2021-2023 validation years (README Part A Section 8); a very hot day is 33°C or more.
+- `pipeline.py`: trains Ridge, gradient boosting and a neural network on HKO daily data in `data/raw/` (not committed; copy it from the `DATA-1.0--initial` branch), plus HKO station temperatures in `data/stations/` (not committed; `python fetch_data.py` downloads them), predicts tomorrow's maximum temperature, writes `demo/forecast.js` and `reports/model_report.html` (built by `report.py`). The alert level is chosen on the 2021-2023 validation years (README Part A Section 8); a very hot day is 33°C or more.
 - `demo/index.html` (on `ui`): one static page, two screens.
   - Family phone: heat forecast, "Check on Mum now", alert with call button if no reply in the set time.
   - Home screen: bilingual (Traditional Chinese and English) I'm OK / I need help buttons, automatic check-ins on very hot days.
