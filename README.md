@@ -351,6 +351,7 @@ Each change is chosen on the validation years (2021 to 2023); test numbers are r
 | 5. Chance of a very hot day added as an output (8.1) | Network, 5 starts averaged | 1.292 | 1.273 | Unchanged (the chance is an extra output, not a new alert rule) |
 | 6. HKO minimum + Ta Kwu Ling and Waglan as inputs (7.10) | Network, 5 starts averaged | 1.268 | 1.282 | 32.0, 107 of 142, 88 |
 | 7. Open-Meteo weather-model forecasts as inputs | Not adopted (7.10) | | | |
+| 8. TimesFM (Google's pretrained time-series model), alone or mixed in | Not adopted (7.10) | | | |
 
 Overall since November: test MAE 1.424 → 1.282 °C (−10%); very hot days caught 100 → 107 of 142, with false alarms 59 → 88. The best test result so far was before step 6: MAE 1.273, 120 of 142 caught, 93 false alarms.
 
@@ -380,6 +381,19 @@ E was added to the pipeline at the team's request (`USE_STATIONS = True`). Full 
 The validation gain for the live network did not carry over to the test years: its error rose slightly and it caught 13 fewer very hot days, because hot days are forecast about 0.1°C lower and many sit just under its 32.0°C alert level. Boosting and Ridge improved on test. Counts of very hot days caught move a lot with small shifts near the alert level, so neither direction is conclusive on 3 summers. To go back, set `USE_STATIONS = False`.
 
 **Open-Meteo weather-model forecasts.** The Previous Runs API (`previous-runs-api.open-meteo.com`, `temperature_2m_previous_day1`) returns archived next-day forecasts for 2023 and 2024 but none for 2016, so it covers about the last 3 years at most. That is too short to train on with this split (the training years end in 2020). A request covering several years hit Open-Meteo's daily request limit, so the exact start date is not confirmed. **[unverified: archive start date, and whether the free tier allows commercial use]** Revisit when the archive covers enough years, or fit a small correction on top of the current model once 2 to 3 years of overlap exist.
+
+**TimesFM.** Google Research's pretrained time-series model, `google/timesfm-2.5-200m-pytorch` (Apache-2.0; TimesFM 3.0 is under a non-commercial licence, so it was not used). Tested zero-shot: for each day, the last 1,024 days of HKO maximum temperature in, tomorrow's maximum out, no other variables. Run outside the pipeline (PyTorch, about 0.3 s per forecast on 4 CPU cores).
+
+| | Validation MAE °C | Test MAE °C | Test: alert level, caught of 142, false alarms |
+|---|---|---|---|
+| Persistence | 1.567 | 1.602 | 32.1, 113, 108 |
+| TimesFM alone | 1.472 | 1.479 | 32.1, 114, 92 |
+| Averaged network (live) | 1.268 | 1.282 | 32.0, 107, 88 |
+| Mix, weight chosen on validation (0.95 network + 0.05 TimesFM) | 1.268 | 1.282 | 32.0, 109, 89 |
+
+TimesFM beats persistence but not the network, which also sees humidity, cloud, wind and the other stations. Its errors move with the network's (correlation 0.81), so mixing adds nothing (test gain 0.000 °C, 95% interval −0.004 to 0.003). Not adopted: it would add PyTorch and a 200-million-parameter model download for no gain.
+
+**AlphaEarth Foundations** (Google DeepMind satellite embeddings, Earth Engine `GOOGLE/SATELLITE_EMBEDDING/V1/ANNUAL`, CC-BY 4.0). One 64-number description of each 10 m square of land per year (2017 onwards), not a daily weather series, so it cannot inform tomorrow's temperature at one station. It fits roadmap item 6 instead: describing a client's surroundings (building density, greenery, nearness to water) for district- or home-level heat risk. Needs a Google Earth Engine account.
 
 **HKO's own forecast.** Still the most promising input; waiting for the archive (roadmap item 5).
 
@@ -521,7 +535,7 @@ Ordered by what most helps the January 2027 mid-term review. Items 1 to 4 are sm
 5. **Live inputs:** replace the monthly files with HKO's open data API for current observations and HKO's own multi-day forecast as a feature. **[unverified: check the HKO Open Data API documentation for available endpoints and terms of use]**
    - *To train on HKO's forecast* we need its past 9-day forecasts as issued. data.gov.hk's Historical Archive API (`list-file-versions`, `get-file`) keeps past versions of the [9-day forecast dataset](https://data.gov.hk/en-data/dataset/hk-hko-rss-9-day-weather-forecast). Wanted: for each day, at least the last forecast issued before midnight (all versions is fine), as far back as the archive goes, in a CSV `HKO_9DAY_FORECAST_ARCHIVE.csv` with columns `issue_time`, `forecast_date`, `max_temp`, `min_temp` (optional `max_rh`, `min_rh`, `psr`, `weather`), on the `DATA-1.0--initial` branch. The pipeline ignores that file name until a loader is written.
    - The earliest archived date decides whether this is worth it: training years with the forecast must cover most of the split. About 2015 or earlier is very worthwhile; only 2023 onwards is probably too short. **[unverified: how far back the archive goes, and whether the terms of use allow commercial use]**
-6. **Indoor heat estimate:** model indoor temperature from outdoor forecast plus home characteristics (floor, orientation, insulation, air conditioning) and, where available, a cheap indoor sensor. This is the main product differentiator against outdoor-only alerts.
+6. **Indoor heat estimate:** model indoor temperature from outdoor forecast plus home characteristics (floor, orientation, insulation, air conditioning) and, where available, a cheap indoor sensor. AlphaEarth satellite embeddings (7.10) could describe each home's surroundings. This is the main product differentiator against outdoor-only alerts.
 7. **Personal risk:** combine indoor heat with simple personal factors (age, living alone, relevant conditions, medication) supplied by the provider, to rank who to contact first.
 8. **Delivery:** alerts via SMS, WhatsApp or a provider's dashboard, and a provider-facing API.
 9. **Pilot logging:** record every alert, whether it was acted on and the outcome. This is the traction evidence the programme weighs most heavily.
