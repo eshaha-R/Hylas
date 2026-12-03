@@ -486,7 +486,7 @@ Heat levels on the page: **Very hot** at or above `alert_at` (32°C), **Hot** wi
 
 When the forecast is current but built on data two or more days old, the family app says how old the data is. The age is today minus `asof` (or `last_data_date`).
 
-**Forecast accuracy.** When `forecast.js` has test results (`mae`, `recall`, `false`, `hot_days`), the family app shows a collapsed **How accurate is the forecast?** section. It gives the hit rate, false alarm ratio and average error from the two test years, with the caveat from Part A Section 11 that the model was picked on those years. You can replay any of the 40 hottest test days: it shows the forecast from the day before, what actually happened, and whether the alert caught it, missed it or was a false alarm. The section is hidden when there is no forecast file.
+**Forecast accuracy.** When `forecast.js` has test results (`mae`, `recall`, `false`, `hot_days`), the family app shows a collapsed **How accurate is the forecast?** section. It gives the hit rate, false alarm ratio and average error from the two test years, with the caveat from Part A Section 11 that the model was picked on those years. You can replay any of the 40 hottest test days: it shows the forecast from the day before, what actually happened, and whether the alert caught it, missed it or was a false alarm. Whether a day counts as alerted comes from the replay's `al` flag (computed before rounding, so it matches the hit and false alarm counts); older `forecast.js` files without `al` fall back to `p >= alert_at`. The section is hidden when there is no forecast file.
 
 ## B.4 Look and heat forecast card
 
