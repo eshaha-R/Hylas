@@ -135,7 +135,7 @@ body.single .notch,body.single .cap{display:none}
 #status.bad .btn.call{background:#fff;color:var(--danger)}
 #checkNow{width:100%;min-height:58px;font-size:1.08rem;border-radius:18px}
 #checkNow:disabled{opacity:.45;cursor:not-allowed}
-.modeln{margin:8px 0 0;text-align:center;font-size:.8rem}.modeln a{color:var(--mute)}
+.modeln{margin:8px 0 0;text-align:center;font-size:.8rem}.modeln a{color:var(--mute);display:block;margin-top:6px}
 .nextline{margin:-4px 0 0;text-align:center;font-size:.88rem;color:var(--mute)}
 .tile{background:var(--card);border-radius:20px;padding:12px 14px;box-shadow:var(--soft)}
 .tile span{display:block;font-size:.78rem;color:var(--mute)}
@@ -441,7 +441,7 @@ html.dark .msg.rem{background:#13263b;color:#dbe9fb}
                 <p class="note" id="privState" style="margin-top:0"></p>
                 <ul class="facts" id="privFacts"></ul>
                 <p style="margin:14px 0 0"><button class="btn warn" id="delBtn"></button></p>
-                <p class="modeln"><a class="modeLink" href="?mode=dev"></a></p>
+                <p class="modeln"><a class="modeLink" href="?mode=dev"></a><a class="modeHome" href="?mode=user&amp;view=home"></a></p>
               </div>
               <footer data-t="footer2">Prototype. Not an official warning.</footer>
             </div>
@@ -564,7 +564,7 @@ const T = {
     min1: "1 minute (demo)", min10: "10 minutes", min15: "15 minutes", min30: "30 minutes",
     setSlots: "Automatic check-ins on very hot days", notifBtn: "Allow alerts on this device",
     setRem: "Hot-day reminders on the home screen: water every 2 hours, and cooling when the home is hottest",
-    footer: "Prototype · not an official warning · emergency 999", footerUser: "Not an official warning · in an emergency call 999", modeDev: "Developer mode", modeUser: "Open the clean user version",
+    footer: "Prototype · not an official warning · emergency 999", footerUser: "Not an official warning · in an emergency call 999", modeDev: "Developer mode", modeUser: "Open the clean user version (family phone)", modeHome: "Open the clean user version (older person's screen)",
     footer2: "Prototype. Not an official warning.",
     title: "Hylas check-in",
     stWait: "Waiting for {n} to reply", stWaitP: "Asked {t} · alert in {left} if no reply",
@@ -676,7 +676,7 @@ const T = {
     min1: "1 分鐘（示範用）", min10: "10 分鐘", min15: "15 分鐘", min30: "30 分鐘",
     setSlots: "酷熱日自動問安時間", notifBtn: "允許此裝置顯示提示",
     setRem: "酷熱日在家中螢幕顯示提示：每 2 小時提醒喝水，家中最熱時提醒降溫",
-    footer: "原型 · 並非官方警告 · 緊急情況請致電 999", footerUser: "並非官方警告 · 緊急情況請致電 999", modeDev: "開發者模式", modeUser: "開啟用戶版本",
+    footer: "原型 · 並非官方警告 · 緊急情況請致電 999", footerUser: "並非官方警告 · 緊急情況請致電 999", modeDev: "開發者模式", modeUser: "開啟用戶版本（家人手機）", modeHome: "開啟用戶版本（長者螢幕）",
     footer2: "原型，並非官方警告。",
     title: "Hylas 報平安",
     stWait: "正在等{n}回覆", stWaitP: "{t} 已發出 · {left} 內未回覆便通知家人",
@@ -803,6 +803,7 @@ function applyPrefs() {
   document.querySelectorAll("[data-tp]").forEach(el => { el.placeholder = t(el.dataset.tp); });
   $("langBtn").textContent = t("langBtn");
   document.querySelectorAll(".modeLink").forEach(a => { a.textContent = t(USER ? "modeDev" : "modeUser"); a.href = USER ? "?mode=dev" : "?mode=user&view=family"; });
+  document.querySelectorAll(".modeHome").forEach(a => { a.hidden = USER; a.textContent = t("modeHome"); });
   if (!titleTimer) document.title = t("title");
   $("langBtn").lang = P.lang === "zh" ? "en" : "zh-HK";
   $("langBtn").setAttribute("aria-label", t("langLabel")); $("langBtn").title = t("langLabel");
