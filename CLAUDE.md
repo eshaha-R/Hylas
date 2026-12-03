@@ -23,6 +23,7 @@ Hylas HomeHeat: a home heat-risk alert service for older people in Hong Kong, so
   - Family app tabs: Today (status, heat card with drawn scene, log), Week (7-day summary), Family (account members and roles, person looked after, home profile, check-in and reminder settings, privacy and delete). First-run setup with consent.
   - Home screen: bilingual (Traditional Chinese and English) I'm OK / I need help buttons, automatic check-ins and water/cooling reminders on very hot days, optional Cantonese voice.
   - State lives in `localStorage`, so the screens only sync within one browser.
+- Phone install (README B.10): `demo/manifest.webmanifest`, icons and `demo/sw.js` (network-first service worker). Installed from https://eshaha-r.github.io/Hylas/demo/ with Add to Home Screen.
 - `demo/bot.html` (on `ui`): message bot preview (README B.9). The older person's chat and the family group chat, sharing the app's state. Holds the rules risk score (Low/Moderate/High/Severe with reasons and actions), evening heads-up, morning reminder, reply 1/2, STOP/START, daily cap and forecast fail-safe. Nothing is really sent: a real bot needs a backend, which the team must agree first.
 
 ## How to work

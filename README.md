@@ -588,7 +588,21 @@ Hylas starts at most 6 messages a day with the older person; replies to them and
 
 The landing page embeds `demo/bot.html?embed=1&sample=hot`; with `?sample=` an empty chat starts with an example evening heads-up. `?view=elder` or `?view=family` shows one phone.
 
-## B.10 Limits of this prototype
+## B.10 Testing on a phone
+
+The demo is an installable web app, so it can sit on a phone's home screen and open full screen like an app. Nothing has to be plugged in and there is no app store step.
+
+1. Open **https://eshaha-r.github.io/Hylas/demo/** on the phone.
+2. iPhone: open it in **Safari**, tap **Share**, then **Add to Home Screen**. Android: in **Chrome**, tap the **⋮** menu, then **Add to Home screen** or **Install app**.
+3. Open **Hylas** from the home screen. The tabs at the top switch between **Family**, **Home screen** and **Chats** (the bot).
+
+Install it once, from `demo/`. The family app, the home screen and the bot then share one storage and stay in sync. On an iPhone, an app on the home screen keeps its own storage, separate from Safari, so the sample family has to be set up again inside it.
+
+Files: `demo/manifest.webmanifest` (name, icon, start page), `demo/icon-192.png`, `demo/icon-512.png`, `demo/apple-touch-icon.png`, and `demo/sw.js`. `sw.js` is a small service worker: it always asks the network first, so every push to `ui` shows on the phone the next time the app opens online, and it keeps the last copy so the app still opens offline.
+
+Two phones (for example yours for the family and another one for Mum) will **not** sync with each other yet. That needs the backend in B.11.
+
+## B.11 Limits of this prototype
 
 - **No server.** The family account (B.5) and all state are kept in the browser's local storage, so the two screens only sync when they're open in the same browser on the same device. Real use, with the family's phone and the older person's screen on different devices, needs a small backend and push notifications. Per Part A Section 15.3, the team has to agree before adding one.
 - **Alerts need the page open.** A closed tab can't alert. System notifications also need the page served over https or localhost.
@@ -596,7 +610,7 @@ The landing page embeds `demo/bot.html?embed=1&sample=hot`; with `?sample=` an e
 - **Not an emergency service.** The page tells the family to call 999 in an emergency.
 - **The bot sends nothing.** `demo/bot.html` only shows what the messages would look like; the app and the bot also use slightly different "very hot" rules until the app adopts the risk score (B.9).
 
-## B.11 Changes in this branch
+## B.12 Changes in this branch
 
 - Moved the page to `demo/index.html` and deleted the stray 1-byte `Demo` file, so the page sits next to `demo/forecast.js` written by `pipeline.py`. This fixes items 1 and 2 in Part A Section 12.
 - Added `.gitignore` with `data/raw/`.
@@ -614,3 +628,4 @@ The landing page embeds `demo/bot.html?embed=1&sample=hot`; with `?sample=` an e
 - Redesigned the home screen (drawn sky, short messages with icons, bigger buttons) and cut the text on the Today tab and in setup.
 - Added the landing page `index.html` for GitHub Pages.
 - Added the message bot `demo/bot.html` with the risk score, family group chat, STOP, daily message cap and forecast fail-safe (B.9), linked from the app and the landing page.
+- Made the demo installable on a phone (manifest, icons, offline service worker) with Family / Home screen / Chats tabs on small screens (B.10).

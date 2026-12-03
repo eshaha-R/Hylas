@@ -3,6 +3,14 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#e8591a">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Hylas">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon-192.png">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
 <title>Hylas check-in</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -50,6 +58,8 @@ svg{display:block}
 .switch{display:none;gap:6px;margin-bottom:14px;padding:4px;background:var(--card);border-radius:14px;box-shadow:var(--soft)}
 .switch button{flex:1;padding:10px;border:0;border-radius:10px;background:transparent;font-weight:700;cursor:pointer;color:var(--mute)}
 .switch button[aria-pressed=true]{background:var(--ink);color:var(--card)}
+.switch{align-items:stretch}
+.switch a{flex:1;display:grid;place-items:center;padding:10px;border-radius:10px;font-weight:700;color:var(--mute);text-align:center;text-decoration:none}
 .stage{display:grid;grid-template-columns:400px minmax(0,560px);justify-content:center;gap:48px;align-items:start}
 .device{display:flex;flex-direction:column;align-items:center;gap:12px}
 .device>.cap{font-size:.85rem;color:var(--mute);margin:0}
@@ -61,6 +71,8 @@ svg{display:block}
 .tablet .screen{border-radius:22px;background:var(--card);scrollbar-width:thin}
 @media (max-width:1020px){.stage{grid-template-columns:minmax(0,520px);gap:0}.switch{display:flex;max-width:520px;margin-inline:auto}
   .device[hidden-mobile]{display:none}.device>.cap{display:none}}
+@media (max-width:560px){.demo{flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none;padding-bottom:4px}.demo>*{flex:none}.demo span{display:none}
+  .masthead{margin-bottom:12px}}
 @media (max-width:560px){.frame{padding:0;background:none;box-shadow:none;border-radius:0}
   .screen{height:auto;overflow:visible;border-radius:22px;box-shadow:var(--soft)}
   .notch{display:none}.masthead .demo span{display:none}.app{padding-top:20px!important}}
@@ -309,6 +321,7 @@ body.single .elder{min-height:100vh}
   <div class="switch" role="group" aria-label="Choose screen">
     <button id="sFam" aria-pressed="true" data-t="tabFam">Family phone</button>
     <button id="sEld" aria-pressed="false" data-t="tabHome">Home screen</button>
+    <a href="bot.html" data-t="tabBot">Chats</a>
   </div>
 
   <main class="stage">
@@ -514,7 +527,7 @@ const AV = ["#f07b23", "#4f8fd6", "#16794f", "#9b5de5", "#d9381e", "#2a9d8f", "#
 // Family app strings. {n} = the person looked after, {m} = the person using this phone, other {x} = values passed in.
 const T = {
   en: {
-    tabFam: "Family phone", tabHome: "Home screen", capFam: "Family member's phone", capHome: "Screen in the older person's home",
+    tabFam: "Family", tabBot: "Chats", tabHome: "Home screen", capFam: "Family member's phone", capHome: "Screen in the older person's home",
     langBtn: "中文", langLabel: "切換至中文", bigLabel: "Larger text",
     gm: "Good morning,", ga: "Good afternoon,", ge: "Good evening,",
     tabToday: "Today", tabWeek: "Week", tabSet: "Family",
@@ -618,7 +631,7 @@ const T = {
     privOn: "{n} agreed to check-ins on {d}.", del: "Delete the family account and all data", delSure: "Tap again to delete everything",
   },
   zh: {
-    tabFam: "家人手機", tabHome: "長者家中螢幕", capFam: "家人的手機", capHome: "長者家中的螢幕",
+    tabFam: "家人", tabBot: "對話", tabHome: "長者螢幕", capFam: "家人的手機", capHome: "長者家中的螢幕",
     langBtn: "EN", langLabel: "Switch to English", bigLabel: "放大字體",
     gm: "早晨，", ga: "午安，", ge: "晚上好，",
     tabToday: "今天", tabWeek: "本週", tabSet: "家人",
@@ -1424,9 +1437,10 @@ if (view === "family" || view === "home") {
   document.body.classList.add("single");
   $(view === "home" ? "family" : "home").style.display = "none";
 }
-$("sFam").addEventListener("click", () => show("family"));
-$("sEld").addEventListener("click", () => show("home"));
-show(view === "home" ? "home" : "family");
+$("sFam").addEventListener("click", () => { show("family"); sessionStorage.setItem("hylas-screen", "family"); });
+$("sEld").addEventListener("click", () => { show("home"); sessionStorage.setItem("hylas-screen", "home"); });
+{ const h = location.hash.slice(1), last = h === "home" || h === "family" ? h : sessionStorage.getItem("hylas-screen");
+  show(view === "home" || (!view && last === "home") ? "home" : "family"); }
 
 window.addEventListener("storage", e => {
   if (e.key === KEY) { load(); fillSettings(); render(); }
@@ -1439,5 +1453,6 @@ if ((sp === "hot" || sp === "mild") && !S.consent) { S.heatOverride = sp; sample
 if ("speechSynthesis" in window) { pickVoice(); speechSynthesis.onvoiceschanged = pickVoice; }
 })();
 </script>
+<script>if ("serviceWorker" in navigator && location.protocol === "https:") navigator.serviceWorker.register("sw.js").catch(() => {});</script>
 </body>
 </html>

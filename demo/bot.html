@@ -3,6 +3,14 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#e8591a">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Hylas">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon-192.png">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
 <title>Hylas message bot</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -95,7 +103,23 @@ button,input,select{font:inherit;color:inherit}
 .foot a{color:inherit}
 body.single .site{padding:10px}
 body.single .masthead,body.single .demo,body.single .foot{display:none}
-@media (max-width:860px){.stage{grid-template-columns:minmax(0,420px)}}
+.mswitch,.ctabs{display:none;gap:6px;margin:0 auto 12px;max-width:420px;padding:4px;background:var(--card);border-radius:14px;box-shadow:var(--soft)}
+.mswitch a,.mswitch button,.ctabs button{flex:1;padding:10px;border:0;border-radius:10px;background:transparent;font-weight:700;color:var(--mute);text-align:center;text-decoration:none;cursor:pointer;font-size:.95rem}
+.mswitch [aria-pressed=true],.ctabs [aria-pressed=true]{background:var(--ink);color:var(--card)}
+@media (max-width:860px){.stage{grid-template-columns:minmax(0,420px)}
+  .mswitch,.ctabs{display:flex}
+  body:not(.single) .masthead .top-r a{display:none}
+  .stage[data-c=e] #dFam,.stage[data-c=f] #dElder{display:none}
+  .frame{padding:0;background:none;box-shadow:none}
+  .screen{height:calc(100dvh - 120px);min-height:520px;border-radius:24px}
+  .chead{padding-top:12px}
+  .demo{flex-wrap:nowrap;overflow-x:auto;padding-bottom:4px}
+  .demo button{flex:none}
+  .demo span{display:none}
+  .risk{grid-template-columns:1fr}.lvl{grid-row:auto;justify-self:start}
+}
+body.single .mswitch,body.single .ctabs{display:none}
+body.single .stage[data-c] .device{display:flex}
 </style>
 </head>
 <body>
@@ -105,8 +129,12 @@ body.single .masthead,body.single .demo,body.single .foot{display:none}
       <div><b>Hylas</b><small id="sub"></small></div></div>
     <div class="top-r"><a href="index.html" id="appLink"></a><button id="langBtn" type="button"></button></div>
   </header>
+  <div class="mswitch" role="group" aria-label="Choose screen">
+    <a href="index.html#family" id="mFam"></a><a href="index.html#home" id="mHome"></a><button type="button" aria-pressed="true" id="mChats"></button>
+  </div>
   <div class="demo" id="demo"></div>
   <section class="risk" id="risk" aria-live="polite"></section>
+  <div class="ctabs" role="group" aria-label="Choose chat"><button type="button" data-c="e" aria-pressed="true" id="cE"></button><button type="button" data-c="f" aria-pressed="false" id="cF"></button></div>
   <main class="stage">
     <div class="device" id="dElder">
       <p class="cap" id="capE"></p>
@@ -188,6 +216,7 @@ const spanEn = s => hEn(s[0]) + "–" + hEn(s[1]);
 const spanZh = s => hZh(s[0]) + "至" + hZh(s[1]);
 const T = {
   en: {
+    tabFam: "Family", tabHome: "Home screen", tabChats: "Chats", cE: "{n}'s chat", cF: "Family chat",
     sub: "Message bot preview · same family as the app", app: "Open the app", langBtn: "中文",
     capE: "{n}'s phone: chat with Hylas", capF: "Family chat", famWho: "Hylas + {k} family members",
     via: "via {c}", ch_wa: "WhatsApp", ch_sms: "SMS", ch_wc: "WeChat", ch_call: "Phone call",
@@ -218,6 +247,7 @@ const T = {
     m_call: "I'll call now", m_done: "Reached them, all fine",
   },
   zh: {
+    tabFam: "家人", tabHome: "長者螢幕", tabChats: "對話", cE: "{n}的對話", cF: "家庭群組",
     sub: "訊息機械人預覽 · 與應用程式同一家庭", app: "開啟應用程式", langBtn: "EN",
     capE: "{n}的手機：與 Hylas 對話", capF: "家庭群組", famWho: "Hylas + {k} 位家人",
     via: "經 {c}", ch_wa: "WhatsApp", ch_sms: "短訊", ch_wc: "微信", ch_call: "電話",
@@ -470,6 +500,8 @@ function render() {
   document.documentElement.lang = P.lang === "zh" ? "zh-HK" : "en";
   $("sub").textContent = t("sub"); $("appLink").textContent = t("app"); $("langBtn").textContent = t("langBtn");
   $("foot").textContent = t("foot");
+  $("mFam").textContent = t("tabFam"); $("mHome").textContent = t("tabHome"); $("mChats").textContent = t("tabChats");
+  $("cE").textContent = t("cE", {n: who()}); $("cF").textContent = t("cF");
   const has = S && S.consent;
   const btns = [["dSample", !has], ["dEve", has], ["dMorn", has], ["dCheck", has], ["dHot", has && S.heatOverride !== "hot"], ["dMild", has && S.heatOverride !== "mild"],
                 ["dModel", has && !!S.heatOverride], ["dClear", true]];
@@ -500,6 +532,13 @@ $("fE").addEventListener("submit", e => { e.preventDefault(); const v = $("iE").
 $("qE").addEventListener("click", e => { const b = e.target.closest("[data-r]"); if (b) elderSays(b.dataset.r); });
 $("fF").addEventListener("submit", e => { e.preventDefault(); const v = $("iF").value.trim(); $("iF").value = ""; if (v) familySays(v); });
 $("qF").addEventListener("click", e => { const b = e.target.closest("[data-f]"); if (!b) return; familySays(t(b.dataset.f === "call" ? "m_call" : "m_done"), b.dataset.f); });
+document.querySelector(".stage").dataset.c = "e";
+document.querySelector(".ctabs").addEventListener("click", e => {
+  const b = e.target.closest("[data-c]"); if (!b) return;
+  document.querySelector(".stage").dataset.c = b.dataset.c;
+  document.querySelectorAll(".ctabs button").forEach(x => x.setAttribute("aria-pressed", x === b));
+  redraw();
+});
 $("asWho").addEventListener("change", () => { $("mF").dataset.h = ""; render(); });
 $("channel").addEventListener("change", e => { B.channel = e.target.value; $("mE").dataset.h = ""; done(); });
 $("langBtn").addEventListener("click", () => { loadP(); P.lang = P.lang === "zh" ? "en" : "zh"; try { localStorage.setItem(PREF, JSON.stringify(P)); } catch (e) {} redraw(); });
@@ -547,5 +586,6 @@ if (S && S.request && !B.seen) B.seen = {at: S.request.at, status: S.request.sta
 render(); tick(); setInterval(tick, 1000);
 })();
 </script>
+<script>if ("serviceWorker" in navigator && location.protocol === "https:") navigator.serviceWorker.register("sw.js").catch(() => {});</script>
 </body>
 </html>
