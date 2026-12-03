@@ -1450,7 +1450,7 @@ function setupAccuracy() {
   $("accPick").innerHTML = days.map((r, i) => `<option value="${i}">${yr(r.d)} (${Number(r.a).toFixed(1)}°C)</option>`).join("");
   $("accPick").value = sel;
   const show = () => {
-    const r = days[$("accPick").value], alerted = r.p >= atC, wasHot = r.a >= 33;
+    const r = days[$("accPick").value], alerted = r.al != null ? r.al === 1 : r.p >= atC, wasHot = r.a >= 33;
     const verdict = alerted && wasHot ? `<b class="hit">${t("rpHit")}</b>`
       : !alerted && wasHot ? `<b class="miss">${t("rpMiss")}</b>`
       : alerted ? `<b class="miss">${t("rpFalse")}</b>` : `<b class="hit">${t("rpRight")}</b>`;
