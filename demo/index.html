@@ -135,6 +135,7 @@ body.single .notch,body.single .cap{display:none}
 #status.bad .btn.call{background:#fff;color:var(--danger)}
 #checkNow{width:100%;min-height:58px;font-size:1.08rem;border-radius:18px}
 #checkNow:disabled{opacity:.45;cursor:not-allowed}
+.modeln{margin:8px 0 0;text-align:center;font-size:.8rem}.modeln a{color:var(--mute)}
 .nextline{margin:-4px 0 0;text-align:center;font-size:.88rem;color:var(--mute)}
 .tile{background:var(--card);border-radius:20px;padding:12px 14px;box-shadow:var(--soft)}
 .tile span{display:block;font-size:.78rem;color:var(--mute)}
@@ -440,6 +441,7 @@ html.dark .msg.rem{background:#13263b;color:#dbe9fb}
                 <p class="note" id="privState" style="margin-top:0"></p>
                 <ul class="facts" id="privFacts"></ul>
                 <p style="margin:14px 0 0"><button class="btn warn" id="delBtn"></button></p>
+                <p class="modeln"><a class="modeLink" href="?mode=dev"></a></p>
               </div>
               <footer data-t="footer2">Prototype. Not an official warning.</footer>
             </div>
@@ -562,7 +564,7 @@ const T = {
     min1: "1 minute (demo)", min10: "10 minutes", min15: "15 minutes", min30: "30 minutes",
     setSlots: "Automatic check-ins on very hot days", notifBtn: "Allow alerts on this device",
     setRem: "Hot-day reminders on the home screen: water every 2 hours, and cooling when the home is hottest",
-    footer: "Prototype · not an official warning · emergency 999",
+    footer: "Prototype · not an official warning · emergency 999", footerUser: "Not an official warning · in an emergency call 999", modeDev: "Developer mode", modeUser: "Open the clean user version",
     footer2: "Prototype. Not an official warning.",
     title: "Hylas check-in",
     stWait: "Waiting for {n} to reply", stWaitP: "Asked {t} · alert in {left} if no reply",
@@ -674,7 +676,7 @@ const T = {
     min1: "1 分鐘（示範用）", min10: "10 分鐘", min15: "15 分鐘", min30: "30 分鐘",
     setSlots: "酷熱日自動問安時間", notifBtn: "允許此裝置顯示提示",
     setRem: "酷熱日在家中螢幕顯示提示：每 2 小時提醒喝水，家中最熱時提醒降溫",
-    footer: "原型 · 並非官方警告 · 緊急情況請致電 999",
+    footer: "原型 · 並非官方警告 · 緊急情況請致電 999", footerUser: "並非官方警告 · 緊急情況請致電 999", modeDev: "開發者模式", modeUser: "開啟用戶版本",
     footer2: "原型，並非官方警告。",
     title: "Hylas 報平安",
     stWait: "正在等{n}回覆", stWaitP: "{t} 已發出 · {left} 內未回覆便通知家人",
@@ -775,6 +777,14 @@ const PROFILE = [["floor", "pfFloor", ["low", "mid", "high", "top"], "fl_"], ["f
 let P;
 try { P = JSON.parse(localStorage.getItem(PREF) || "null"); } catch (e) {}
 P = Object.assign({lang: /^zh/i.test(navigator.language || "") ? "zh" : "en", big: false, voice: false, me: "", theme: "light"}, P || {});
+// Dev or user mode (README B.2): ?mode=dev shows everything; ?mode=user (plus ?view=home for the older
+// person's screen) is the clean app with no demo tools or prototype notes. Remembered per device, so an
+// installed app keeps its mode.
+{ const q = new URLSearchParams(location.search), m = q.get("mode"), v = q.get("view");
+  if (m === "dev" || m === "user") { P.mode = m; P.view = ""; if (m === "dev") P.demo = true; }
+  if (P.mode === "user" && (v === "family" || v === "home")) P.view = v;
+  if (m) try { localStorage.setItem(PREF, JSON.stringify(P)); } catch (e) {} }
+const USER = P.mode === "user";
 const locale = () => P.lang === "zh" ? "zh-HK" : "en-GB";
 const roleName = r => T[P.lang]["r_" + (r || "mum")] || T.en.r_other;
 const who = () => S.name || roleName(S.careRole);
@@ -792,6 +802,7 @@ function applyPrefs() {
   document.querySelectorAll("[data-t]").forEach(el => { el.textContent = t(el.dataset.t); });
   document.querySelectorAll("[data-tp]").forEach(el => { el.placeholder = t(el.dataset.tp); });
   $("langBtn").textContent = t("langBtn");
+  document.querySelectorAll(".modeLink").forEach(a => { a.textContent = t(USER ? "modeDev" : "modeUser"); a.href = USER ? "?mode=dev" : "?mode=user&view=family"; });
   if (!titleTimer) document.title = t("title");
   $("langBtn").lang = P.lang === "zh" ? "en" : "zh-HK";
   $("langBtn").setAttribute("aria-label", t("langLabel")); $("langBtn").title = t("langLabel");
@@ -1193,7 +1204,7 @@ function renderFamilyBox() {
     ${famErr ? `<p class="err" role="alert">${esc(t("acNeedName"))}</p>` : ""}
     <button class="btn solid sm" data-fam="add">${esc(t("acAddBtn"))}</button>
     <label class="field" style="margin-top:16px"><span>${esc(t("acFamName"))}</span><input data-fam="fam" value="${esc(S.account && S.account.family || "")}" placeholder="${esc(t("suFamPh"))}"></label>
-    <p class="note">${esc(t("acProto"))}</p>`;
+    ${USER ? "" : `<p class="note">${esc(t("acProto"))}</p>`}`;
 }
 $("famBox").addEventListener("click", e => {
   const b = e.target.closest("[data-fam]"); if (!b || b.tagName === "SELECT" || b.tagName === "INPUT") return;
@@ -1314,7 +1325,7 @@ function renderSetup() {
           <label class="field"><span>${esc(t("suYourRole"))}</span><select id="suYourRole">${roleOpts(m0.role || "daughter")}</select></label></div>
         ${err("acNeedName")}</div>
       <div class="actions"><button class="btn solid" data-su="next1">${esc(t("next"))}</button></div>
-      <p class="note" style="text-align:center;margin:0">${esc(t("acProtoS"))}</p>
+      ${USER ? "" : `<p class="note" style="text-align:center;margin:0">${esc(t("acProtoS"))}</p>`}
       ${window.HylasSync ? `<details class="join"${joinErr ? " open" : ""}><summary>${esc(t("suJoinQ"))}</summary>${joinHTML("su")}</details>` : ""}`;
   } else if (setupStep === 2) {
     h = `${steps}<h1>${esc(t("suWelcome"))}</h1>
@@ -1531,7 +1542,8 @@ $("dModel").addEventListener("click", () => { S.heatOverride = null; save(); });
 $("dReset").addEventListener("click", wipe);
 
 /* ---------- views ---------- */
-const view = new URLSearchParams(location.search).get("view");
+const view = new URLSearchParams(location.search).get("view") || (USER ? P.view || "family" : null);
+if (USER) { document.body.classList.add("usermode"); document.querySelector("footer[data-t]").dataset.t = "footerUser"; }
 function show(which) {
   $("family").toggleAttribute("hidden-mobile", which === "home");
   $("home").toggleAttribute("hidden-mobile", which !== "home");

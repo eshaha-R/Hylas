@@ -459,6 +459,16 @@ The older person can also press **I'm OK** without being asked. That counts as a
 
 ## B.2 Running the demo
 
+**Two modes, chosen by link and remembered per device** (an installed app keeps its mode):
+
+| Mode | Link | Shows |
+|---|---|---|
+| Dev | `demo/?mode=dev` | Everything: header, **Demo tools**, Family / Home screen / Chats tabs, prototype notes |
+| User, family phone | `demo/?mode=user` | Only the family app, no demo tools or prototype notes |
+| User, older person's screen | `demo/?mode=user&view=home` | Only the home screen |
+
+In user mode, the bottom of the **Family** tab has a small **Developer mode** link to switch back. With no `mode` in the link, the page uses the last mode saved on that device; a device that has never had one opens in dev mode.
+
 Open `demo/index.html` in a browser. Both screens appear side by side (on a phone, switch between them with the tabs at the top). The demo tools (sample-data buttons, and the **Chats** tab for the message bot on phones) fold away behind the **Demo tools** button. They start open on wide screens and closed on phones, and the choice is saved per device. They are for presenting and testing only; a real release removes them. The demo strip has:
 
 - **Make today very hot**: uses a sample 34.6°C day so the heat advice and automatic check-ins show in winter.
@@ -670,3 +680,4 @@ Still to do: live push instead of 3-second polling, real sign-in instead of a sh
 - Added a Light / Dark / Auto theme button to the family app, with Light as the default (B.8). Before this the app always followed the phone, so a phone in dark mode always showed it dark.
 - Linked phones through Supabase with a family code: `supabase/setup.sql`, `demo/sync.js`, a Link phones card in Family and a join option in setup (B.11). Privacy text updated to say what is stored online.
 - Demo tools fold away behind one button (closed by default on phones); the Today tab now starts with the check-in and goes straight to the forecast, with the two small tiles replaced by one line on hot days. The home screen drawing no longer grows behind the text on tall phones.
+- Dev and user modes (`?mode=dev`, `?mode=user`, `?mode=user&view=home`), remembered per device (B.2).
