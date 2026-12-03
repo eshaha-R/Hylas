@@ -14,7 +14,7 @@ from scipy.stats import norm
 from sklearn.ensemble import HistGradientBoostingRegressor, RandomForestRegressor
 from sklearn.impute import SimpleImputer
 from sklearn.exceptions import ConvergenceWarning
-from sklearn.linear_model import Ridge
+from sklearn.linear_model import LinearRegression, Ridge
 from sklearn.neural_network import MLPRegressor
 from sklearn.pipeline import make_pipeline
 from sklearn.preprocessing import StandardScaler
@@ -26,6 +26,8 @@ REPORT = HERE / "reports" / "model_report.html"
 STATIONS_DIR = HERE / "data" / "stations"  # filled by fetch_data.py
 USE_STATIONS = False                   # add HKO minimum and Ta Kwu Ling / Waglan temperatures (README 7.10); False = without
 STATIONS = ["TKL", "WGL"]              # Ta Kwu Ling (inland, north), Waglan Island (sea, south-east)
+FORECASTS = HERE / "data" / "forecasts" / "HKO_9DAY_FORECAST_ARCHIVE.csv"  # filled by fetch_forecasts.py
+USE_HKO_FORECAST = True                # combine our forecast with HKO's own, if the file above exists (README 7.11)
 HOT = 33.0                             # very-hot-day threshold (HKO climatological definition)
 # Alert level: chosen per model on the validation years as the highest level that still catches TARGET_HIT_RATE
 # of very hot days there (searched over ALERT_RANGE in 0.1 °C steps). A missed hot day costs more than a false alarm.
@@ -284,6 +286,37 @@ def chance(pred, margin):
     return 1 - norm.cdf((HOT - np.asarray(pred) - b) / s)
 
 
+def hko_forecast(index):
+    """HKO's forecast maximum for tomorrow as issued on each day of index (its last bulletin that day, normally
+    16:30), or NaN where none was archived. None if the archive is missing or USE_HKO_FORECAST is off."""
+    if not (USE_HKO_FORECAST and FORECASTS.is_file()):
+        return None
+    fc = pd.read_csv(FORECASTS, parse_dates=["issue_time", "forecast_date"]).sort_values("issue_time")
+    issued = fc.issue_time.dt.normalize()
+    fc = fc[fc.forecast_date == issued + pd.Timedelta(days=1)]
+    return fc.groupby(issued[fc.index]).max_temp.last().astype(float).reindex(index)
+
+
+def combine(t_val, ours, hko):
+    """Weights for 'ours + HKO' (a straight line through both forecasts), fitted on the validation years, where both
+    forecasts are out of sample. Also returns honest validation predictions: each year predicted by weights fitted
+    on the other validation years. Days without an HKO forecast fall back to ours."""
+    ok, yr = hko.notna(), t_val.index.year
+    Xv = np.c_[ours, hko]
+    cv = ours.copy()
+    for y in np.unique(yr):
+        m = LinearRegression().fit(Xv[ok & (yr != y)], t_val[ok & (yr != y)])
+        cv[ok & (yr == y)] = m.predict(Xv[ok & (yr == y)])
+    return LinearRegression().fit(Xv[ok], t_val[ok]), cv
+
+
+def apply_combine(comb, ours, hko):
+    out = ours.copy()
+    ok = hko.notna()
+    out[ok] = comb.predict(np.c_[ours[ok], hko[ok]])
+    return out
+
+
 def table(t, preds, levels):
     ref = float((t - preds["persistence"]).abs().mean())
     res = {n: dict(score(t, p, ref, alert_at=levels[n]), alert_at=levels[n]) for n, p in preds.items()}
@@ -301,16 +334,33 @@ def main():
 
     print(f"\n2) Model selection on validation (tuned settings; these scores are slightly optimistic because tuning used them)")
     t_val, p_val = run(df, val, params, test)
+    core = min(LIVE_CANDIDATES, key=lambda n: float((t_val - p_val[n]).abs().mean()))  # our best model on its own
+    hko = hko_forecast(df.index)
+    comb = None
+    if hko is not None and hko.reindex(t_val.index).notna().mean() > 0.9:
+        h = hko.reindex(t_val.index)
+        comb, p_val["combo"] = combine(t_val, p_val[core], h)
+        p_val["hko"] = h.fillna(p_val[core])
+        print(f"HKO's forecast found for {h.notna().sum()} of {len(h)} validation days. ours + HKO = "
+              f"{comb.coef_[0]:.2f} x {core} + {comb.coef_[1]:.2f} x HKO {comb.intercept_:+.2f}°C "
+              f"(validation scores below are from weights fitted on the other two years)")
+    else:
+        print("no HKO forecast archive (run python fetch_forecasts.py) or USE_HKO_FORECAST off: our model alone")
     levels = {n: choose_alert(t_val, p) for n, p in p_val.items()}
     margins = {n: chance_model(t_val, p) for n, p in p_val.items()}
     print(f"alert levels chosen on validation (highest level catching >= {TARGET_HIT_RATE:.0%} of very hot days): "
           + ", ".join(f"{n} {a}" for n, a in levels.items()))
     res_val = table(t_val, p_val, levels)
-    best = min(LIVE_CANDIDATES, key=lambda n: res_val[n]["mae"])
-    print(f"chosen on validation MAE among {', '.join(LIVE_CANDIDATES)}: {best}")
+    cands = LIVE_CANDIDATES + (("combo",) if comb is not None else ())
+    best = min(cands, key=lambda n: res_val[n]["mae"])
+    print(f"chosen on validation MAE among {', '.join(cands)}: {best}")
 
     print(f"\n3) Test (reported once): refit on everything before {TEST_START}, test on {TEST_START} onwards")
     t_test, p_test = run(df, test, params)
+    if comb is not None:
+        h = hko.reindex(t_test.index)
+        p_test["combo"], p_test["hko"] = apply_combine(comb, p_test[core], h), h.fillna(p_test[core])
+        print(f"  HKO's forecast found for {h.notna().sum()} of {len(h)} test days; the others use {core} alone")
     res_test = table(t_test, p_test, levels)
     fixed = score(t_test, p_test[best], alert_at=ALERT_AT)
     print(f"  {best} at the old fixed level {ALERT_AT}: caught {fixed['hits']}/{fixed['hot_days']}, false alarms {fixed['false_alarms']}, "
@@ -331,16 +381,23 @@ def main():
     last = df.index[-1]
     X, base, truth = design(df, last + pd.Timedelta(days=1))
     ok = truth.notna()
-    model = fit(make_model(best, params[best]), X[ok], (truth - base)[ok])
-    latest = float(base.iloc[-1] + model.predict(X.iloc[[-1]])[0])
-    p_hot = float(chance(latest, margins[best]))
+    model = fit(make_model(core, params[core]), X[ok], (truth - base)[ok])
+    ours = float(base.iloc[-1] + model.predict(X.iloc[[-1]])[0])
+    h_now = float(hko.iloc[-1]) if comb is not None and pd.notna(hko.iloc[-1]) else None
+    live = best if best != "combo" or h_now is not None else core  # no HKO forecast today: ours alone
+    latest = float(comb.predict([[ours, h_now]])[0]) if live == "combo" else ours
+    print(f"  {core}: {ours:.1f}°C, HKO: {h_now if h_now is not None else 'none'}, live ({live}): {latest:.1f}°C")
+    p_hot = float(chance(latest, margins[live]))
     c_test = chance(p_test[best], margins[best]); hot = (t_test >= HOT).values
     brier, brier_clim = float(np.mean((c_test - hot) ** 2)), float(np.mean((hot.mean() - hot) ** 2))
     print(f"  chance of a very hot day ({best}, margin from validation: bias {margins[best][0]:+.2f}, spread {margins[best][1]:.2f} °C): "
           f"test Brier {brier:.3f}, skill {1 - brier / brier_clim:+.2f} vs always saying {hot.mean():.0%}")
     rb = res_test[best]
     out = dict(asof=str(last.date()), target=str((last + pd.Timedelta(days=1)).date()), pred=round(latest, 1),
-               alert_at=levels[best], very_hot_at=HOT, alert=latest >= levels[best], model=best, params=params[best],
+               alert_at=levels[live], very_hot_at=HOT, alert=latest >= levels[live], model=live, params=params[core],
+               ours=round(ours, 1), hko_forecast=h_now, core=core,
+               combine=(dict(ours=round(float(comb.coef_[0]), 3), hko=round(float(comb.coef_[1]), 3),
+                             intercept=round(float(comb.intercept_), 3)) if comb is not None else None),
                target_hit_rate=TARGET_HIT_RATE, chance_very_hot=round(p_hot, 2),
                chance_brier=round(brier, 3), chance_skill=round(1 - brier / brier_clim, 3),
                test_from=str(test.date()), test_to=str(t_test.index[-1].date()),
@@ -351,12 +408,12 @@ def main():
                        for i, c in zip(t_test.index, c_test)])
     OUT.parent.mkdir(parents=True, exist_ok=True)
     OUT.write_text("// Generated by pipeline.py. Do not edit by hand.\nwindow.FORECAST = " + json.dumps(out) + ";\n")
-    report.write(REPORT, report.build(t_test, p_test, best, res_test, res_def, tuning, params, spread, dict(
+    report.write(REPORT, report.build(t_test, p_test, best, res_test, res_def, tuning, params, spread, dict(core=core,
         hot=HOT, n_vars=df.shape[1], chance=[round(float(c), 3) for c in c_test], brier=brier, brier_clim=brier_clim,
         margin=margins[best], alert_at=levels[best], levels=levels, target_hit_rate=TARGET_HIT_RATE, test_from=out["test_from"], test_to=out["test_to"],
         train=f"{df.index[0]:%b %Y} to {val - pd.Timedelta(days=1):%Y}", val=f"{val:%Y} to {test - pd.Timedelta(days=1):%Y}")))
     print(f"wrote {REPORT}")
-    print(f"forecast for {out['target']}: {out['pred']}°C, chance of {HOT:.0f}°C or more {p_hot:.0%} (alert {'ON' if out['alert'] else 'off'}). model: {best}. wrote {OUT}")
+    print(f"forecast for {out['target']}: {out['pred']}°C, chance of {HOT:.0f}°C or more {p_hot:.0%} (alert {'ON' if out['alert'] else 'off'}). model: {live}. wrote {OUT}")
 
 
 if __name__ == "__main__":
