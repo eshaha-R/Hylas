@@ -39,6 +39,7 @@ Work as a tool inside the repo, not a chat box:
 
 - For a large change, state a short plan first (goal, files, what "done" means), then carry on without waiting unless a decision is genuinely the user's.
 - Keep each commit to one topic, so it can be reverted on its own.
+- Commit and push to the working branch every day there is work, and before a session ends. Never leave work uncommitted overnight. Commits on `ui` only show on the GitHub front page and the contribution graph once the team merges them into `main`, so tell the user which branch the commits are on.
 - Run the Playwright checks yourself and report what passed and what didn't. Don't hand the user snippets to paste.
 - Afterwards, summarise what changed per file.
 - Keep this file current when the project's rules or layout change.
