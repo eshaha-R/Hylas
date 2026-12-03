@@ -31,7 +31,7 @@ Hylas HomeHeat: a home heat-risk alert service for older people in Hong Kong, so
 - Test UI changes in a browser (Playwright is available) before committing, with and without `demo/forecast.js`.
 - Update the README in the same commit when behaviour, paths or the `forecast.js` fields change.
 - Tell the user what you changed and how you checked it.
-- After each UI change: commit and push to `ui`, then republish `demo/index.html` to the existing private preview artifact (https://claude.ai/artifact/HGRPuoCYwqk6BSU5a42udC, slug `83b968b8-88ca-4114-b4f5-73fefc0a9bfb`) and give the user the link. The landing page (`index.html` plus `demo/index.html` and `demo/bot.html`) has its own preview artifact (slug `09701c69-2d5b-4403-b5f3-b7960eedd850`). The repo is public; once GitHub Pages is on for `ui`, the site is https://eshaha-r.github.io/Hylas/ and updates on every push.
+- After each UI change: commit and push to `ui`, wait until the GitHub Pages build for that commit finishes (`gh api "repos/eshaha-R/Hylas/actions/runs?branch=ui&per_page=1"` shows `completed success`), then give the user the live GitHub Pages links, not artifact links (the user's instruction). Site: https://eshaha-r.github.io/Hylas/ ; app: https://eshaha-r.github.io/Hylas/demo/ ; bot: https://eshaha-r.github.io/Hylas/demo/bot.html . Link straight to the page that changed. The old private preview artifacts (slugs `83b968b8-88ca-4114-b4f5-73fefc0a9bfb` and `09701c69-2d5b-4403-b5f3-b7960eedd850`) are no longer updated.
 
 ## Working style (the user's preference)
 
