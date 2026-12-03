@@ -254,20 +254,21 @@ details.join summary{cursor:pointer;font-weight:700}
 .elder{min-height:788px;display:flex;flex-direction:column;background:var(--card)}
 body.single .elder{min-height:100vh}
 .ehero{position:relative;overflow:hidden;color:#fff;min-height:320px;gap:20px;padding:26px 26px 44px;display:flex;flex-direction:column;justify-content:space-between;background:#6aa3d8}
-.ehero #elScene svg{position:absolute;inset:0;width:100%;height:100%}
+/* the drawing sits along the bottom at its own proportions, so on a tall phone the sun and clouds never grow behind the text */
+.ehero #elScene svg{position:absolute;left:0;right:0;bottom:0;width:100%;height:auto;aspect-ratio:360/200}
 .ehero>*:not(#elScene){position:relative}
 .etop{max-width:64%}
 .clock{font-size:clamp(3.4rem,10vw,5.2rem);font-weight:700;line-height:.9;margin:0;font-variant-numeric:tabular-nums;letter-spacing:-.03em;text-shadow:0 2px 16px rgba(0,0,0,.15)}
-.date{margin:8px 0 0;font-size:1.05rem;opacity:.95}
+.date{margin:8px 0 0;font-size:1.05rem;text-shadow:0 1px 4px rgba(0,0,0,.3)}
 .eside{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin-top:14px}
-.glass{background:rgba(255,255,255,.2);backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);border:1px solid rgba(255,255,255,.3)}
+.glass{background:rgba(20,24,32,.26);text-shadow:0 1px 3px rgba(0,0,0,.3);backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);border:1px solid rgba(255,255,255,.3)}
 .indoor{display:flex;align-items:center;gap:10px;padding:6px 14px 6px 10px;border-radius:999px}
 .indoor .zh{font-size:.85rem;line-height:1.1}
 .indoor .t{order:-1;font-size:1.7rem;font-weight:700;line-height:1;font-variant-numeric:tabular-nums}
 .indoor .en{display:block;font-size:.7rem;opacity:.9}
 .voice{display:flex;align-items:center;gap:6px;min-height:40px;padding:6px 12px;border-radius:999px;font-size:.85rem;cursor:pointer;color:#fff}
 .voice[aria-pressed=true]{background:#fff;color:var(--ink)}
-.eday{display:flex;flex-direction:column;gap:4px;text-shadow:0 1px 8px rgba(0,0,0,.15)}
+.eday{display:flex;flex-direction:column;gap:4px;text-shadow:0 1px 6px rgba(0,0,0,.35)}
 .eday b{font-size:1.9rem;line-height:1}
 .eday span{font-size:1rem;opacity:.95}
 .ebody{position:relative;flex:1;margin-top:-26px;padding:22px 24px 24px;background:var(--card);border-radius:28px 28px 0 0;display:flex;flex-direction:column;gap:16px}
@@ -1378,7 +1379,7 @@ function renderElder() {
   $("eDate").textContent = longDate(dayKey(), "zh-HK") + " · " + longDate(dayKey());
   // sky: colour and scene follow today's (or tomorrow's) temperature; calm blue when there is no forecast
   const c = live ? (f.indoor ? f.indoor.max : f.pred) : 24.5, hs = JSON.stringify([c, live]);
-  if ($("eHero").dataset.h !== hs) { $("eHero").dataset.h = hs; $("eHero").style.background = heatBg(c); $("elScene").innerHTML = scene(c, "el"); }
+  if ($("eHero").dataset.h !== hs) { $("eHero").dataset.h = hs; $("eHero").style.background = heatBg(c); $("elScene").innerHTML = scene(c, "el").replace("xMaxYMax slice", "xMaxYMax meet"); }
   const dh = live ? `<b lang="zh-HK">${f.date === dayKey() ? "今天" : "明天"}${ELV[rk][0]}</b><span>${f.date === dayKey() ? "Today" : "Tomorrow"}: ${ELV[rk][1]} · 室外 Outdoors ${f.pred.toFixed(0)}°</span>` : "";
   if ($("eDay").dataset.h !== dh) { $("eDay").innerHTML = dh; $("eDay").dataset.h = dh; }
   const ein = $("eIn");
