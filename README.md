@@ -553,14 +553,50 @@ The family app can be shown in Traditional Chinese or English. Two buttons in it
 
 Both choices are saved on that device only, so the family's phone and the older person's screen can differ. The **Today** log, alerts and accuracy section all follow the chosen language. If no name is set in Settings, the app calls the older person "Mum" in English and "媽媽" in Chinese. The home screen always shows Chinese and English together, and the demo strip stays in English for presenters.
 
-## B.9 Limits of this prototype
+## B.9 Message bot (`demo/bot.html`)
+
+Not every family will install an app, and many older people only use chat or SMS. `demo/bot.html` shows the same service as messages. It reads and writes the same local storage as `demo/index.html`, so a reply in the chat turns the family app green, and a check-in started in the app appears in the chat. The page has two phones: the older person's chat with Hylas and the family group chat. Nothing is sent to a real phone.
+
+**Risk score (rules, provisional).** The bot scores the day from the forecast and the home profile, and shows the level with its reasons ("Severe because: 35°C outdoors, home up to 33°C, warm night, top floor, lives alone"):
+
+| Points | Rule |
+|---|---|
+| 1 / 2 / 3 / 4 | Outdoor max 30 / 32 / 33 / 35°C or more |
+| +0.5 / +1 / +1.5 | Indoor max 29 / 32 / 34°C or more (only with the planned `indoor` field) |
+| +1 | Warm night: indoor 00:00 to 06:00 stays at 28°C or more |
+| +0.5 each | Top floor, west-facing windows, little or no cooling, lives alone. Only added when the weather already scores 1 or more. |
+
+Low below 2, Moderate below 3.5, High below 5, Severe from 5. These thresholds are placeholders chosen for the prototype [unverified]: they need checking against health guidance, and a doctor or pharmacist should review any medicine or age factors before they are added. The score only covers one day, because `forecast.js` has one day; a 3 to 5 day outlook needs a multi-day model.
+
+**Messages.**
+
+| When | To the older person (Traditional Chinese, English under it) | To the family group (reader's language) |
+|---|---|---|
+| 18:00 the evening before a High or Severe day | Heads-up with the outdoor max, the hottest hours at home, 2 to 3 actions (close curtains by 11am, drink water every 2 hours, go to a cooled place or use the air-con), and "Not medical advice. In an emergency call 999." | Same, plus the level, the reasons and the check-in times |
+| 08:00 on a High or Severe day | Morning reminder, starting with "Drink a glass of water now" | Same summary |
+| Moderate day | Nothing | One line, no alert to the older person |
+| No current forecast | "We couldn't get today's heat forecast. Please check the HKO weather yourself." (fail-safe, not silence) | Same note |
+| Check-in (from the app, the bot or the set times) | "Reply 1 = I'm OK, 2 = I need help" | "Hylas asked Mum to check in" |
+| Reply 1 | Thanks | "Mum replied OK at 10:03 (by message / on the tablet)" |
+| Reply 2 | "Your family has been told... In an emergency call 999." | Help alert with the phone number. Members tap **I'll call** (others see who is calling) and **Reached, all fine** to close it |
+| No reply in the window | "We haven't heard from you. Your family will call you." | No-reply alert, same buttons |
+| STOP / START | Messages stop or restart | The family is told, and later heads-ups ask them to pass the advice on |
+
+Hylas starts at most 6 messages a day with the older person; replies to them and alerts don't count. The **channel** menu shows the same messages as WhatsApp, SMS, WeChat or an automated phone call (press 1 or 2). The bot's own chats are stored under `hylas-bot-v1`, and new app log entries (`lOkMsg`, `lHelpMsg`, `lBotAck` and others) show bot events in the app's Today log.
+
+**Which channel.** A real version keeps one bot core and sends through several channels: WhatsApp (WhatsApp Business API through a provider) first, SMS as the fallback that works on every phone, and an automated voice call for people who don't read messages. iMessage has no bot API for this. WeChat needs an official account and is better kept for families in the mainland. Every one of these needs a backend and a paid messaging provider, which Part A Section 15.3 says the team has to agree first.
+
+The landing page embeds `demo/bot.html?embed=1&sample=hot`; with `?sample=` an empty chat starts with an example evening heads-up. `?view=elder` or `?view=family` shows one phone.
+
+## B.10 Limits of this prototype
 
 - **No server.** The family account (B.5) and all state are kept in the browser's local storage, so the two screens only sync when they're open in the same browser on the same device. Real use, with the family's phone and the older person's screen on different devices, needs a small backend and push notifications. Per Part A Section 15.3, the team has to agree before adding one.
 - **Alerts need the page open.** A closed tab can't alert. System notifications also need the page served over https or localhost.
 - **Outdoor forecast only.** No indoor sensor is connected, and the page says so.
 - **Not an emergency service.** The page tells the family to call 999 in an emergency.
+- **The bot sends nothing.** `demo/bot.html` only shows what the messages would look like; the app and the bot also use slightly different "very hot" rules until the app adopts the risk score (B.9).
 
-## B.10 Changes in this branch
+## B.11 Changes in this branch
 
 - Moved the page to `demo/index.html` and deleted the stray 1-byte `Demo` file, so the page sits next to `demo/forecast.js` written by `pipeline.py`. This fixes items 1 and 2 in Part A Section 12.
 - Added `.gitignore` with `data/raw/`.
@@ -577,3 +613,4 @@ Both choices are saved on that device only, so the family's phone and the older 
 - Forecast colour now follows the actual temperature, with a drawn Hong Kong scene in the card (B.4). New demo buttons: Sample family, Make today mild, Show a reminder, Fill a sample week.
 - Redesigned the home screen (drawn sky, short messages with icons, bigger buttons) and cut the text on the Today tab and in setup.
 - Added the landing page `index.html` for GitHub Pages.
+- Added the message bot `demo/bot.html` with the risk score, family group chat, STOP, daily message cap and forecast fail-safe (B.9), linked from the app and the landing page.

@@ -55,6 +55,8 @@ h2{font-size:clamp(1.8rem,3.4vw,2.6rem);line-height:1.08;margin:0 0 14px;letter-
 .pair figure{margin:0}
 .pair figcaption{font-size:.9rem;color:var(--mute);margin-top:10px;text-align:center}
 .tab{background:#1d1b19;padding:14px;border-radius:32px;box-shadow:0 30px 60px -28px rgba(0,0,0,.45)}
+.botf{display:block;width:100%;height:920px;border:0;border-radius:24px;background:#f1efec}
+@media (max-width:860px){.botf{height:1780px}}
 .tab iframe{display:block;width:100%;height:740px;border:0;border-radius:20px;background:#fff}
 .pair .phone{width:100%}
 .try{margin:26px 0 0;padding:14px 18px;border-radius:16px;background:var(--card);border:1px solid var(--line);font-size:.95rem}
@@ -135,6 +137,16 @@ footer .row{display:flex;flex-wrap:wrap;justify-content:space-between;gap:16px}
         <figure><div class="tab"><iframe src="demo/index.html?view=home&amp;sample=hot" title="Home screen" loading="lazy"></iframe></div><figcaption>Screen in the older person's home</figcaption></figure>
       </div>
       <p class="try"><b>Try it:</b> tap <b>Check on Mum now</b> on the phone, then press <b lang="zh-HK">我沒事</b> on the home screen. Or press <b lang="zh-HK">我需要幫助</b> and watch the phone turn red. The forecast shown here is a sample hot day, not a real forecast. The <a href="demo/">full demo</a> has buttons for a mild day, reminders and a sample week.</p>
+    </div>
+  </section>
+
+  <section class="band" id="bot" style="padding-top:0">
+    <div class="wrap">
+      <p class="kicker">No app needed</p>
+      <h2>Messages for Mum. A group chat for the family.</h2>
+      <p class="intro">Not everyone will install an app. The Hylas message bot sends the same heat warnings and check-ins by chat or SMS, and keeps the whole family in one group. It shares one state with the app above.</p>
+      <iframe class="botf" src="demo/bot.html?embed=1&amp;sample=hot" title="Hylas message bot, live demo" loading="lazy"></iframe>
+      <p class="try"><b>Try it:</b> reply <b>1</b> or <b>2</b> in Mum's chat, or switch the channel to a phone call. The <a href="demo/bot.html">full bot demo</a> can send the evening heads-up and the morning reminder.</p>
     </div>
   </section>
 

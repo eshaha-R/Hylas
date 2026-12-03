@@ -46,6 +46,7 @@ svg{display:block}
 .demo span{font-size:.8rem;color:var(--mute);margin-right:2px}
 .demo button{padding:8px 14px;border:0;border-radius:999px;background:var(--card);font-size:.82rem;cursor:pointer;box-shadow:var(--soft)}
 .demo button:hover{background:var(--surface)}
+.demo a{padding:8px 14px;border-radius:999px;background:var(--ink);color:var(--card);font-size:.82rem;text-decoration:none;box-shadow:var(--soft)}
 .switch{display:none;gap:6px;margin-bottom:14px;padding:4px;background:var(--card);border-radius:14px;box-shadow:var(--soft)}
 .switch button{flex:1;padding:10px;border:0;border-radius:10px;background:transparent;font-weight:700;cursor:pointer;color:var(--mute)}
 .switch button[aria-pressed=true]{background:var(--ink);color:var(--card)}
@@ -301,6 +302,7 @@ body.single .elder{min-height:100vh}
       <button id="dWeek">Fill a sample week</button>
       <button id="dModel">Use model forecast</button>
       <button id="dReset">Reset</button>
+      <a href="bot.html" id="dBot">Message bot →</a>
     </div>
   </header>
 
@@ -554,7 +556,10 @@ const T = {
     wxHot: "Hottest {a}:00–{b}:00 · fan or AC on", wxWarm: "Warm indoors · shade windows, drink water",
     wxFine: "Comfortable indoors today.", wxHotOut: "Very hot outside · homes can get hotter", wxStrip: "Predicted indoor temperature through the day",
     logEmpty: "Nothing yet today.",
-    lAskYou: "{m} asked {n} to check in.", lAskAuto: "Hot-day check-in: Hylas asked {n} to check in.",
+    lAskYou: "{m} asked {n} to check in.",
+    lAskBot: "Hylas sent {n} a check-in message.", lOkMsg: "{n} replied OK by message.", lHelpMsg: "{n} asked for help by message.",
+    lBotAck: "{m} is calling {n} (family chat).", lBotStop: "{n} stopped Hylas messages (STOP).", lBotStart: "{n} turned Hylas messages back on.",
+    lBotHeads: "Hylas sent the heat heads-up to {n} and the family chat.", lBotMorn: "Hylas sent {n} the hot-day morning reminder.", lAskAuto: "Hot-day check-in: Hylas asked {n} to check in.",
     lOk: "{n} pressed I'm OK.", lHelp: "{n} pressed I need help.", lMiss: "No reply from {n} within {w} min.",
     lCancel: "{m} cancelled the request.", lReached: "{m} reached {n}.", lDemoHot: "Demo: today set to very hot.", lDemoCool: "Demo: today set to mild.",
     lRemwater: "{n} confirmed the {s} water reminder.", lRemcool: "{n} confirmed the {s} reminder to turn on cooling.",
@@ -655,7 +660,10 @@ const T = {
     wxHot: "最熱 {a}:00–{b}:00 · 請開風扇或冷氣", wxWarm: "室內偏熱 · 拉上窗簾，多喝水",
     wxFine: "今天室內舒適。", wxHotOut: "室外非常炎熱 · 家中可能更熱", wxStrip: "全日室內溫度預測",
     logEmpty: "今天暫時沒有記錄。",
-    lAskYou: "{m}請{n}報平安。", lAskAuto: "酷熱日自動問安：Hylas 請{n}報平安。",
+    lAskYou: "{m}請{n}報平安。",
+    lAskBot: "Hylas 向{n}發出問安訊息。", lOkMsg: "{n}以訊息回覆沒事。", lHelpMsg: "{n}以訊息求助。",
+    lBotAck: "{m}正在致電{n}（家庭群組）。", lBotStop: "{n}停止接收 Hylas 訊息（STOP）。", lBotStart: "{n}重新接收 Hylas 訊息。",
+    lBotHeads: "Hylas 已向{n}及家庭群組發出炎熱預先通知。", lBotMorn: "Hylas 已向{n}發出酷熱日早上提醒。", lAskAuto: "酷熱日自動問安：Hylas 請{n}報平安。",
     lOk: "{n}按了「我沒事」。", lHelp: "{n}按了「我需要幫助」。", lMiss: "{n}在 {w} 分鐘內沒有回覆。",
     lCancel: "{m}取消了請求。", lReached: "{m}已聯絡上{n}。", lDemoHot: "示範：把今天設為酷熱。", lDemoCool: "示範：把今天設為溫和。",
     lRemwater: "{n}確認了 {s} 的喝水提示。", lRemcool: "{n}確認了 {s} 的降溫提示。",

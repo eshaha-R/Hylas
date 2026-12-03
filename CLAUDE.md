@@ -23,10 +23,21 @@ Hylas HomeHeat: a home heat-risk alert service for older people in Hong Kong, so
   - Family app tabs: Today (status, heat card with drawn scene, log), Week (7-day summary), Family (account members and roles, person looked after, home profile, check-in and reminder settings, privacy and delete). First-run setup with consent.
   - Home screen: bilingual (Traditional Chinese and English) I'm OK / I need help buttons, automatic check-ins and water/cooling reminders on very hot days, optional Cantonese voice.
   - State lives in `localStorage`, so the screens only sync within one browser.
+- `demo/bot.html` (on `ui`): message bot preview (README B.9). The older person's chat and the family group chat, sharing the app's state. Holds the rules risk score (Low/Moderate/High/Severe with reasons and actions), evening heads-up, morning reminder, reply 1/2, STOP/START, daily cap and forecast fail-safe. Nothing is really sent: a real bot needs a backend, which the team must agree first.
 
 ## How to work
 
 - Test UI changes in a browser (Playwright is available) before committing, with and without `demo/forecast.js`.
 - Update the README in the same commit when behaviour, paths or the `forecast.js` fields change.
 - Tell the user what you changed and how you checked it.
-- After each UI change: commit and push to `ui`, then republish `demo/index.html` to the existing private preview artifact (https://claude.ai/artifact/HGRPuoCYwqk6BSU5a42udC, slug `83b968b8-88ca-4114-b4f5-73fefc0a9bfb`) and give the user the link. The landing page (`index.html` plus `demo/index.html`) has its own preview artifact (slug `09701c69-2d5b-4403-b5f3-b7960eedd850`). The repo is public; once GitHub Pages is on for `ui`, the site is https://eshaha-r.github.io/Hylas/ and updates on every push.
+- After each UI change: commit and push to `ui`, then republish `demo/index.html` to the existing private preview artifact (https://claude.ai/artifact/HGRPuoCYwqk6BSU5a42udC, slug `83b968b8-88ca-4114-b4f5-73fefc0a9bfb`) and give the user the link. The landing page (`index.html` plus `demo/index.html` and `demo/bot.html`) has its own preview artifact (slug `09701c69-2d5b-4403-b5f3-b7960eedd850`). The repo is public; once GitHub Pages is on for `ui`, the site is https://eshaha-r.github.io/Hylas/ and updates on every push.
+
+## Working style (the user's preference)
+
+Work as a tool inside the repo, not a chat box:
+
+- For a large change, state a short plan first (goal, files, what "done" means), then carry on without waiting unless a decision is genuinely the user's.
+- Keep each commit to one topic, so it can be reverted on its own.
+- Run the Playwright checks yourself and report what passed and what didn't. Don't hand the user snippets to paste.
+- Afterwards, summarise what changed per file.
+- Keep this file current when the project's rules or layout change.
