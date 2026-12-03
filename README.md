@@ -105,7 +105,7 @@ data/
    ```
    python pipeline.py
    ```
-   It prints which file became which variable and the first date of each variable, picks a model on the validation years (2021 to 2023), reports it once on the test years (2024 onwards), and writes `demo/forecast.js` and `reports/model_report.html`. Runs in about 90 seconds on 4 cores, most of it the hyperparameter search (the random forest is the slowest).
+   It prints which file became which variable and the first date of each variable, picks a model on the validation years (2021 to 2023), reports it once on the test years (2024 onwards), and writes `demo/forecast.js` and `reports/model_report.html`. Runs in about 100 seconds on 4 cores, most of it the hyperparameter search and the network's 5 random starts.
 4. Open the demo page in a browser (see [Section 12](#12-known-inconsistencies-in-this-repository) for which `index.html` and folder).
 
 ### Google Colab
@@ -230,10 +230,13 @@ All features use only data available at the end of day $t$. Do not add anything 
 |---|---|---|
 | Persistence | Tomorrow's max equals today's max | Baseline. Any model must beat it to be worth using. |
 | Ridge | Linear regression with L2 penalty (scikit-learn `Ridge`, `alpha` tuned) | Simple, stable, interpretable |
-| Boosting | scikit-learn `HistGradientBoostingRegressor`, settings tuned (see 7.5), `random_state=0`, `early_stopping=False` | Captures non-linear effects |
+| Boosting (`boost`) | scikit-learn `HistGradientBoostingRegressor`, settings tuned (see 7.5), `random_state=0`, `early_stopping=False` | Captures non-linear effects. Live candidate |
+| Neural network (`ann`) | scikit-learn `MLPRegressor` (multilayer perceptron, ReLU, Adam) on standardised features, settings tuned (see 7.5), `early_stopping=False` | Single random start: reported, not a live candidate, because its result depends on the start (7.7) |
+| Network, 5 starts averaged (`ann5`) | The tuned network trained from `ANN_SEEDS = 5` random starts; predictions averaged (`Average` class) | Stable version of the network. Live candidate; **live now** |
+| Blend (`blend`) | Average of `boost` and `ann5` predictions | Live candidate |
+| Random forest (`rf`) | scikit-learn `RandomForestRegressor`: many deep trees, each grown on a bootstrap resample of training days, averaged | Off by default (`INCLUDE_RF = False`): weakest and slowest (7.8) |
 
-| Random forest (`rf`) | scikit-learn `RandomForestRegressor`: many deep trees, each grown on a bootstrap resample of training days, averaged. Settings tuned (see 7.5), `random_state=0` | Comparison only: not eligible for the live forecast (see 7.8) |
-| Neural network (`ann`) | scikit-learn `MLPRegressor` (multilayer perceptron, ReLU, Adam) on standardised features, settings tuned (see 7.5), `early_stopping=False` | Comparison only: not eligible for the live forecast (see 7.7) |
+`LIVE_CANDIDATES` lists the models that may be chosen for the live forecast; the one with the lowest validation MAE wins.
 
 Early stopping is off on purpose for boosting and the network: with more than 10,000 rows scikit-learn turns it on by default and holds out a *random* 10% of training days, which mixes time. The number of trees (boosting) and training epochs (network) are tuned instead.
 
@@ -274,15 +277,16 @@ Also printed: MAE restricted to May to October (`mae_may_oct`), when alerts matt
 
 ### 7.4 Current results
 
-Data to 2026-10-31, test period 2024-01-01 to 2026-10-30 (1,034 days, 142 very hot days), with the warming trend and 10 variables. Validation MAE: network 1.302, boosting 1.330, random forest 1.362, Ridge 1.379 °C. The live forecast uses boosting, chosen among `LIVE_CANDIDATES` (Ridge, boosting).
+Data to 2026-10-31, test period 2024-01-01 to 2026-10-30 (1,034 days, 142 very hot days), with the warming trend and 10 variables. Validation MAE: network 5 starts averaged 1.292, blend 1.294, single network 1.302, boosting 1.330, Ridge 1.379 °C. The live forecast uses the averaged network, chosen among `LIVE_CANDIDATES` (Ridge, boosting, averaged network, blend). It beat the blend by only 0.002 °C on validation, which is a tie.
 
 | Test | Alert level °C | MAE °C | RMSE °C | Skill vs persistence | MAE May–Oct | Hit rate | False alarm ratio | CSI | Hits / false alarms / misses |
 |---|---|---|---|---|---|---|---|---|---|
 | Persistence | 32.1 | 1.60 | 2.10 | 0 | 1.37 | 0.80 | 0.49 | 0.45 | 113 / 108 / 29 |
 | Ridge (tuned) | 31.9 | 1.37 | 1.75 | 0.15 | 1.27 | 0.85 | 0.46 | 0.49 | 121 / 104 / 21 |
-| **Boosting (tuned, live)** | 31.8 | 1.35 | 1.73 | 0.16 | 1.21 | 0.87 | 0.45 | 0.51 | 123 / 101 / 19 |
-| Random forest (tuned) | 31.8 | 1.37 | 1.74 | 0.15 | 1.24 | 0.87 | 0.45 | 0.51 | 124 / 100 / 18 |
-| Neural network (tuned) | 31.9 | 1.28 | 1.64 | 0.20 | 1.18 | 0.85 | 0.47 | 0.49 | 120 / 105 / 22 |
+| Boosting (tuned) | 31.8 | 1.35 | 1.73 | 0.16 | 1.21 | 0.87 | 0.45 | 0.51 | 123 / 101 / 19 |
+| Network, single start | 31.9 | 1.28 | 1.64 | 0.20 | 1.18 | 0.85 | 0.47 | 0.49 | 120 / 105 / 22 |
+| **Network, 5 starts averaged (live)** | 32.0 | 1.27 | 1.64 | 0.21 | 1.16 | 0.85 | 0.44 | 0.51 | 120 / 93 / 22 |
+| Blend (boosting + averaged network) | 31.8 | 1.29 | 1.66 | 0.19 | 1.17 | 0.90 | 0.46 | 0.51 | 128 / 107 / 14 |
 
 Alert metrics are at each model's alert level, chosen on the validation years (Section 8). See 7.9 for how each change moved these numbers.
 
@@ -307,21 +311,27 @@ Tuning matters little: on the test years the tuned settings moved MAE by 0.04 °
 
 ### 7.7 Decision trees vs neural network
 
-Before the warming trend (7.9) the two tied on test MAE (network 1.419, boosting 1.424 °C) and boosting caught more very hot days (100 vs 87), so the network was kept out of `LIVE_CANDIDATES`. With the trend the network is ahead: test MAE 1.280 vs 1.352 °C, and over `ANN_SEEDS = 5` random starts its test MAE ranged 1.280 to 1.311 °C, all better than boosting. It now catches as many very hot days (114 vs 115).
+Before the warming trend (7.9) the two tied on test MAE (network 1.419, boosting 1.424 °C) and boosting caught more very hot days (100 vs 87), so the network was kept out of the live candidates. With the trend the network is ahead: test MAE 1.280 vs 1.352 °C. A single network's result depends on its random start (test MAE 1.280 to 1.311 °C over 5 starts), so the live candidate is the average of the 5 (`ann5`, test MAE 1.273 °C). With alert levels chosen per model (Section 8), the averaged network also has the fewest false alarms (93) at an 85% hit rate.
+
+The blend of boosting and the averaged network ties with it on validation (1.294 vs 1.292 °C). On the test years it caught more very hot days (128 vs 120) with more false alarms (107 vs 93); that difference is in the test years, so it is not used to choose.
 
 ### 7.8 Random forest
 
-The random forest is the weakest of the three on average error, before the trend (1.438 °C) and after (1.370 °C). Boosting fits each tree to the errors of the previous ones, which suits this small, mostly linear signal better than averaging independent deep trees. It stays in the comparison but out of `LIVE_CANDIDATES`; dropping it from `GRID` would halve the run time.
+The random forest is the weakest model on average error, before the trend (1.438 °C) and after (1.370 °C), and the slowest to train. Boosting fits each tree to the errors of the previous ones, which suits this small, mostly linear signal better than averaging independent deep trees. It is off by default (`INCLUDE_RF = False`); set it to `True` to include it in the tuning, test table and report table.
 
 ### 7.9 Improvement log
 
 Each change is chosen on the validation years (2021 to 2023); test numbers are reported after the change, not used to choose it.
 
-| Change | Validation MAE, boosting | Test MAE, boosting / network | Boosting on test: alert level, caught, false alarms |
-|---|---|---|---|
-| Tuned models, 8 variables (November 2026) | 1.388 | 1.424 / 1.419 | 32.0, 100 of 142, 59 |
-| 1. Warming trend in the normal, + dew point and wet bulb | 1.330 | 1.352 / 1.280 | 32.0, 115 of 142, 82 |
-| 2. Alert level chosen on validation for an 85% hit rate | 1.330 | 1.352 / 1.280 | 31.8, 123 of 142, 101 |
+| Change | Live model | Validation MAE, live model | Test MAE, live model | Live model on test: alert level, caught, false alarms |
+|---|---|---|---|---|
+| Tuned models, 8 variables (November 2026) | Boosting | 1.388 | 1.424 | 32.0, 100 of 142, 59 |
+| 1. Warming trend in the normal, + dew point and wet bulb | Boosting | 1.330 | 1.352 | 32.0, 115 of 142, 82 |
+| 2. Alert level chosen on validation for an 85% hit rate | Boosting | 1.330 | 1.352 | 31.8, 123 of 142, 101 |
+| 3. HKO 9-day forecast as an input | Waiting for data (roadmap item 5) | | | |
+| 4. Network averaged over 5 starts and blend as live candidates; random forest off by default | Network, 5 starts averaged | 1.292 | 1.273 | 32.0, 120 of 142, 93 |
+
+Overall since November: test MAE 1.424 → 1.273 °C (−11%); very hot days caught 100 → 120 of 142, with false alarms 59 → 93.
 
 ---
 
@@ -353,18 +363,18 @@ The file sets `window.FORECAST` (one line of JSON). Fields as written today:
 window.FORECAST = {
   asof: "2026-10-31",        // last day of observed data
   target: "2026-11-01",      // the day being forecast
-  pred: 29.0,                // predicted maximum temperature, °C
-  alert_at: 31.8,            // alert level chosen on the validation years (Section 8)
+  pred: 28.7,                // predicted maximum temperature, °C
+  alert_at: 32.0,            // alert level chosen on the validation years (Section 8)
   very_hot_at: 33.0,         // very hot day threshold
   alert: false,              // pred >= alert_at
   target_hit_rate: 0.85,     // TARGET_HIT_RATE used to choose alert_at
-  model: "boost",            // model chosen on the validation years
-  params: { learning_rate: 0.1, max_iter: 200, ... },     // its tuned settings
+  model: "ann5",             // model chosen on the validation years
+  params: { hidden_layer_sizes: [64, 32], alpha: 1.0, max_iter: 200 },  // its tuned settings
   test_from: "2024-01-01", test_to: "2026-10-30",   // test period (dates of the "today" side)
   persistence_mae: 1.602,    // baseline on the same test days
-  mae: 1.352, rmse: 1.725, skill: 0.156, mae_may_oct: 1.212,   // test metrics of the chosen model
-  recall: 0.866, false: 0.451, csi: 0.506,                    // hit rate, false alarm ratio, CSI at alert_at
-  hits: 123, false_alarms: 101, misses: 19, correct_neg: 791, hot_days: 142,
+  mae: 1.273, rmse: 1.642, skill: 0.205, mae_may_oct: 1.163,   // test metrics of the chosen model
+  recall: 0.845, false: 0.437, csi: 0.511,                    // hit rate, false alarm ratio, CSI at alert_at
+  hits: 120, false_alarms: 93, misses: 22, correct_neg: 799, hot_days: 142,
   replay: [{ d: "2024-01-02", p: 20.6, a: 20.5 }, ...]       // every test day: date forecast, predicted, actual
 };
 ```
@@ -440,6 +450,8 @@ Ordered by what most helps the January 2027 mid-term review. Items 1 to 4 are sm
 3. **Hot nights:** add a second target for next-day minimum temperature and flag nights of 28°C or above.
 4. **Multi-day lead:** forecast 2 to 3 days ahead, since a provider needs time to call or visit.
 5. **Live inputs:** replace the monthly files with HKO's open data API for current observations and HKO's own multi-day forecast as a feature. **[unverified: check the HKO Open Data API documentation for available endpoints and terms of use]**
+   - *To train on HKO's forecast* we need its past 9-day forecasts as issued. data.gov.hk's Historical Archive API (`list-file-versions`, `get-file`) keeps past versions of the [9-day forecast dataset](https://data.gov.hk/en-data/dataset/hk-hko-rss-9-day-weather-forecast). Wanted: for each day, at least the last forecast issued before midnight (all versions is fine), as far back as the archive goes, in a CSV `HKO_9DAY_FORECAST_ARCHIVE.csv` with columns `issue_time`, `forecast_date`, `max_temp`, `min_temp` (optional `max_rh`, `min_rh`, `psr`, `weather`), on the `DATA-1.0--initial` branch. The pipeline ignores that file name until a loader is written.
+   - The earliest archived date decides whether this is worth it: training years with the forecast must cover most of the split. About 2015 or earlier is very worthwhile; only 2023 onwards is probably too short. **[unverified: how far back the archive goes, and whether the terms of use allow commercial use]**
 6. **Indoor heat estimate:** model indoor temperature from outdoor forecast plus home characteristics (floor, orientation, insulation, air conditioning) and, where available, a cheap indoor sensor. This is the main product differentiator against outdoor-only alerts.
 7. **Personal risk:** combine indoor heat with simple personal factors (age, living alone, relevant conditions, medication) supplied by the provider, to rank who to contact first.
 8. **Delivery:** alerts via SMS, WhatsApp or a provider's dashboard, and a provider-facing API.

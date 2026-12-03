@@ -45,10 +45,16 @@ GRID = {"ridge": dict(alpha=[0.1, 1.0, 10.0, 100.0, 1000.0]),
         "ann": dict(hidden_layer_sizes=[(32,), (64,), (64, 32)], alpha=[0.1, 1.0, 3.0], max_iter=[50, 200]),
         # random forest: share of features tried per split, minimum days per leaf (small grid: each fit takes 10-40 s)
         "rf": dict(n_estimators=[200], max_features=[0.33, 0.6], min_samples_leaf=[2, 5, 10])}
-# Models that may be chosen for the live forecast. The network ("ann") and random forest ("rf") are trained and
-# reported for comparison only (README 7.7 and 7.8).
-LIVE_CANDIDATES = ("ridge", "boost")
-ANN_SEEDS = 5                          # the network is refitted with this many random starts to show its spread
+INCLUDE_RF = False                     # random forest: weakest model and the slowest; set True to compare it (README 7.8)
+if not INCLUDE_RF:
+    GRID.pop("rf"), DEFAULTS.pop("rf")
+ANN_SEEDS = 5                          # random starts averaged in "ann5" (and shown as the single network's spread)
+# Combined models, built from the tuned settings above (not tuned themselves):
+#   ann5   the network trained from ANN_SEEDS random starts, predictions averaged
+#   blend  the average of boosting and ann5
+# Models that may be chosen for the live forecast, on validation MAE. The single network ("ann") is left out because
+# its result depends on its random start; ann5 is the stable version of it.
+LIVE_CANDIDATES = ("ridge", "boost", "ann5", "blend")
 # Column is chosen by keywords in the file name (letters only, lowercase), checked in order.
 # HKO file codes: MAXT max temp, MSLP mean pressure, RF rainfall, RH humidity, CLD cloud, DEW dew point,
 # WET wet-bulb temperature, GSR global solar radiation, SUN sunshine, WSPD wind speed. Edit if your files differ.
@@ -117,7 +123,27 @@ def features(obs, norm):
     return X
 
 
+class Average:
+    """Fits several models on the same data and predicts the mean of their predictions."""
+    def __init__(self, models):
+        self.models = models
+
+    def fit(self, X, y):
+        with warnings.catch_warnings():
+            warnings.simplefilter("ignore", ConvergenceWarning)
+            # separate processes: threads would fight over the CPU with numpy's own threads
+            self.models = Parallel(n_jobs=min(len(self.models), 4))(delayed(fit)(m, X, y) for m in self.models)
+        return self
+
+    def predict(self, X):
+        return np.mean([m.predict(X) for m in self.models], axis=0)
+
+
 def make_model(name, params, seed=SEED, jobs=-1):
+    if name == "ann5":
+        return Average([make_model("ann", params, s) for s in range(seed, seed + ANN_SEEDS)])
+    if name == "blend":
+        return Average([make_model("boost", params["boost"], seed, jobs), make_model("ann5", params["ann"], seed)])
     if name == "ridge":
         return make_pipeline(SimpleImputer(strategy="median"), StandardScaler(), Ridge(**params))
     if name == "rf":  # averages many deep trees, each grown on a bootstrap resample of the training days
@@ -190,7 +216,11 @@ def run(df, fit_end, params, eval_end=None):
     ev = ok & (df.index >= fit_end) & (df.index < (eval_end or df.index[-1] + pd.Timedelta(days=1)))
     preds = {"persistence": df.tmax.ffill()[ev]}  # baseline: tomorrow = today
     for n, prm in params.items():
+        if n == "blend" and {"boost", "ann5"} <= set(params):  # same as fitting it, without training the networks twice
+            continue
         preds[n] = base[ev] + fit(make_model(n, prm), X[tr], y[tr]).predict(X[ev])
+    if "blend" in params and {"boost", "ann5"} <= set(params):
+        preds["blend"] = (preds["boost"] + preds["ann5"]) / 2
     print(f"  fit {df.index[tr][0].date()} .. {df.index[tr][-1].date()} ({tr.sum()} days), "
           f"evaluate {df.index[ev][0].date()} .. {df.index[ev][-1].date()} ({ev.sum()} days)")
     return truth[ev], preds
@@ -238,6 +268,7 @@ def main():
     val, test = pd.Timestamp(VAL_START), pd.Timestamp(TEST_START)
     print(f"\n1) Tuning: train before {VAL_START}, score on {VAL_START} .. {test - pd.Timedelta(days=1):%Y-%m-%d} (validation)")
     params, tuning = tune(df)
+    params["ann5"], params["blend"] = params["ann"], {"boost": params["boost"], "ann": params["ann"]}
 
     print(f"\n2) Model selection on validation (tuned settings; these scores are slightly optimistic because tuning used them)")
     t_val, p_val = run(df, val, params, test)
@@ -246,7 +277,7 @@ def main():
           + ", ".join(f"{n} {a}" for n, a in levels.items()))
     res_val = table(t_val, p_val, levels)
     best = min(LIVE_CANDIDATES, key=lambda n: res_val[n]["mae"])
-    print(f"chosen on validation MAE among {', '.join(LIVE_CANDIDATES)}: {best} (the others are compared, not eligible for the live forecast)")
+    print(f"chosen on validation MAE among {', '.join(LIVE_CANDIDATES)}: {best}")
 
     print(f"\n3) Test (reported once): refit on everything before {TEST_START}, test on {TEST_START} onwards")
     t_test, p_test = run(df, test, params)
