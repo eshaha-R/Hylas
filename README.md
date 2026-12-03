@@ -64,6 +64,7 @@ Hylas/
 ├── README.md          this file
 ├── pipeline.py        data loading, feature building, training, evaluation, export
 ├── requirements.txt   Python dependencies
+├── fetch_data.py      optional: downloads extra HKO station files into data/stations/ (not used by the pipeline, see 7.10)
 ├── index.html         demo page (see Section 12 on its location)
 └── Demo/              demo folder (capital D; see Section 12)
 ```
@@ -81,7 +82,8 @@ Created locally and **not** committed (listed in `.gitignore`):
 
 ```
 data/
-└── raw/               HKO daily CSV files (copy them from the DATA-1.0--initial branch, see Quick start)
+├── raw/               HKO daily CSV files (copy them from the DATA-1.0--initial branch, see Quick start)
+└── stations/          optional, from `python fetch_data.py`; the pipeline does not read this folder
 ```
 
 ---
@@ -307,7 +309,7 @@ Tuning matters little: on the test years the tuned settings moved MAE by 0.04 °
 
 ### 7.6 Visual report
 
-`reports/model_report.html` is a single static page (no server; works from `file://`, light and dark mode) comparing boosting, random forest, the neural network and persistence: head-to-head table; predicted vs actual by year (models toggle on and off); hit rate against false alarm ratio as the alert level moves; every test day split into caught / missed / false alarms, per model; error by month; error distribution; every tuning setting's validation error; and the full metric table. Hover any chart for exact values. Each model keeps one colour throughout: boosting blue, random forest green, network orange, persistence grey, actual black (white in dark mode). Four categorical colours cannot all be told apart under colour blindness, so persistence and the actual temperature are neutral.
+`reports/model_report.html` is a single static page (no server; works from `file://`, light and dark mode) comparing boosting, the averaged neural network, their blend and persistence: head-to-head table; predicted vs actual by year (models toggle on and off); hit rate against false alarm ratio as the alert level moves; every test day split into caught / missed / false alarms, per model; error by month; error distribution; every tuning setting's validation error; whether the stated chance of a very hot day comes true (8.1); and the full metric table. Hover any chart for exact values. Each model keeps one colour throughout: boosting blue, averaged network orange, blend green, persistence grey, actual black (white in dark mode). Four categorical colours cannot all be told apart under colour blindness, so persistence and the actual temperature are neutral.
 
 ### 7.7 Decision trees vs neural network
 
@@ -330,8 +332,29 @@ Each change is chosen on the validation years (2021 to 2023); test numbers are r
 | 2. Alert level chosen on validation for an 85% hit rate | Boosting | 1.330 | 1.352 | 31.8, 123 of 142, 101 |
 | 3. HKO 9-day forecast as an input | Waiting for data (roadmap item 5) | | | |
 | 4. Network averaged over 5 starts and blend as live candidates; random forest off by default | Network, 5 starts averaged | 1.292 | 1.273 | 32.0, 120 of 142, 93 |
+| 5. Chance of a very hot day added as an output (8.1) | Network, 5 starts averaged | 1.292 | 1.273 | Unchanged (the chance is an extra output, not a new alert rule) |
+| 6. Other HKO stations as inputs | Not adopted (7.10) | | | |
+| 7. Open-Meteo weather-model forecasts as inputs | Not adopted (7.10) | | | |
 
 Overall since November: test MAE 1.424 → 1.273 °C (−11%); very hot days caught 100 → 120 of 142, with false alarms 59 → 93.
+
+### 7.10 Inputs tried and not adopted (December 2026)
+
+**Other HKO stations.** `fetch_data.py` downloads daily maximum and minimum temperature for 7 stations with records from 1992 or earlier (Ta Kwu Ling, Sha Tin, Lau Fau Shan, Waglan Island, Sai Kung, Tseung Kwan O, Cheung Chau) plus the HKO headquarters minimum, from HKO's Open Data API. Missing days since 1992 are 0.4% to 3.4% per station. Tested on the validation years with the averaged network (fit before 2021, score 2021 to 2023):
+
+| Version | Inputs | Validation MAE °C | False alarms at 85% caught |
+|---|---|---|---|
+| A. Current (10 variables at HKO headquarters and King's Park) | 33 | 1.292 | 91 |
+| B. A + HKO headquarters minimum | 36 | 1.281 | 98 |
+| C. B + the 7 stations' maximum and minimum, lags 0 to 2 | 80 | 1.263 | 101 |
+| D. B + each station's difference from HKO headquarters, today only | 52 | 1.284 | 95 |
+| E. B + Ta Kwu Ling and Waglan differences, today only | 42 | 1.273 | 88 |
+
+Boosting did not improve with any version (1.330 → 1.334 to 1.340). E is the best balance, but its gain over A is small: 0.018 °C, 95% interval 0.000 to 0.038 °C (paired block bootstrap, 30-day blocks), so it may be noise. It would also make the pipeline depend on 5 more files that are not on the data branch. Not adopted; worth retesting with more validation years, and the station files are useful for district-level forecasts and hot nights (roadmap items 3 and 6).
+
+**Open-Meteo weather-model forecasts.** The Previous Runs API (`previous-runs-api.open-meteo.com`, `temperature_2m_previous_day1`) returns archived next-day forecasts for 2023 and 2024 but none for 2016, so it covers about the last 3 years at most. That is too short to train on with this split (the training years end in 2020). A request covering several years hit Open-Meteo's daily request limit, so the exact start date is not confirmed. **[unverified: archive start date, and whether the free tier allows commercial use]** Revisit when the archive covers enough years, or fit a small correction on top of the current model once 2 to 3 years of overlap exist.
+
+**HKO's own forecast.** Still the most promising input; waiting for the archive (roadmap item 5).
 
 ---
 
@@ -347,6 +370,23 @@ Overall since November: test MAE 1.424 → 1.273 °C (−11%); very hot days cau
 The alert level is **chosen on the validation years** (2021 to 2023), separately for each model (`choose_alert`): the highest level whose hit rate there is at least `TARGET_HIT_RATE`. A higher level gives fewer false alarms, so this is the fewest false alarms that still catch 85% of very hot days. Missing a hot day costs more for older people than an unnecessary warning, which is why the rule fixes the hit rate rather than balancing the two.
 
 Chosen now: boosting 31.8°C (live), random forest 31.8, neural network 31.9, Ridge 31.9, persistence 32.1. On the test years boosting at 31.8°C catches 123 of 142 very hot days (87%) with 101 false alarms (45% of alerts); the old fixed 32°C caught 115 with 82 false alarms. Changing `TARGET_HIT_RATE` is a product decision: the report's trade-off chart and the printed sweep show what each level costs.
+
+### 8.1 Chance of a very hot day
+
+Alongside the yes/no alert, the pipeline gives a chance that tomorrow reaches 33°C (`chance`, `chance_model`). On the validation years the live model's errors (actual minus predicted) have a bias of +0.15°C and a spread (standard deviation) of 1.65°C. Treating tomorrow's error as normal with that bias and spread gives the chance: a forecast of 31.0°C is about a 13% chance, 32.0°C about 30%, 33.0°C about 54%.
+
+On the test years the stated chances come true about as often as they say:
+
+| Chance stated | Days | Average stated | Share that were very hot |
+|---|---|---|---|
+| Under 5% | 622 | 0% | 0% (2 days) |
+| 5 to 20% | 134 | 10% | 7% |
+| 20 to 40% | 125 | 30% | 27% |
+| 40 to 60% | 87 | 48% | 48% |
+| 60 to 80% | 61 | 69% | 84% |
+| 80% and above | 5 | 83% | 80% |
+
+Brier score 0.064 (0 is perfect) against 0.118 for always stating the base rate of 14%: skill +0.46. Ranking days by the chance is the same as ranking them by the predicted temperature, so the chance does not change which days get an alert; the alert level stays as above. Margins by month or by weather type were tried on validation and did no better. The chance is for explaining an alert (for example "about a 1 in 2 chance of 33°C") and for providers who prefer their own cut-off.
 
 Do not confuse the 33°C climatological definition with HKO's **Very Hot Weather Warning**. The warning is issued by forecasters using their own judgement and criteria, not by a fixed 33°C rule. **[unverified: read HKO's page on the Very Hot Weather Warning before quoting how it is issued]**
 
@@ -368,6 +408,8 @@ window.FORECAST = {
   very_hot_at: 33.0,         // very hot day threshold
   alert: false,              // pred >= alert_at
   target_hit_rate: 0.85,     // TARGET_HIT_RATE used to choose alert_at
+  chance_very_hot: 0.01,     // chance that target reaches very_hot_at (Section 8.1)
+  chance_brier: 0.064, chance_skill: 0.456,   // test-year Brier score of that chance, and skill vs the base rate
   model: "ann5",             // model chosen on the validation years
   params: { hidden_layer_sizes: [64, 32], alpha: 1.0, max_iter: 200 },  // its tuned settings
   test_from: "2024-01-01", test_to: "2026-10-30",   // test period (dates of the "today" side)
@@ -375,7 +417,7 @@ window.FORECAST = {
   mae: 1.273, rmse: 1.642, skill: 0.205, mae_may_oct: 1.163,   // test metrics of the chosen model
   recall: 0.845, false: 0.437, csi: 0.511,                    // hit rate, false alarm ratio, CSI at alert_at
   hits: 120, false_alarms: 93, misses: 22, correct_neg: 799, hot_days: 142,
-  replay: [{ d: "2024-01-02", p: 20.6, a: 20.5 }, ...]       // every test day: date forecast, predicted, actual
+  replay: [{ d: "2024-01-02", p: 20.6, a: 20.5, c: 0 }, ...]  // every test day: date forecast, predicted, actual, chance of very hot
 };
 ```
 

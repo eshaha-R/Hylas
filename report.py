@@ -14,6 +14,8 @@ def build(t, preds, best, res_test, res_def, tuning, params, spread, meta):
     day = t.index + pd.Timedelta(days=1)  # the date being forecast
     daily = [dict(d=str(d.date()), a=round(float(t.iloc[i]), 1), **{n: round(float(preds[n].iloc[i]), 2) for n in SHOWN})
              for i, d in enumerate(day)]
+    for r, c in zip(daily, meta.get("chance", [])):
+        r["c"] = c  # chance of a very hot day from the live model
     hot = t >= meta["hot"]
     sweep = {}
     for n in SHOWN:
@@ -37,6 +39,7 @@ def build(t, preds, best, res_test, res_def, tuning, params, spread, meta):
         metrics[f"{n}_default"] = {k: res_def[n].get(k, meta["levels"][n]) for k in keep}
     for n in metrics:
         metrics[n]["within2"] = float(((preds[n.replace("_default", "")] - t).abs() <= 2).mean()) if n in preds else None
+    meta = {k: v for k, v in meta.items() if k != "chance"}
     return dict(meta=dict(meta, best=best, n=len(t), hot_days=int(hot.sum())), names=NAMES, shown=SHOWN, ml=ML, tuned=tuned,
                 params={n: {k: (list(v) if isinstance(v, tuple) else v) for k, v in params[n].items()} for n in tuned},
                 spread=spread, daily=daily, sweep=sweep, monthly=monthly, tuning=tun, metrics=metrics)
@@ -115,6 +118,13 @@ td.win{font-weight:600}
   <p class="sub">Each line moves the alert level from 30°C (top right: catches almost every very hot day, many false alarms) upwards (towards bottom left), stopping where fewer than 15 alerts fire. Higher and further left is better. Dots mark <span id="alertat"></span>.</p>
   <div class="legend" id="sweepLegend"></div>
   <div id="sweep"></div>
+</div>
+
+<div class="card">
+  <h2>Chance of a very hot day: does it come true?</h2>
+  <p class="sub" id="relsub"></p>
+  <div id="rel"></div>
+  <p class="note">Each dot groups test days by the chance the model gave. On the diagonal, a stated chance comes true exactly that often; above it, the model was too cautious. Dot size shows how many days are in the group.</p>
 </div>
 
 <div class="card">
@@ -286,7 +296,8 @@ function drawLine() {
     keys.forEach((k, i) => { dots[i].setAttribute("cx", X); dots[i].setAttribute("cy", y(r[k])); dots[i].setAttribute("opacity", 1); });
     showTip($("line"), svg, tip, X, Math.min(...keys.map(k => y(r[k]))), [head(fmtD(r.d)),
       row(col("actual"), f1(r.a) + "°C", "actual"),
-      ...lineSel.map(n => row(col(n), f1(r[n]) + "°C", `${N[n]} (${r[n] - r.a >= 0 ? "+" : ""}${f1(r[n] - r.a)})`))]);
+      ...lineSel.map(n => row(col(n), f1(r[n]) + "°C", `${N[n]} (${r[n] - r.a >= 0 ? "+" : ""}${f1(r[n] - r.a)})`)),
+      ...(r.c != null ? [row(null, pct(r.c), `chance of ${M.hot}°C or more (${N[M.best]})`)] : [])]);
   };
   hit.onpointerleave = () => { tip.style.opacity = 0; cross.setAttribute("opacity", 0); dots.forEach(d => d.setAttribute("opacity", 0)); };
 }
@@ -322,6 +333,31 @@ drawLine();
       row(null, pct(s.recall), `very hot days caught (${s.hits} of ${s.hits + s.miss})`), row(null, pct(s.far), `alerts false (${s.fa} of ${s.hits + s.fa})`)]);
   };
   hit.onpointerleave = () => { tip.style.opacity = 0; ring.setAttribute("opacity", 0); };
+})();
+
+// ---------- reliability of the stated chance (live model)
+(function () {
+  if (D.daily[0].c == null) { $("rel").closest(".card").remove(); return; }
+  const bins = [[0, .05], [.05, .2], [.2, .4], [.4, .6], [.6, .8], [.8, 1.001]];
+  const R = bins.map(([lo, hi]) => { const d = D.daily.filter(r => r.c >= lo && r.c < hi);
+    return {lo, hi, n: d.length, said: d.reduce((a, r) => a + r.c, 0) / Math.max(d.length, 1), hot: d.filter(r => r.a >= M.hot).length / Math.max(d.length, 1)}; }).filter(b => b.n);
+  const W = 900, H = 360, m = {l: 48, r: 20, t: 14, b: 40}, x = lin(0, 1, m.l, W - m.r), y = lin(0, 1, H - m.b, m.t);
+  const {svg, g, tip} = frame($("rel"), W, H, m, y, [0, .25, .5, .75, 1], v => pct(v));
+  for (const v of [0, .2, .4, .6, .8, 1]) el("text", {x: x(v), y: H - m.b + 16, "text-anchor": "middle"}, g, pct(v));
+  el("text", {x: (m.l + W - m.r) / 2, y: H - 4, "text-anchor": "middle"}, g, "Chance the model gave →");
+  el("text", {x: m.l + 4, y: m.t + 10}, g, "↑ Share of those days that were very hot");
+  el("line", {x1: x(0), y1: y(0), x2: x(1), y2: y(1), stroke: css("--axis")}, g);
+  const c = col(M.best), maxn = Math.max(...R.map(b => b.n));
+  el("path", {d: R.map((b, i) => (i ? "L" : "M") + x(b.said) + "," + y(b.hot)).join(""), fill: "none", stroke: c, "stroke-width": 2}, g);
+  for (const b of R) {
+    const dot = el("circle", {cx: x(b.said), cy: y(b.hot), r: 5 + 9 * Math.sqrt(b.n / maxn), fill: c, stroke: css("--surface"), "stroke-width": 2}, g);
+    dot.onpointermove = () => showTip($("rel"), svg, tip, x(b.said), y(b.hot), [head(`Chance given ${pct(b.lo)}–${pct(Math.min(b.hi, 1))}`),
+      row(null, b.n, "test days"), row(null, pct(b.said), "average chance given"), row(null, pct(b.hot), "were actually very hot")]);
+    dot.onpointerleave = () => tip.style.opacity = 0;
+  }
+  $("relsub").textContent = `${N[M.best]}: chance that tomorrow's maximum reaches ${M.hot}°C, from its forecast and the size of its errors on ${M.val}. ` +
+    `Scored on the test years it is ${pct(1 - M.brier / M.brier_clim)} better than always quoting the average chance (Brier score ${M.brier.toFixed(3)} vs ${M.brier_clim.toFixed(3)}). ` +
+    `It sorts days in the same order as the forecast itself, so it does not change which days get an alert; it says how sure the alert is.`;
 })();
 
 // ---------- scatter, one model at a time
