@@ -459,7 +459,7 @@ The older person can also press **I'm OK** without being asked. That counts as a
 
 ## B.2 Running the demo
 
-Open `demo/index.html` in a browser. Both screens appear side by side (on a phone, switch between them with the tabs at the top). The demo strip at the top has:
+Open `demo/index.html` in a browser. Both screens appear side by side (on a phone, switch between them with the tabs at the top). The demo tools (sample-data buttons, and the **Chats** tab for the message bot on phones) fold away behind the **Demo tools** button. They start open on wide screens and closed on phones, and the choice is saved per device. They are for presenting and testing only; a real release removes them. The demo strip has:
 
 - **Make today very hot**: uses a sample 34.6°C day so the heat advice and automatic check-ins show in winter.
 - **Trigger automatic check-in**: runs a hot-day check-in now instead of waiting for 10:00.
@@ -595,7 +595,7 @@ The demo is an installable web app, so it can sit on a phone's home screen and o
 
 1. Open **https://eshaha-r.github.io/Hylas/demo/** on the phone.
 2. iPhone: open it in **Safari**, tap **Share**, then **Add to Home Screen**. Android: in **Chrome**, tap the **⋮** menu, then **Add to Home screen** or **Install app**.
-3. Open **Hylas** from the home screen. The tabs at the top switch between **Family**, **Home screen** and **Chats** (the bot).
+3. Open **Hylas** from the home screen. The tabs at the top switch between **Family** and **Home screen**; **Chats** (the bot preview) also appears when **Demo tools** is open.
 
 Install it once, from `demo/`. The family app, the home screen and the bot then share one storage and stay in sync. On an iPhone, an app on the home screen keeps its own storage, separate from Safari, so the sample family has to be set up again inside it.
 
@@ -669,3 +669,4 @@ Still to do: live push instead of 3-second polling, real sign-in instead of a sh
 - Made the demo installable on a phone (manifest, icons, offline service worker) with Family / Home screen / Chats tabs on small screens (B.10).
 - Added a Light / Dark / Auto theme button to the family app, with Light as the default (B.8). Before this the app always followed the phone, so a phone in dark mode always showed it dark.
 - Linked phones through Supabase with a family code: `supabase/setup.sql`, `demo/sync.js`, a Link phones card in Family and a join option in setup (B.11). Privacy text updated to say what is stored online.
+- Demo tools fold away behind one button (closed by default on phones); the Today tab now starts with the check-in and goes straight to the forecast, with the two small tiles replaced by one line on hot days. The home screen drawing no longer grows behind the text on tall phones.

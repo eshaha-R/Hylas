@@ -54,6 +54,10 @@ svg{display:block}
 .brand{display:flex;align-items:center;gap:12px}
 .brand b{font-size:1.25rem;letter-spacing:-.01em}
 .brand small{display:block;color:var(--mute);font-size:.85rem}
+/* Demo tools (sample data buttons, the Chats preview) fold away; open by default on wide screens only. */
+.demotog{margin-left:auto;padding:7px 12px;border:1px dashed var(--mute);border-radius:999px;background:transparent;font-size:.8rem;color:var(--ink2);cursor:pointer}
+.demotog[aria-expanded=true]{border-style:solid;background:var(--ink);color:var(--card)}
+body:not(.demoon) .demo,body:not(.demoon) .switch a{display:none}
 .demo{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
 .demo span{font-size:.8rem;color:var(--mute);margin-right:2px}
 .demo button{padding:8px 14px;border:0;border-radius:999px;background:var(--card);font-size:.82rem;cursor:pointer;box-shadow:var(--soft)}
@@ -75,7 +79,8 @@ svg{display:block}
 .tablet .screen{border-radius:22px;background:var(--card);scrollbar-width:thin}
 @media (max-width:1020px){.stage{grid-template-columns:minmax(0,520px);gap:0}.switch{display:flex;max-width:520px;margin-inline:auto}
   .device[hidden-mobile]{display:none}.device>.cap{display:none}}
-@media (max-width:560px){.demo{flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none;padding-bottom:4px}.demo>*{flex:none}.demo span{display:none}
+@media (max-width:560px){.masthead{margin-bottom:12px;flex-wrap:wrap;gap:10px}.brand small{display:none}.brand svg{width:32px;height:32px}.brand b{font-size:1.05rem}
+  .demo{flex-basis:100%;flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none;padding-bottom:4px}.demo>*{flex:none}.demo span{display:none}
   .masthead{margin-bottom:12px}}
 @media (max-width:560px){.frame{padding:0;background:none;box-shadow:none;border-radius:0}
   .screen{height:auto;overflow:visible;border-radius:22px;box-shadow:var(--soft)}
@@ -130,7 +135,7 @@ body.single .notch,body.single .cap{display:none}
 #status.bad .btn.call{background:#fff;color:var(--danger)}
 #checkNow{width:100%;min-height:58px;font-size:1.08rem;border-radius:18px}
 #checkNow:disabled{opacity:.45;cursor:not-allowed}
-.tiles{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.nextline{margin:-4px 0 0;text-align:center;font-size:.88rem;color:var(--mute)}
 .tile{background:var(--card);border-radius:20px;padding:12px 14px;box-shadow:var(--soft)}
 .tile span{display:block;font-size:.78rem;color:var(--mute)}
 .tile b{display:block;font-size:1.45rem;line-height:1.2;font-variant-numeric:tabular-nums}
@@ -319,6 +324,7 @@ html.dark .msg.rem{background:#13263b;color:#dbe9fb}
       </svg>
       <div><b>Hylas HomeHeat</b><small>Home heat alerts for older people · Prototype</small></div>
     </div>
+    <button class="demotog" id="demoTog" type="button" aria-expanded="false" aria-controls="demo">Demo tools</button>
     <div class="demo" id="demo">
       <span>Demo</span>
       <button id="dSkip">Sample family</button>
@@ -357,11 +363,8 @@ html.dark .msg.rem{background:#13263b;color:#dbe9fb}
             <!-- TODAY -->
             <div class="pane" data-pane="today">
               <div id="status" aria-live="assertive"></div>
-              <div class="tiles">
-                <div class="tile"><span data-t="tLast">Last check-in</span><b id="tLast">–</b></div>
-                <div class="tile"><span data-t="tNext">Next automatic check-in</span><b id="tNext">–</b></div>
-              </div>
               <button class="btn solid" id="checkNow"></button>
+              <p class="nextline" id="nextLine" hidden></p>
 
               <div class="wx none" id="heatCard">
                 <div class="wxhead"><span id="wxScene"></span>
@@ -552,7 +555,7 @@ const T = {
     r_grandchild: "Grandchild", r_helper: "Helper", r_other: "Family member", role: "Role", you: "You",
     hHeat: "Home heat forecast", accTitle: "How accurate is the forecast?", fcInfo: "About this forecast", more: "Show all {k}", less: "Show less",
     accPick: "Replay one of the hottest test days", hToday: "Today",
-    tLast: "Last check-in", tNext: "Next auto check-in", notToday: "Not today", slotsOff: "Off",
+    nextAuto: "Hylas will ask again at {t}", notToday: "Not today", slotsOff: "Off",
     sCare: "The person we look after", sChecks: "Check-ins and reminders", sHome: "About the home", sAlerts: "Alerts on this phone", sPrivacy: "Privacy",
     setName: "Name", setPhone: "Their phone number", setBackup: "Backup contact, e.g. a neighbour",
     phEg: "e.g. +852 …", phOpt: "optional", setWindow: "Alert the family if no reply within",
@@ -664,7 +667,7 @@ const T = {
     r_grandchild: "孫", r_helper: "家傭", r_other: "家人", role: "身份", you: "你",
     hHeat: "家居高溫預報", accTitle: "預報有多準確？", fcInfo: "關於這個預報", more: "顯示全部 {k} 項", less: "收起",
     accPick: "重溫測試期內最熱的日子", hToday: "今日記錄",
-    tLast: "最近一次報平安", tNext: "下次自動問安", notToday: "今天沒有", slotsOff: "已關閉",
+    nextAuto: "Hylas 會在 {t} 再問安", notToday: "今天沒有", slotsOff: "已關閉",
     sCare: "我們照顧的人", sChecks: "問安及提示", sHome: "家居資料", sAlerts: "此手機的提示", sPrivacy: "私隱",
     setName: "名字", setPhone: "對方電話號碼", setBackup: "後備聯絡人（例如鄰居）",
     phEg: "例如 +852 …", phOpt: "可不填", setWindow: "如在以下時間內沒有回覆，就通知家人",
@@ -1066,9 +1069,9 @@ function renderFamily() {
   st.className = cls; if (st.dataset.h !== h) { st.innerHTML = h; st.dataset.h = h; }
   if (!r || r.status === "ok" || r.status === "waiting") { if (titleTimer) stopTitle(); }
 
-  $("tLast").textContent = S.lastOk && dayKey(S.lastOk) === dayKey() ? hm(S.lastOk) : "–";
-  const next = !slotList().length ? t("slotsOff") : hotToday() ? (slotList().find(s => at(s) > now && !(S.slotsDone[dayKey()] || []).includes(s)) || t("notToday")) : t("notToday");
-  $("tNext").textContent = next; $("tNext").className = /^\d/.test(next) ? "" : "small";
+  // Only on hot days: when Hylas will next ask by itself. On other days there is nothing to say.
+  const next = hotToday() && slotList().find(s => at(s) > now && !(S.slotsDone[dayKey()] || []).includes(s));
+  $("nextLine").hidden = !next; if (next) $("nextLine").textContent = t("nextAuto", {t: next});
 
   const waiting = r && r.status === "waiting";
   $("checkNow").disabled = waiting;
@@ -1501,6 +1504,12 @@ function sampleFamily() {
   S.careRole = "mum"; S.profile = {floor: "top", facing: "w", ac: "rare", alone: "yes"};
   S.consent = {at: Date.now()}; P.me = "m1"; savePrefs(); log("lSetup", null, "ok"); tab = "today"; save(); fillSettings();
 }
+function applyDemo() {
+  const on = P.demo ?? innerWidth > 560;
+  document.body.classList.toggle("demoon", on); $("demoTog").setAttribute("aria-expanded", on);
+}
+$("demoTog").addEventListener("click", () => { P.demo = !(P.demo ?? innerWidth > 560); savePrefs(); applyDemo(); });
+applyDemo();
 $("dSkip").addEventListener("click", sampleFamily);
 $("dHot").addEventListener("click", () => { S.heatOverride = "hot"; S.slotsDone = {}; log("lDemoHot"); save(); });
 $("dCool").addEventListener("click", () => { S.heatOverride = "mild"; S.reminder = null; log("lDemoCool"); save(); });
