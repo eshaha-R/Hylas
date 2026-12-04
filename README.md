@@ -66,6 +66,7 @@ Hylas/
 ├── requirements.txt   Python dependencies
 ├── fetch_data.py      optional: downloads HKO station files into data/stations/, used only with USE_STATIONS = True (4.2)
 ├── fetch_forecasts.py downloads HKO's past 9-day forecasts into data/forecasts/ (4.7); used by default when present
+├── fetch_gfs.py       downloads NOAA GFS forecasts of tomorrow's maximum at HKO into data/forecasts/ (4.8); being tested, not read by the pipeline yet
 ├── index.html         demo page (see Section 12 on its location)
 └── Demo/              demo folder (capital D; see Section 12)
 ```
@@ -207,6 +208,10 @@ The archive only serves days up to yesterday (Hong Kong time). The script theref
 
 Downloaded on 3 December 2026: 2,725 issue days from 2018-12-07, 24,525 rows. 2019 has gaps (181 of 365 days). Every day from 2020 to 2026-12-02 has a forecast for the next day except 10 in October and November 2026 (7 of them in the test period); the archive itself is missing those days. The bulletin kept is normally the 16:30 one; on about 1 day in 6 a later update (around 18:00, 19:00 or 23:20) is the last of the day and is used instead. Either way it is issued before the day being forecast.
 
+
+### 4.8 NOAA GFS forecasts (archive)
+
+`python fetch_gfs.py` downloads, for each day from 2021-01-01, the US weather service's global model (GFS, 0.25°) forecast of tomorrow's maximum at HKO headquarters, from NOAA's open archive on AWS (`noaa-gfs-bdp-pds`, public domain, no key). It reads the 00 UTC run (08:00 HKT, published around 12:00 HKT, before HKO's 16:30 bulletin) and the 2 m maximum temperature over 08:00 to 20:00 HKT the next day, fetching only those two fields and interpolating between the 4 surrounding grid points. Output: `data/forecasts/GFS_DAY1_TMAX.csv` (`issue_date`, `forecast_date`, `gfs_tmax`), not committed. About 25 minutes the first time; reruns add new days only. Being tested as a second independent forecast to combine with HKO's; the pipeline does not read it yet.
 ---
 
 ## 5. Pipeline, step by step
