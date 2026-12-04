@@ -525,6 +525,23 @@ The alert level is **chosen on the validation years** (2021 to 2023), separately
 
 Chosen now: HKO + GFS 31.9°C (live), ours + HKO 32.0, HKO alone 31.1, GFS alone 31.6, averaged network 31.7, blend 31.7, boosting 31.6, single network 31.9, Ridge 31.6, persistence 31.6. On the test years HKO + GFS at 31.9°C catches 131 of 142 very hot days (92%) with 102 false alarms (44% of alerts).
 
+### 8.2 Why there are so many false alarms (December 2026)
+
+Live model (HKO + GFS) on the test years 2024 to 2026, alert at 31.9 °C: 131 very hot days caught, 11 missed, 102 false alarms.
+
+- **Most false alarms are near misses.** Actual maximum at HKO on the 102 days: 59 reached 32 to 33 °C, 30 reached 31 to 32 °C, 13 stayed below 31 °C.
+- **A sharp line with about 1 °C of uncertainty.** Typical error is about ±1.1 °C, and in summer many days are between 31 and 34 °C. A forecast of 32 °C is about a 1 in 5 chance of 33 °C, so catching most very hot days means alerting on many days that end at 32.x °C. The forecasts are not biased for a given forecast value (−0.15 to +0.19 °C). Very hot days come out about 0.6 to 0.8 °C low because the hottest days are the hardest to see coming, which is why the alert level sits below 33 °C.
+- **The level is a trade-off, not a mistake.** With the same forecasts: alert at 32.5 °C → 28 missed, about 49 false alarms; at 33.0 °C → 55 missed, about 27 false alarms. With a miss counted as 3 false alarms (`MISS_COST`), 31.9 °C is the best level on the validation years.
+- **Accuracy helps, but slowly.** Illustration on the test days, with each error scaled down and the best level chosen on the same days: at today's error, about 19 missed and 70 false alarms; with errors cut by a quarter, 12 and 53; with errors halved (far beyond any weather service), 5 and 53. A yes/no line at 33 °C with any forecast error leaves dozens of false alarms per 3 summers.
+- **Many "false" days are hot spells, not isolated mistakes.** 55 false alarms are the day before or after a very hot day. Of 48 alert episodes (runs of consecutive alert days), 31 included a very hot day; 71 false-alarm days fall inside those. Only 17 episodes had no very hot day at all.
+- **Many were very hot where people live.** On 86 of the 97 false-alarm days with station data, at least one other HKO station reached 33 °C (Ta Kwu Ling on 70, Lau Fau Shan 65, Sha Tin 40), against 78 of the 790 days with no alert. The count of false alarms depends on judging everything at one urban station.
+
+What would reduce them, in order of effect:
+1. Score and alert per client district (nearest station) and per heat episode, not per day at HKO headquarters.
+2. Two levels: a "watch" from the chance of a very hot day, and an "alert" only when it is high.
+3. Indoor sensor readings, which is what matters for the person (roadmap 6).
+4. More forecast accuracy (ECMWF, 7.13); this helps least.
+
 ### 8.1 Chance of a very hot day
 
 Alongside the yes/no alert, the pipeline gives a chance that tomorrow reaches 33°C (`chance`, `chance_model`). On the validation years the live model's errors (actual minus predicted) have a bias of 0.00°C and a spread (standard deviation) of 1.13°C (each year predicted from weights fitted on the other two). Treating tomorrow's error as normal with that bias and spread gives the chance: a forecast of 31.0°C is about a 4% chance, 32.0°C about 19%, 33.0°C about 50%. (Our network alone: bias +0.15, spread 1.65°C.)
