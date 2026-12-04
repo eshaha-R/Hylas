@@ -68,7 +68,11 @@ def tmax_at_hko(day, step):
 
 
 def one(day):
-    vals = [tmax_at_hko(day, s) for s in STEPS]
+    try:
+        vals = [tmax_at_hko(day, s) for s in STEPS]
+    except Exception as e:  # a damaged or unusual file: skip the day, a rerun tries it again
+        print(f"  {day}: skipped ({type(e).__name__})")
+        return None
     if any(v is None for v in vals):
         return None
     return dict(issue_date=str(day), forecast_date=str(day + timedelta(days=1)), gfs_tmax=round(max(vals), 2))
