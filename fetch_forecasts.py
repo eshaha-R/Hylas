@@ -3,16 +3,21 @@ Run: python fetch_forecasts.py        (safe to rerun: days already saved are ski
 
 Writes data/forecasts/HKO_9DAY_FORECAST_ARCHIVE.csv with one row per (issue_time, forecast_date):
 issue_time, forecast_date, max_temp, min_temp, max_rh, min_rh, psr, weather.
+The archive only holds days up to yesterday (Hong Kong time), so today's newest bulletin is also read from HKO's
+live API (data.weather.gov.hk, dataType=fnd) into HKO_9DAY_FORECAST_LATEST.csv, same columns, replaced on every run.
 For each day it keeps the last bulletin archived that day (normally HKO's 16:30 update), so a forecast for
 tomorrow is one that was really available the evening before. README Part A, 4.7.
 
 The archive holds the old feed (SeveralDaysWeatherForecast.xml) from 2018-12-07 to 2021-04-13 and the
 current feed (SeveralDaysWeatherForecast_v2.xml) from 2021-04-13; both have the same text layout."""
 import csv, html, json, re, sys, time, urllib.parse, urllib.request
-from datetime import date, datetime, timedelta
+from datetime import date, datetime, timedelta, timezone
 from pathlib import Path
 
 OUT = Path(__file__).parent / "data" / "forecasts" / "HKO_9DAY_FORECAST_ARCHIVE.csv"
+LATEST = OUT.with_name("HKO_9DAY_FORECAST_LATEST.csv")
+LIVE = "https://data.weather.gov.hk/weatherAPI/opendata/weather.php?dataType=fnd&lang=en"
+HKT = timezone(timedelta(hours=8))
 API = "https://api.data.gov.hk/v1/historical-archive/"
 FEEDS = [("https://rss.weather.gov.hk/rss/SeveralDaysWeatherForecast.xml", date(2018, 12, 7), date(2021, 4, 12)),
          ("https://rss.weather.gov.hk/rss/SeveralDaysWeatherForecast_v2.xml", date(2021, 4, 13), None)]
@@ -70,6 +75,17 @@ def parse(text):
     return issued, rows
 
 
+def latest():
+    """Today's newest 9-day forecast from HKO's live API."""
+    with urllib.request.urlopen(LIVE, timeout=60) as r:
+        d = json.load(r)
+    issued = datetime.fromisoformat(d["updateTime"]).astimezone(HKT)
+    return [dict(issue_time=f"{issued:%Y-%m-%d %H:%M}", forecast_date=f"{f['forecastDate'][:4]}-{f['forecastDate'][4:6]}-{f['forecastDate'][6:]}",
+                 max_temp=f["forecastMaxtemp"]["value"], min_temp=f["forecastMintemp"]["value"], max_rh=f["forecastMaxrh"]["value"],
+                 min_rh=f["forecastMinrh"]["value"], psr=f.get("PSR", ""), weather=f.get("forecastWeather", ""))
+            for f in d["weatherForecast"]]
+
+
 def main():
     OUT.parent.mkdir(parents=True, exist_ok=True)
     done = set()
@@ -82,7 +98,7 @@ def main():
         if new:
             w.writeheader()
         for feed, start, end in FEEDS:
-            end = end or date.today()
+            end = end or datetime.now(HKT).date() - timedelta(days=1)  # the archive refuses later end dates
             last = versions(feed, start, end)
             print(f"{feed.rsplit('/', 1)[1]}: {len(last)} days archived")
             for i, (day, ts) in enumerate(sorted(last.items())):
@@ -95,6 +111,10 @@ def main():
                     print(f"  {day}: {len(rows)} days forecast")
                 time.sleep(0.2)  # be gentle with the archive
     print(f"wrote {OUT}")
+    rows = latest()
+    with LATEST.open("w", newline="") as f:
+        w = csv.DictWriter(f, FIELDS); w.writeheader(); w.writerows(rows)
+    print(f"wrote {LATEST}: bulletin of {rows[0]['issue_time']} HKT")
 
 
 if __name__ == "__main__":

@@ -5,7 +5,7 @@ import numpy as np, pandas as pd
 
 SHOWN = ["combo", "hko", "boost", "ann5", "blend", "persistence"]  # models drawn in the charts, if present (the others are in the table only)
 ML = ["combo", "hko", "boost", "ann5", "blend"]  # compared head to head; combo and hko only when HKO's forecast archive exists
-NAMES = {"combo": "Ours + HKO forecast", "hko": "HKO's own forecast",
+NAMES = {"combo": "Ours + HKO forecast", "hko": "HKO's own forecast", "hko_cal": "HKO forecast, corrected",
          "boost": "Boosting (decision trees)", "ann5": "Neural network (5 starts averaged)", "blend": "Boosting + network average",
          "ann": "Neural network (single start)", "rf": "Random forest", "persistence": "Tomorrow = today", "ridge": "Ridge"}
 
@@ -477,8 +477,8 @@ drawScatter();
 (function () {
   const cols = [["alert_at", "Alert level °C", 1], ["mae", "Avg error °C", 2], ["rmse", "RMSE °C", 2], ["skill", "Skill", "%"], ["mae_may_oct", "Avg error May–Oct", 2],
     ["recall", "Hit rate", "%"], ["false", "False alarm ratio", "%"], ["csi", "CSI", 2], ["hits", "Caught", 0], ["misses", "Missed", 0], ["false_alarms", "False alarms", 0]];
-  const order = ["combo", "hko", "blend", "ann5", "boost", "ann", "rf", "ridge", "persistence", "boost_default", "ann_default", "rf_default"];
-  const name = n => n.endsWith("_default") ? N[n.replace("_default", "")] + ", before tuning" : N[n] + (["persistence", "hko", "combo"].includes(n) ? "" : ", tuned");
+  const order = ["combo", "hko", "hko_cal", "blend", "ann5", "boost", "ann", "rf", "ridge", "persistence", "boost_default", "ann_default", "rf_default"];
+  const name = n => n.endsWith("_default") ? N[n.replace("_default", "")] + ", before tuning" : N[n] + (["persistence", "hko", "hko_cal", "combo"].includes(n) ? "" : ", tuned");
   let h = "<table><thead><tr><th>Model</th>" + cols.map(c => `<th>${c[1]}</th>`).join("") + "</tr></thead><tbody>";
   for (const n of order) { const r = D.metrics[n]; if (!r) continue;
     h += `<tr><td>${name(n)}${n === M.best ? " ✓" : ""}</td>` + cols.map(([k, , d]) => `<td>${d === "%" ? pct(r[k]) : (+r[k]).toFixed(d)}</td>`).join("") + "</tr>"; }

@@ -201,7 +201,9 @@ Variables begin in different years. The training window starts when the **latest
 
 `python fetch_forecasts.py` downloads HKO's 9-day forecasts as issued from data.gov.hk's Historical Archive API (`api.data.gov.hk`, free, no key) into `data/forecasts/HKO_9DAY_FORECAST_ARCHIVE.csv` (not committed). Columns: `issue_time`, `forecast_date`, `max_temp`, `min_temp`, `max_rh`, `min_rh`, `psr`, `weather`; whole degrees, as HKO publishes them. One bulletin per day: the last one archived that day, so a forecast for tomorrow is one that was available the evening before.
 
-Coverage: the old feed (`SeveralDaysWeatherForecast.xml`) from 2018-12-07 to 2021-04-13 (674 days archived, so some gaps), then the current feed (`SeveralDaysWeatherForecast_v2.xml`). Nothing earlier is archived, so the forecast cannot be used in the 1992 to 2020 training years; it is used as a second step fitted on the validation years (7.11). `pipeline.py` reads it when the file exists and `USE_HKO_FORECAST = True` (the default). Rerunning the script skips days already saved.
+Coverage: the old feed (`SeveralDaysWeatherForecast.xml`) from 2018-12-07 to 2021-04-13 (674 days archived, so some gaps), then the current feed (`SeveralDaysWeatherForecast_v2.xml`). Nothing earlier is archived, so the forecast cannot be used in the 1992 to 2020 training years; it is used as a second step fitted on the validation years (7.11). `pipeline.py` reads it when the file exists and `USE_HKO_FORECAST = True` (the default). Rerunning the script skips days already saved and takes about 4 minutes.
+
+The archive only serves days up to yesterday (Hong Kong time). The script therefore also saves today's newest bulletin from HKO's live API (`data.weather.gov.hk`, `weather.php?dataType=fnd`) as `data/forecasts/HKO_9DAY_FORECAST_LATEST.csv`, with the same columns, replaced on every run. `pipeline.py` reads both files (`read_forecasts`). Run late in the afternoon: before HKO's 16:30 update, the live bulletin is the 11:30 one, slightly less accurate than the last-of-day bulletins the corrections were fitted on. Once that day is archived (next run), its last bulletin is used instead, because the pipeline keeps the latest bulletin of each day.
 
 Downloaded on 3 December 2026: 2,725 issue days from 2018-12-07, 24,525 rows. 2019 has gaps (181 of 365 days). Every day from 2020 to 2026-12-02 has a forecast for the next day except 10 in October and November 2026 (7 of them in the test period); the archive itself is missing those days. The bulletin kept is normally the 16:30 one; on about 1 day in 6 a later update (around 18:00, 19:00 or 23:20) is the last of the day and is used instead. Either way it is issued before the day being forecast.
 
@@ -217,6 +219,7 @@ Functions in `pipeline.py`, in the order `main()` uses them:
 4. **Select** (`run`, `table`, `hko_forecast`, `combine`). Score the tuned models and persistence on the validation years. The best of our models (`core`, lowest validation MAE) is then combined with HKO's own forecast (7.11): weights fitted on the validation years, scored with each validation year predicted from weights fitted on the other two. The lowest validation MAE among `LIVE_CANDIDATES` and the combination wins, then each model's alert level and chance margin are chosen on the same years (Section 8). Our models' validation scores are slightly optimistic because tuning used the same years.
 5. **Test** (`run`, `apply_combine`, `table`). Refit on 1992-07 to 2023, apply the combination weights from step 4, and score everything on 2024-01-01 to the end of the data. Reported once; nothing is chosen on these numbers. Also prints the untuned (`DEFAULTS`) test error for comparison, and a sweep of alert thresholds on the test years, for information only.
 6. **Forecast.** Refit our best model on all data, predict the day after the last date, add the normal back, combine it with HKO's forecast issued on the last date, and compare to the combination's alert level. If HKO's forecast for that day is missing, our model alone is used, with its own alert level and margin.
+   **If HKO has issued a bulletin after our last observation** (usual: the daily observation files arrive about once a month), the forecast for tomorrow comes instead from HKO's newest bulletin, corrected (`hko_cal`, 7.12), so the forecast is always for the day after HKO's latest bulletin. The 9-day outlook (`outlook`, 7.12) is written either way.
 7. **Export.** Write `demo/forecast.js` and `reports/model_report.html` (`report.py`).
 
 ---
@@ -432,7 +435,29 @@ Also tested on validation and not adopted: adding HKO's forecast minimum and hum
 
 What this means for the product: on next-day outdoor maximum, HKO is hard to beat and we should not claim to. Our forecast adds value as a small correction and, more importantly, as the base for what HKO does not forecast: a chance of a very hot day, indoor heat in a client's home (roadmap item 6) and personal risk (item 7).
 
-**Live use.** `fetch_forecasts.py` must be rerun before the pipeline so the archive includes the day the forecast is made from. If HKO's forecast for that day is missing, the pipeline falls back to our network alone, with its own alert level and margin (`model` in `forecast.js` then says `ann5`). Check HKO's terms before any commercial use of the forecast. **[unverified: data.gov.hk terms of use for commercial redistribution of HKO forecasts]**
+**Live use.** HKO's daily observation files arrive about once a month (on 4 December 2026 they ended on 31 October), so our network's inputs are usually weeks old. Day to day, the live forecast therefore uses HKO's newest bulletin, corrected (7.12): 0.914 °C test error against 0.905 for ours + HKO, with 5 fewer very hot days missed and 29 more false alarms. Ours + HKO is used only when our observations reach the bulletin's day. Run `python fetch_forecasts.py` before `python pipeline.py`. If no HKO forecast exists for the day, the pipeline falls back to our network alone, with its own alert level and margin (`model` in `forecast.js` then says `ann5`).
+
+Terms: data.gov.hk allows redistribution, including commercial, with acknowledgement of the Government, the data provider and data.gov.hk ([terms](https://data.gov.hk/en/terms-and-conditions)). HKO's own conditions for commercial use of its publications require prior written authorisation ([HKO](https://www.hko.gov.hk/en/publica/commercialuse.htm)). **[unverified: which of the two applies to the 9-day forecast feed; ask HKO (mailbox@hko.gov.hk) before selling the service]**
+
+### 7.12 Daily forecast and 9-day outlook from HKO's bulletin
+
+For each lead time (forecast issued 1 to 9 days before the day), HKO's maximum is corrected by a straight line fitted on 2021 to 2023 (`outlook`): two numbers per lead, fitted on about 1,100 days, so there is little room to overfit. The alert level and chance margin per lead come from validation predictions where each year uses the line fitted on the other two. Test 2024 to 2026 (142 very hot days):
+
+| Days ahead | Correction | Test MAE °C, HKO as published → corrected | Alert level °C | Caught / missed / false alarms |
+|---|---|---|---|---|
+| 1 | 0.98 × HKO + 0.62 | 0.929 → 0.914 | 32.0 | 134 / 8 / 135 |
+| 2 | 0.98 × HKO + 0.61 | 1.038 → 1.028 | 32.0 | 129 / 13 / 133 |
+| 3 | 0.99 × HKO + 0.61 | 1.127 → 1.120 | 32.1 | 127 / 15 / 127 |
+| 4 | 0.99 × HKO + 0.68 | 1.191 → 1.187 | 31.2 | 134 / 8 / 230 |
+| 5 | 0.98 × HKO + 0.81 | 1.258 → 1.249 | 31.2 | 135 / 7 / 224 |
+| 6 | 0.98 × HKO + 0.84 | 1.328 → 1.317 | 31.2 | 134 / 8 / 234 |
+| 7 | 0.98 × HKO + 0.92 | 1.434 → 1.419 | 31.3 | 136 / 6 / 232 |
+| 8 | 0.98 × HKO + 0.88 | 1.546 → 1.519 | 31.3 | 135 / 7 / 238 |
+| 9 | 0.97 × HKO + 1.12 | 1.671 → 1.640 | 31.2 | 136 / 6 / 251 |
+
+The correction mainly adds 0.6 to 1.1 °C, because HKO's forecasts run slightly low on hot days. It lowers the error a little but changes no alert: HKO forecasts in whole degrees and the line keeps their order. HKO's 3-day-ahead forecast (1.12 °C) is more accurate than our network's next-day one (1.27). From 4 days ahead, catching 85% of very hot days needs an alert from about 31 °C, with about 230 false alarms in 3 years, so days 4 to 9 are a heads-up rather than an alert.
+
+**Also tried, not adopted (December 2026).** Added to ours + HKO and scored the same way: HKO's previous-day forecast for the same day, HKO's chance of rain (`psr`), separate summer weights, an extra lift when HKO forecasts above 31 °C, and today's observed maximum. Test MAE changed by at most 0.007 °C and, at the same number of missed very hot days on validation, false alarms moved by a few days either way: within chance on 3 summers. About a third of the days with errors of 2 °C or more have HKO's chance of rain at medium or higher. Better accuracy now needs new information (14, item 5), not more tuning.
 
 ---
 
@@ -479,27 +504,32 @@ The file sets `window.FORECAST` (one line of JSON). Fields as written today:
 ```js
 // Generated by pipeline.py. Do not edit by hand.
 window.FORECAST = {
-  asof: "2026-10-31",        // last day of observed data
-  target: "2026-11-01",      // the day being forecast
-  pred: 28.2,                // predicted maximum temperature, °C (the live model's)
+  asof: "2026-12-04",        // day the forecast was made from: HKO's newest bulletin, or our last observation
+  target: "2026-12-05",      // the day being forecast
+  obs_to: "2026-10-31",      // last day of observed data
+  hko_issued: "2026-12-04",  // day of HKO's newest bulletin (null without the archive)
+  pred: 27.1,                // predicted maximum temperature, °C (the live model's)
   alert_at: 32.0,            // alert level chosen on the validation years (Section 8)
   very_hot_at: 33.0,         // very hot day threshold
   alert: false,              // pred >= alert_at
   target_hit_rate: 0.85,     // TARGET_HIT_RATE used to choose alert_at
   chance_very_hot: 0.0,      // chance that target reaches very_hot_at (Section 8.1)
-  chance_brier: 0.052, chance_skill: 0.561,   // test-year Brier score of that chance, and skill vs the base rate
-  model: "combo",            // live model: "combo" (ours + HKO), or core alone if HKO's forecast is missing
+  chance_brier: 0.053, chance_skill: 0.554,   // test-year Brier score of that chance, and skill vs the base rate
+  model: "hko_cal",          // live model: "hko_cal" (HKO's newest bulletin, corrected, 7.12) when HKO is ahead of our
+                             // observations; "combo" (ours + HKO, 7.11) when they reach the bulletin's day; core if no HKO forecast
   core: "ann5",              // our best model alone, chosen on the validation years
   params: { hidden_layer_sizes: [64, 32], alpha: 1.0, max_iter: 200 },  // core's tuned settings
   ours: 28.7,                // core's forecast for target
-  hko_forecast: 28.0,        // HKO's forecast for target, issued on asof (null if missing)
+  hko_forecast: 27,          // HKO's forecast for target, issued on asof (null if missing)
   combine: { ours: 0.127, hko: 0.863, intercept: 0.385 },  // combo weights (null without the archive), 7.11
   test_from: "2024-01-01", test_to: "2026-10-30",   // test period (dates of the "today" side)
   persistence_mae: 1.602,    // baseline on the same test days
-  mae: 0.905, rmse: 1.151, skill: 0.435, mae_may_oct: 0.885,   // test metrics of the model chosen on validation
-  recall: 0.908, false: 0.451, csi: 0.52,                     // hit rate, false alarm ratio, CSI at alert_at
-  hits: 129, false_alarms: 106, misses: 13, correct_neg: 786, hot_days: 142,
-  replay: [{ d: "2024-01-02", p: 20.1, a: 20.5, c: 0, al: 0 }, ...]  // every test day: date forecast, predicted, actual, chance of very hot, alert (1/0)
+  mae: 0.914, rmse: 1.162, skill: 0.429, mae_may_oct: 0.896,   // test metrics of the live model (model above)
+  recall: 0.944, false: 0.502, csi: 0.484,                    // hit rate, false alarm ratio, CSI at alert_at
+  hits: 134, false_alarms: 135, misses: 8, correct_neg: 757, hot_days: 142,
+  replay: [{ d: "2024-01-02", p: 20.6, a: 20.5, c: 0, al: 0 }, ...], // every test day of the live model: date forecast, predicted, actual, chance of very hot, alert (1/0)
+  outlook: [{ d: "2026-12-05", lead: 1, hko: 27, p: 27.1, c: 0, al: 0, alert_at: 32.0,  // HKO's newest 9-day forecast, corrected
+              mae: 0.914, hits: 134, misses: 8, false_alarms: 135 }, ...]           // per lead (7.12); [] without the archive
 };
 ```
 
@@ -528,7 +558,7 @@ Design rules for the demo:
 ## 11. Known limits
 
 - **Depends on HKO's forecast.** Most of the live forecast's accuracy comes from HKO's own forecast (7.11). Without it (archive not downloaded or a day missing) the pipeline falls back to our network, which is about 0.37 °C less accurate.
-- **Not live.** The daily files update roughly monthly, so the "latest" forecast is for the day after the last data date, which can be weeks ago.
+- **Our observations are not live.** HKO's daily files update roughly monthly. The forecast for tomorrow is current only because it comes from HKO's newest bulletin (7.12), which needs `python fetch_forecasts.py` before each run. Our network then contributes nothing to it; it does when the observations catch up.
 - **Tuning reuses the validation years.** Settings and model are both chosen on 2021 to 2023, so validation scores are optimistic; test scores are not.
 - **Warming trend is a straight line.** It is extrapolated up to three years past the fitting period; an unusually hot or cool run of years will bend it. Refit (rerun the pipeline) when new data arrives.
 - **Test scores are from one period.** The model is chosen on 2021 to 2023 and tested once on 2024 onwards, so the test numbers are honest, but three years of summers is still a small sample of very hot days.
@@ -575,9 +605,9 @@ Ordered by what most helps the January 2027 mid-term review. Items 1 to 4 are sm
 1. **Fix the repository inconsistencies** in Section 12.
 2. ~~**Clean evaluation:** add a validation split for model selection, and print hit rate, false alarm ratio and the contingency counts alongside MAE.~~ Done.
 3. **Hot nights:** add a second target for next-day minimum temperature and flag nights of 28°C or above.
-4. **Multi-day lead:** forecast 2 to 3 days ahead, since a provider needs time to call or visit.
+4. **Multi-day lead:** forecast 2 to 3 days ahead, since a provider needs time to call or visit. Partly done: 9-day outlook from HKO's bulletin (7.12); the family app does not show it yet.
 5. **Live inputs:** replace the monthly files with HKO's open data API for current observations and HKO's own multi-day forecast as a feature. **[unverified: check the HKO Open Data API documentation for available endpoints and terms of use]**
-   - ~~HKO's past forecasts~~ Done: `fetch_forecasts.py` (4.7), archive from December 2018, combined with our model (7.11). Still to do: fetch the latest forecast and observations daily so the forecast is for tomorrow, not the day after the last monthly file. **[unverified: whether the terms of use allow commercial use]**
+   - ~~HKO's past forecasts~~ Done: `fetch_forecasts.py` (4.7), archive from December 2018, combined with our model (7.11). Today's bulletin is fetched from the live API (4.7), so the forecast is for tomorrow. Still to do: run fetch and pipeline automatically every day and put the result where the app can read it; real-time observations so our network can contribute day to day; a second weather-model forecast (for example ECMWF via Open-Meteo, whose archive of past forecasts appears to start in January 2024 and whose commercial use needs a paid plan) to average with HKO's. **[unverified: whether the terms of use allow commercial use]**
 6. **Indoor heat estimate:** model indoor temperature from outdoor forecast plus home characteristics (floor, orientation, insulation, air conditioning) and, where available, a cheap indoor sensor. AlphaEarth satellite embeddings (7.10) could describe each home's surroundings. This is the main product differentiator against outdoor-only alerts.
 7. **Personal risk:** combine indoor heat with simple personal factors (age, living alone, relevant conditions, medication) supplied by the provider, to rank who to contact first.
 8. **Delivery:** alerts via SMS, WhatsApp or a provider's dashboard, and a provider-facing API.
