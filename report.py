@@ -3,9 +3,9 @@ on the test years. Called by pipeline.py; the data is embedded as JSON and drawn
 import json
 import numpy as np, pandas as pd
 
-SHOWN = ["combo", "hko", "boost", "ann5", "blend", "persistence"]  # models drawn in the charts, if present (the others are in the table only)
-ML = ["combo", "hko", "boost", "ann5", "blend"]  # compared head to head; combo and hko only when HKO's forecast archive exists
-NAMES = {"combo": "Ours + HKO forecast", "hko": "HKO's own forecast", "hko_cal": "HKO forecast, corrected",
+SHOWN = ["hko_gfs", "combo", "hko", "boost", "ann5", "blend", "persistence"]  # models drawn in the charts, if present (the others are in the table only)
+ML = ["hko_gfs", "combo", "hko", "boost", "ann5", "blend"]  # compared head to head; combo and hko only when HKO's forecast archive exists
+NAMES = {"combo": "Ours + HKO forecast", "hko": "HKO's own forecast", "hko_cal": "HKO forecast, corrected", "hko_gfs": "HKO + GFS forecasts", "gfs_cal": "GFS forecast, corrected",
          "boost": "Boosting (decision trees)", "ann5": "Neural network (5 starts averaged)", "blend": "Boosting + network average",
          "ann": "Neural network (single start)", "rf": "Random forest", "persistence": "Tomorrow = today", "ridge": "Ridge"}
 
@@ -60,9 +60,9 @@ PAGE = r"""<!doctype html>
 <title>Hylas forecast models</title>
 <style>
 :root{color-scheme:light;--page:#f9f9f9;--surface:#fff;--ink:#191919;--ink2:#666;--grid:#e7e7e7;--axis:#c2c2c2;
---combo:#c2255c;--hko:#7048e8;--boost:#257de0;--ann5:#f47230;--blend:#00b894;--persistence:#9a9a9a;--actual:#191919;--ring:rgba(11,11,11,.10);--good:#006c10}
+--hko_gfs:#b07d00;--combo:#c2255c;--hko:#7048e8;--boost:#257de0;--ann5:#f47230;--blend:#00b894;--persistence:#9a9a9a;--actual:#191919;--ring:rgba(11,11,11,.10);--good:#006c10}
 @media (prefers-color-scheme:dark){:root{color-scheme:dark;--page:#0b0b0b;--surface:#191919;--ink:#efefef;--ink2:#9c9c9c;
---grid:#303030;--axis:#474747;--combo:#f06595;--hko:#9775fa;--boost:#338ced;--ann5:#e76624;--blend:#00a888;--persistence:#6e6e6e;--actual:#efefef;--ring:rgba(255,255,255,.10);--good:#53c556}}
+--grid:#303030;--axis:#474747;--hko_gfs:#e0aa1f;--combo:#f06595;--hko:#9775fa;--boost:#338ced;--ann5:#e76624;--blend:#00a888;--persistence:#6e6e6e;--actual:#efefef;--ring:rgba(255,255,255,.10);--good:#53c556}}
 *{box-sizing:border-box}
 body{margin:0;background:var(--page);color:var(--ink);font:15px/1.5 system-ui,-apple-system,"Segoe UI",sans-serif}
 main{max-width:980px;margin:0 auto;padding:28px 20px 60px}
@@ -234,7 +234,7 @@ function chips(id, label, items, selected, multi, onChange) {
 const B = D.metrics.boost, A = D.metrics.ann, P = D.metrics.persistence;
 $("intro").textContent = `Our models get the same inputs (${M.n_vars} HKO weather variables over the last 3 days), are trained on ${M.train}, ` +
   `tuned on ${M.val}, and tested once on ${fmtD(M.test_from)} to ${fmtD(M.test_to)}: ${M.n.toLocaleString()} days, ${M.hot_days} of them very hot (${M.hot}°C or more). ` +
-  `Each model's alert level is chosen on ${M.val}: the highest level that still caught ${pct(M.target_hit_rate)} of very hot days there (` +
+  `Each model's alert level is chosen on ${M.val}: the level with the fewest ${M.miss_cost} × missed very hot days + false alarms there (` +
   [...D.ml, "persistence"].map(n => `${N[n]} ${M.levels[n].toFixed(1)}°C`).join(", ") + `). The live forecast alerts at ${M.alert_at.toFixed(1)}°C.`;
 const rank = D.ml.slice().sort((a, b) => D.metrics[a].mae - D.metrics[b].mae);
 $("verdict").textContent = `Average error, best first: ` + rank.map(n => `${N[n]} ${D.metrics[n].mae.toFixed(3)}°C`).join(", ") +
@@ -254,6 +254,7 @@ $("verdict").textContent = `Average error, best first: ` + rank.map(n => `${N[n]
   $("cmp").innerHTML = h + "</tbody></table>";
   const s = D.spread;
   $("cmpnote").textContent = (D.ml.includes("combo") ? `${N.hko}: HKO's maximum for tomorrow as issued that day (its last bulletin, normally 16:30). ${N.combo}: a straight line through ${N[M.core]} and HKO's forecast, fitted on ${M.val}. ` : "") +
+    (D.ml.includes("hko_gfs") ? `${N.hko_gfs}: a straight line through HKO's forecast and the US weather service's GFS model forecast (08:00 HKT run), fitted on ${M.val}. ` : "") +
     `Bold = best of the models. ✓ = chosen for the live forecast (lower error on ${M.val}). ` +
     `A neural network starts from random weights; retrained from ${s.length} different random starts, its test error ranged ${s.map(x => x).sort()[0].toFixed(3)} to ${Math.max(...s).toFixed(3)}°C ` +
     `(boosting ${B.mae.toFixed(3)}°C). Averaging the ${s.length} starts gives ${D.metrics.ann5.mae.toFixed(3)}°C, steadier than any single start.`;
@@ -261,7 +262,7 @@ $("verdict").textContent = `Average error, best first: ` + rank.map(n => `${N[n]
 
 // ---------- line chart
 const years = [...new Set(D.daily.map(r => r.d.slice(0, 4)))];
-let year = years.includes("2025") ? "2025" : years[0], lineSel = D.shown.includes("combo") ? ["combo", M.core] : ["boost", "blend"];
+let year = years.includes("2025") ? "2025" : years[0], lineSel = D.shown.includes("hko_gfs") ? ["hko_gfs", "hko"] : D.shown.includes("combo") ? ["combo", M.core] : ["boost", "blend"];
 chips("years", "Year", ["All", ...years].map(y => [y, y]), [year], false, s => { year = s[0]; drawLine(); });
 chips("lineModels", "Show", [["actual", "Actual", "actual"], ...D.shown.map(n => [n, N[n], n])], ["actual", ...lineSel], true,
   s => { lineSel = s.filter(k => k !== "actual"); showActual = s.includes("actual"); drawLine(); });
@@ -477,8 +478,8 @@ drawScatter();
 (function () {
   const cols = [["alert_at", "Alert level °C", 1], ["mae", "Avg error °C", 2], ["rmse", "RMSE °C", 2], ["skill", "Skill", "%"], ["mae_may_oct", "Avg error May–Oct", 2],
     ["recall", "Hit rate", "%"], ["false", "False alarm ratio", "%"], ["csi", "CSI", 2], ["hits", "Caught", 0], ["misses", "Missed", 0], ["false_alarms", "False alarms", 0]];
-  const order = ["combo", "hko", "hko_cal", "blend", "ann5", "boost", "ann", "rf", "ridge", "persistence", "boost_default", "ann_default", "rf_default"];
-  const name = n => n.endsWith("_default") ? N[n.replace("_default", "")] + ", before tuning" : N[n] + (["persistence", "hko", "hko_cal", "combo"].includes(n) ? "" : ", tuned");
+  const order = ["hko_gfs", "combo", "hko", "hko_cal", "gfs_cal", "blend", "ann5", "boost", "ann", "rf", "ridge", "persistence", "boost_default", "ann_default", "rf_default"];
+  const name = n => n.endsWith("_default") ? N[n.replace("_default", "")] + ", before tuning" : N[n] + (["persistence", "hko", "hko_cal", "gfs_cal", "combo", "hko_gfs"].includes(n) ? "" : ", tuned");
   let h = "<table><thead><tr><th>Model</th>" + cols.map(c => `<th>${c[1]}</th>`).join("") + "</tr></thead><tbody>";
   for (const n of order) { const r = D.metrics[n]; if (!r) continue;
     h += `<tr><td>${name(n)}${n === M.best ? " ✓" : ""}</td>` + cols.map(([k, , d]) => `<td>${d === "%" ? pct(r[k]) : (+r[k]).toFixed(d)}</td>`).join("") + "</tr>"; }
