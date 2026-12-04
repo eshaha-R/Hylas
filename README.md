@@ -500,6 +500,20 @@ Also tested: ours + HKO + GFS (validation 0.904, test 0.880; our network gets we
 
 ## 8. Alert logic
 
+**Thresholds in use now (pipeline run of 4 December 2026).** The alert for tomorrow is on when the predicted maximum is at or above the live model's alert level (`alert = pred >= alert_at` in `forecast.js`):
+
+| Live model (whichever has inputs for the day, in this order) | Alert when predicted maximum is |
+|---|---|
+| HKO + GFS (`hko_gfs`, normal case) | **31.9 °C or more** |
+| HKO alone, corrected (`hko_cal`, if GFS is missing) | 31.1 °C or more |
+| Our network alone (`ann5`, if HKO is missing) | 31.7 °C or more |
+
+- A very hot day, the thing being warned about, is a maximum of 33 °C or more at HKO headquarters.
+- The alert level sits below 33 °C on purpose: forecasts of hot days run low, and a miss counts as 3 false alarms (`MISS_COST`).
+- The levels are recomputed on every pipeline run from the 2021 to 2023 validation years, so they can move by 0.1 °C or so when the data changes. `alert_at` in `forecast.js` is always the one in force.
+- The 9-day outlook has its own level per day ahead (31.1 to 31.3 °C, and 30.4 °C for 7 and 8 days ahead; 7.12). Days 4 to 9 are a heads-up, not an alarm.
+- The family app (Part B) shows "bad" (alert) at `pred >= alert_at` and "watch" from 2 °C below it (29.9 °C now). The watch band is a display choice, not tested like the alert.
+
 | Constant | Value | Meaning |
 |---|---|---|
 | `HOT` | 33°C | Very hot day: HKO's climatological definition (maximum temperature of 33°C or above). **Verified** on the HKO climate change page, see [References](#17-references). |
