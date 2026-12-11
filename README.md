@@ -67,6 +67,7 @@ Hylas/
 ├── fetch_data.py      optional: downloads HKO station files into data/stations/, used only with USE_STATIONS = True (4.2)
 ├── fetch_forecasts.py downloads HKO's past 9-day forecasts into data/forecasts/ (4.7); used by default when present
 ├── fetch_gfs.py       downloads NOAA GFS forecasts of tomorrow's maximum at HKO into data/forecasts/ (4.8); used by default when present
+├── indoor.py          indoor temperature of one flat from the outdoor forecast, sun and home details; `python indoor.py` tests it on simulated homes (7.14)
 ├── index.html         demo page (see Section 12 on its location)
 └── Demo/              demo folder (capital D; see Section 12)
 ```
@@ -496,6 +497,39 @@ Also tested: ours + HKO + GFS (validation 0.904, test 0.880; our network gets we
 
 **ECMWF** (European model, usually more accurate than GFS): its open forecasts are archived on AWS only from 2023, and the archive refused requests from this environment's shared address (`SlowDown`); Open-Meteo's archive of past runs only starts in September 2026 (its API refuses most requests from here: daily limit). Revisit when either is reachable, fitting on 2023 to 2024 and testing on 2025 to 2026.
 
+### 7.14 Indoor temperature model (`indoor.py`, December 2026)
+
+The outdoor forecast is close to what HKO and GFS allow (7.12, 7.13). The product's real question is how hot it gets **inside one older person's flat**, and there are no indoor readings yet. So `indoor.py` is a small physics ("grey box") model rather than a learned one. It is not used by `pipeline.py` or the app yet.
+
+**The model, each hour:** `T_in[t+1] = T_in[t] + a·(T_out − T_in) + w·sun on the window side + r·sun on the roof + g`, then capped at the AC setting while the AC is on.
+- `a` is how fast the flat follows the outdoor air. `w` and `r` are heating from the sun through the windows and, on the top floor, through the roof. `g` is heat from people and appliances.
+- The outdoor hourly curve comes from the daily maximum and minimum. Sun on each wall (N, E, S, W) and on the roof comes from HKO's daily global solar radiation at King's Park (`daily_KP_GSR_ALL.csv`), spread over the day by the sun's position over Hong Kong and split into direct and diffuse light.
+- **Starting numbers come from the home details the app already asks for:** floor (lower floors are shaded by neighbouring blocks; the top floor adds the roof), window direction, and cooling (AC schedule). They are assumptions, set so that a top-floor west-facing flat without AC peaks about 2 to 3 °C above the outdoor maximum on a sunny 33 °C day. **[unverified: check against published Hong Kong indoor measurements and the first sensor readings]**
+- **With a sensor**, the four numbers are refitted for each home by least squares, pulled towards the starting numbers (worth about a day of readings). Hours when the AC may be holding the room, and hours when the room cooled fast, are left out of the fit.
+
+**Evaluation on simulated homes** (`python indoor.py`, about 3 minutes). Real HKO weather for May to October 2019 to 2023 drives 300 simulated flats with random floor, window side and AC use. Each flat's true numbers differ from the starting values by about ±35%. The readings carry sensor noise and slow unexplained drift. The forecast for each day uses an outdoor forecast with an error like the live model's (about 1.1 °C spread) and the month's average sunshine, because tomorrow's sunshine is not forecast. "Very hot" indoors is 32 °C or more, and the alert fires from 31.5 °C.
+
+| Next-day indoor forecast | Peak error, homes like the model | Peak error, homes that also open windows at night | Very hot days caught | Share of alerts false |
+|---|---|---|---|---|
+| Outdoor forecast only (no indoor model) | 1.57 °C | 1.54 °C | 85–88% | 53–55% |
+| Indoor model, home details not asked | 1.39 | 1.43 | 95% | 54–57% |
+| **Indoor model, home details from the family** | **0.71** | **0.77** | 90% | 28–34% |
+| + 3 days of sensor readings | 0.65 | 0.71 | 91–92% | 28–33% |
+| + 7 days | 0.64 | 0.71 | 92–93% | 29–33% |
+| + 30 days | 0.63 | 0.69 | 91–93% | 28–32% |
+
+Peak error is the mean absolute error of the day's highest indoor temperature. The hourly errors are 0.59 °C with home details and 0.51 °C with sensor readings.
+
+What this shows, and what it does not:
+- **The method works** if real flats behave roughly like this model. The home details halve the peak error and cut false alerts from over half to about a third. A few days of sensor readings add a little more, and after about 3 days extra readings barely help.
+- **It does not show how much floor and window direction matter in real Hong Kong flats.** The simulated homes are built so that they matter. Only real readings can measure that, and the first sensor homes should cover different floors and window directions.
+- Both tables are on simulated homes. Real accuracy is unknown until there are indoor readings: none of these numbers should be quoted as measured performance.
+- Not yet in the model: humidity, hot nights as a separate risk, curtains and shading, windows opened by day, and neighbouring flats' heat. The second table shows one of these (night ventilation, which the model lacks) costs about 0.06 °C.
+
+**Next steps:**
+1. Put sensors in a few homes (ideally different floors and window sides) as early as possible in the hot season, and refit `PRIOR` and `FLOOR_SUN` from them.
+2. Then let `pipeline.py` write the hourly outdoor curve and sun on each wall into `forecast.js`, so the app can compute each home's indoor forecast from its saved home details. The app already shows `indoor.hours` (README Part B, B.4).
+
 ---
 
 ## 8. Alert logic
@@ -677,7 +711,7 @@ Ordered by what most helps the January 2027 mid-term review. Items 1 to 4 are sm
 4. **Multi-day lead:** forecast 2 to 3 days ahead, since a provider needs time to call or visit. Partly done: 9-day outlook from HKO's bulletin (7.12); the family app does not show it yet.
 5. **Live inputs:** replace the monthly files with HKO's open data API for current observations and HKO's own multi-day forecast as a feature. **[unverified: check the HKO Open Data API documentation for available endpoints and terms of use]**
    - ~~HKO's past forecasts~~ Done: `fetch_forecasts.py` (4.7), archive from December 2018, combined with our model (7.11). Today's bulletin is fetched from the live API (4.7), so the forecast is for tomorrow. Still to do: run fetch and pipeline automatically every day and put the result where the app can read it; real-time observations so our network can contribute day to day; ~~a second weather-model forecast~~ done with NOAA GFS (7.13); ECMWF next when its archive is reachable. **[unverified: whether the terms of use allow commercial use]**
-6. **Indoor heat estimate:** model indoor temperature from outdoor forecast plus home characteristics (floor, orientation, insulation, air conditioning) and, where available, a cheap indoor sensor. AlphaEarth satellite embeddings (7.10) could describe each home's surroundings. This is the main product differentiator against outdoor-only alerts.
+6. **Indoor heat estimate** (started: `indoor.py`, 7.14): model indoor temperature from outdoor forecast plus home characteristics (floor, orientation, insulation, air conditioning) and, where available, a cheap indoor sensor. AlphaEarth satellite embeddings (7.10) could describe each home's surroundings. This is the main product differentiator against outdoor-only alerts.
 7. **Personal risk:** combine indoor heat with simple personal factors (age, living alone, relevant conditions, medication) supplied by the provider, to rank who to contact first.
 8. **Delivery:** alerts via SMS, WhatsApp or a provider's dashboard, and a provider-facing API.
 9. **Pilot logging:** record every alert, whether it was acted on and the outcome. This is the traction evidence the programme weighs most heavily.

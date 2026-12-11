@@ -27,5 +27,6 @@ Hylas HomeHeat: a home heat-risk alert service for older people in Hong Kong, so
 - Test UI changes in a browser (Playwright is available) before committing, with and without `demo/forecast.js`.
 - Update the README in the same commit when behaviour, paths or the `forecast.js` fields change.
 - Tell the user what you changed and how you checked it.
+- `indoor.py`: hour-by-hour indoor temperature for one flat from the outdoor forecast, sun on each wall and the home details (floor, window side, AC), refitted per home from sensor readings (README 7.14). Tested on simulated homes only; not yet used by the pipeline or the app.
 - Every time the user asks to update the model, rerun `python pipeline.py` and send them `reports/model_report.html` (the visual report), checked in a browser first. Say what changed against the previous run.
 - Commit as the repo owner: `git config user.name "eshaha-R"` and `git config user.email "esharautela17@gmail.com"` in the checkout. No `Co-Authored-By` or session-link lines in commit messages.
