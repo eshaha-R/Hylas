@@ -189,27 +189,25 @@ details[open] summary::after{transform:rotate(-135deg)}
 .app footer{font-size:.75rem;color:var(--mute);padding:0 6px}
 
 /* week */
-.days{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:4px;text-align:center;margin:4px 0 14px}
-.days div{display:flex;flex-direction:column;align-items:center;gap:6px;font-size:.75rem;color:var(--mute)}
-.days .t{width:100%;max-width:42px;padding:8px 0;border-radius:12px;color:#fff;font-weight:700;font-size:.85rem;background:var(--surface)}
-.days .t.na{color:var(--mute)}
-.days .o{width:22px;height:22px;border-radius:50%;display:grid;place-items:center;color:#fff;background:var(--line)}
-.days .o.ok{background:var(--safe)}.days .o.miss{background:var(--watch)}.days .o.hp{background:var(--danger)}
-.days .today{color:var(--ink);font-weight:700}
-.sum{margin:0 0 12px;padding:12px;border-radius:16px;background:var(--surface);font-size:.95rem;display:flex;gap:10px;align-items:flex-start;line-height:1.4}
-.sum>i{flex:none;width:26px;height:26px;border-radius:50%;display:grid;place-items:center;color:#fff;background:var(--mute)}
-.sum.good>i{background:var(--safe)}.sum.warn>i{background:var(--watch)}.sum.bad>i{background:var(--danger)}
-.sum.warn{background:var(--watch-bg)}.sum.bad{background:var(--danger-bg,var(--watch-bg))}
-.tiles{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
-.tile{background:var(--surface);border-radius:16px;padding:12px 6px;display:flex;flex-direction:column;align-items:center;text-align:center;gap:2px}
-.tile>i{width:40px;height:40px;border-radius:50%;display:grid;place-items:center;color:#fff;background:var(--mute)}
-.tile.hot>i{background:#e8743b}.tile.hp>i{background:var(--danger)}
-.tile b{font-size:1.35rem;font-variant-numeric:tabular-nums;margin-top:4px}
-.tile span{font-size:.75rem;color:var(--mute);line-height:1.2}.tile small{font-size:.72rem;color:var(--mute)}
-.legend{display:flex;flex-wrap:wrap;gap:6px 14px;font-size:.75rem;color:var(--mute);margin-top:12px}
-.legend span{display:inline-flex;align-items:center;gap:5px}
-.legend .o{width:16px;height:16px;border-radius:50%;display:grid;place-items:center;color:#fff}.legend .o svg{width:9px;height:9px}
-.legend .o.ok{background:var(--safe)}.legend .o.miss{background:var(--watch)}.legend .o.hp{background:var(--danger)}
+.wk .wkhead{min-height:178px}
+.wk .wkhead>svg{position:absolute;inset:0;width:100%;height:100%}
+.wkmsg{margin:12px 0 0;padding:11px 12px;border-radius:16px;background:rgba(255,255,255,.2);backdrop-filter:blur(6px);-webkit-backdrop-filter:blur(6px);display:flex;gap:10px;align-items:flex-start;font-size:.92rem;line-height:1.4}
+.wkmsg>i{flex:none;width:24px;height:24px;border-radius:50%;display:grid;place-items:center;background:#fff;color:var(--mute)}
+.wkmsg.good>i{color:var(--safe)}.wkmsg.warn>i{color:var(--watch)}.wkmsg.bad>i{color:var(--danger)}
+.wkrows{list-style:none;margin:10px 0 0;padding:0}
+.wkrows li{display:grid;grid-template-columns:3.4em 26px 1fr 2.4em 24px;gap:10px;align-items:center;padding:9px 0;border-top:1px solid rgba(255,255,255,.25)}
+.wkrows li:first-child{border-top:0}
+.wkrows .d{font-weight:700;font-size:.95rem}.wkrows li.today .d{text-decoration:underline;text-underline-offset:3px}
+.wkrows .w{display:grid;place-items:center}
+.wkrows .bar{height:8px;border-radius:5px;background:rgba(255,255,255,.25);overflow:hidden}
+.wkrows .bar i{display:block;height:100%;border-radius:5px;background:#fff}.wkrows .bar i.hot{background:#ffe08a}
+.wkrows b{text-align:right;font-size:1.02rem;font-variant-numeric:tabular-nums}
+.wkrows .o{width:24px;height:24px;border-radius:50%;display:grid;place-items:center;background:rgba(255,255,255,.22)}
+.wkrows .o.ok{background:#fff;color:var(--safe)}.wkrows .o.miss{background:#fff;color:var(--watch)}.wkrows .o.hp{background:#fff;color:var(--danger)}
+.wkstats{display:flex;flex-wrap:wrap;gap:6px 16px;margin-top:10px;padding-top:10px;border-top:1px solid rgba(255,255,255,.3);font-size:.85rem}
+.wkstats span{display:inline-flex;align-items:center;gap:5px}.wkstats svg{width:14px;height:14px}
+.wk.none .wkmsg{background:var(--surface)}.wk.none .wkrows li,.wk.none .wkstats{border-color:var(--line)}
+.wk.none .wkrows .bar,.wk.none .wkrows .o{background:var(--surface)}
 
 /* settings, family, setup */
 .field{display:grid;gap:4px;margin:12px 0;font-size:.85rem;color:var(--ink2)}
@@ -435,7 +433,7 @@ html.dark .msg.rem{background:#13263b;color:#dbe9fb}
 
             <!-- WEEK -->
             <div class="pane" data-pane="week" hidden>
-              <div class="card" id="week"></div>
+              <div class="wx wk" id="week"></div>
             </div>
 
             <!-- SETTINGS: a picture of the family on top, then one short row per topic. Rows open on tap. -->
@@ -642,7 +640,7 @@ const T = {
     rpOut: "Forecast the day before: {p}°C. Actual: {a}°C. ",
     rpHit: "Alert given. Caught.", rpMiss: "No alert. Missed.", rpFalse: "Alert given, but it was not a very hot day.",
     rpRight: "No alert, correctly.",
-    wkTitle: "This week", wkSample: "Sample data", wkReplied: "Check-ins answered", wkResp: "Average reply time",
+    wkTitle: "This week", wkSample: "Sample data", wkHottest: "Hottest: {d}", wkHot1: "1 very hot day", wkHotN: "{k} very hot days", wkNoTemp: "No temperatures yet", wkAnsShort: "answered", wkRespShort: "to reply", wkHelpShort: "help", wkReplied: "Check-ins answered", wkResp: "Average reply time",
     wkHot: "Very hot days", wkHelp: "Help pressed", wkMin: "{m} min", wkNone: "–",
     wkSumHelp: "{n} pressed the help button {h} times this week. Check how they are doing.",
     wkSumHelp1: "{n} pressed the help button once this week. Check how they are doing.",
@@ -754,7 +752,7 @@ const T = {
     rpOut: "前一天的預報：{p}°C。實際：{a}°C。",
     rpHit: "有發出提示，成功預警。", rpMiss: "沒有發出提示，漏報。", rpFalse: "有發出提示，但當天並非酷熱日。",
     rpRight: "沒有發出提示，正確。",
-    wkTitle: "本週", wkSample: "樣本數據", wkReplied: "已回覆的問安", wkResp: "平均回覆時間",
+    wkTitle: "本週", wkSample: "樣本數據", wkHottest: "最熱：{d}", wkHot1: "1 日酷熱", wkHotN: "{k} 日酷熱", wkNoTemp: "未有溫度資料", wkAnsShort: "已回覆", wkRespShort: "回覆", wkHelpShort: "求助", wkReplied: "已回覆的問安", wkResp: "平均回覆時間",
     wkHot: "酷熱日", wkHelp: "按了求助", wkMin: "{m} 分鐘", wkNone: "–",
     wkSumHelp: "{n}本週按了 {h} 次求助按鈕。請了解一下{n}的情況。",
     wkSumMiss: "{n}本週有 {m} 次問安沒有回覆。不妨致電了解{n}在炎熱天氣下是否安好。",
@@ -1206,29 +1204,45 @@ function renderWeek() {
   const sum = k => rows.reduce((a, r) => a + (r[k] || 0), 0);
   const asked = sum("asked"), missed = sum("missed"), help = sum("help"), rem = sum("rem"), remOk = sum("remOk");
   const resp = rows.flatMap(r => r.resp || []), avg = resp.length ? Math.round(resp.reduce((a, b) => a + b, 0) / resp.length) : null;
+  const temp = r => r.in ?? r.out ?? null, temps = rows.map(temp).filter(c => c != null);
   const hot = rows.filter(r => r.in != null ? r.in >= IN_BAD : r.out != null && r.out >= 33).length;
-  const cells = days.map((d, i) => {
-    const r = rows[i], c = r.in ?? r.out, o = r.help ? "hp" : r.missed ? "miss" : r.asked ? "ok" : "";
-    const wd = new Date(d + "T12:00").toLocaleDateString(locale(), {weekday: "short"});
-    return `<div class="${i === 6 ? "today" : ""}"><span>${esc(wd)}</span>` +
-      (c != null ? `<span class="t" style="background:${heatBg(c)}">${Math.round(c)}°</span>` : `<span class="t na">–</span>`) +
-      `<span class="o ${o}">${o === "ok" ? ICON.ok : o ? ICON.bad : ""}</span></div>`;
-  }).join("");
+  const wd = d => new Date(d + "T12:00").toLocaleDateString(locale(), {weekday: "short"});
   const line = help ? t(help === 1 ? "wkSumHelp1" : "wkSumHelp", {h: help}) : missed ? t(missed === 1 ? "wkSumMiss1" : "wkSumMiss", {m: missed}) : asked ? t("wkSumGood") : t("wkSumNone");
   const remLine = rem ? t("wkSumRem", {a: remOk, b: rem}) : "";
   const tone = help ? "bad" : missed ? "warn" : asked ? "good" : "none";
-  const ring = f => `<svg class="ring" width="40" height="40" viewBox="0 0 40 40"><circle cx="20" cy="20" r="16" fill="none" stroke="var(--line)" stroke-width="5"/><circle cx="20" cy="20" r="16" fill="none" stroke="var(--safe)" stroke-width="5" stroke-linecap="round" stroke-dasharray="${(f * 100.5).toFixed(1)} 101" transform="rotate(-90 20 20)"/></svg>`;
   const range = shortDate(days[0], locale()) + " – " + shortDate(days[6], locale());
-  box.innerHTML = `<h2><span>${esc(t("wkTitle"))} ${sample ? `<span class="pill">${esc(t("wkSample"))}</span>` : ""}</span><small>${esc(range)}</small></h2>
-    <div class="days">${cells}</div>
-    <p class="sum ${tone}"><i>${tone === "good" ? ICON.ok : ICON.bad}</i><span>${esc(line + remLine)}</span></p>
-    <div class="tiles">
-      <div class="tile ok">${ring(asked ? (asked - missed) / asked : 0)}<b>${asked - missed}/${asked}</b><span>${esc(t("wkReplied"))}</span>${avg == null ? "" : `<small>~${esc(t("wkMin", {m: avg}))}</small>`}</div>
-      <div class="tile hot"><i>${CHIP.sun}</i><b>${hot}</b><span>${esc(t("wkHot"))}</span></div>
-      <div class="tile ${help ? "hp" : ""}"><i>${ICON.phone}</i><b>${help}</b><span>${esc(t("wkHelp"))}</span></div>
-    </div>
-    <div class="legend"><span><i class="o ok">${ICON.ok}</i>${esc(t("wkLegOk"))}</span><span><i class="o miss">${ICON.bad}</i>${esc(t("wkLegMiss"))}</span>
-      <span><i class="o hp">${ICON.bad}</i>${esc(t("wkLegHelp"))}</span></div>`;
+  // Like a weather app's 7-day list: the card takes the colour of the week's hottest day.
+  const top = temps.length ? Math.max(...temps) : null, topDay = top == null ? -1 : rows.findIndex(r => temp(r) === top);
+  const lo = temps.length ? Math.min(...temps) - 1 : 0, hi = temps.length ? top + 0.5 : 1;
+  box.className = "wx wk" + (top == null ? " none" : "");
+  box.style.background = top == null ? "" : heatBg(top);
+  box.style.boxShadow = top == null ? "" : `0 16px 30px -18px ${rgb(top, .8)}`;
+  const dayRows = days.map((d, i) => {
+    const r = rows[i], c = temp(r), o = r.help ? "hp" : r.missed ? "miss" : r.asked ? "ok" : "";
+    const pc = c == null ? 0 : Math.round(12 + 88 * (c - lo) / (hi - lo));
+    const bad = c != null && (r.in != null ? r.in >= IN_BAD : c >= 33);
+    return `<li class="${i === 6 ? "today" : ""}"><span class="d">${esc(i === 6 ? t("today") : wd(d))}</span><span class="w">${c == null ? "" : WXI(c)}</span>
+      <span class="bar">${c == null ? "" : `<i class="${bad ? "hot" : ""}" style="width:${pc}%"></i>`}</span><b>${c == null ? "–" : Math.round(c) + "°"}</b>
+      <span class="o ${o}">${o === "ok" ? ICON.ok : o ? ICON.bad : ""}</span></li>`;
+  }).join("");
+  box.innerHTML = `<div class="wxhead wkhead">${top == null ? "" : scene(top, "wk")}
+      <div class="wxtop"><span>${esc(t("wkTitle"))}${sample ? ` · ${esc(t("wkSample"))}` : ""}</span><span>${esc(range)}</span></div>
+      <span class="wxdeg">${top == null ? "–" : Math.round(top) + "°"}</span>
+      <div class="wxlvl">${esc(top == null ? t("wkNoTemp") : t("wkHottest", {d: topDay === 6 ? t("today") : wd(days[topDay])}))}</div>
+      <div class="wxsub">${esc(t(hot === 1 ? "wkHot1" : "wkHotN", {k: hot}))}</div></div>
+    <div class="wxbody">
+      <p class="wkmsg ${tone}"><i>${tone === "good" ? ICON.ok : tone === "none" ? ICON.idle : ICON.bad}</i><span>${esc(line + remLine)}</span></p>
+      <ol class="wkrows">${dayRows}</ol>
+      <div class="wkstats"><span>${ICON.ok}<b>${asked - missed}/${asked}</b> ${esc(t("wkAnsShort"))}</span>${avg == null ? "" : `<span>${ICON.wait}<b>${esc(t("wkMin", {m: avg}))}</b> ${esc(t("wkRespShort"))}</span>`}<span>${ICON.phone}<b>${help}</b> ${esc(t("wkHelpShort"))}</span></div>
+    </div>`;
+}
+const WXIC = d => `<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">${d}</svg>`;
+// Small weather picture for a day's highest temperature: blazing sun, sun, sun and cloud, cloud.
+function WXI(c) {
+  if (c >= 33) return WXIC('<circle cx="12" cy="12" r="4.5" fill="#ffe08a" stroke="#ffe08a"/><path stroke="#ffe08a" d="M12 2.5v2.5M12 19v2.5M2.5 12H5M19 12h2.5M5.3 5.3l1.8 1.8M16.9 16.9l1.8 1.8M5.3 18.7l1.8-1.8M16.9 7.1l1.8-1.8"/>');
+  if (c >= 29) return WXIC('<circle cx="12" cy="12" r="4" fill="currentColor"/><path d="M12 3.5v2M12 18.5v2M3.5 12h2M18.5 12h2M6 6l1.4 1.4M16.6 16.6 18 18M6 18l1.4-1.4M16.6 7.4 18 6"/>');
+  if (c >= 24) return WXIC('<circle cx="9" cy="9" r="3.2" fill="currentColor"/><path d="M9 2.8v1.4M3.5 9h1.4M5 5l1 1M13 5l-1 1"/><path d="M8 19.5h9a3.5 3.5 0 0 0 .4-7 5 5 0 0 0-9.4 1.6A2.8 2.8 0 0 0 8 19.5z" fill="currentColor" stroke="none" opacity=".95"/>');
+  return WXIC('<path d="M7 18.5h10a4 4 0 0 0 .5-8 5.5 5.5 0 0 0-10.6 1.8A3.2 3.2 0 0 0 7 18.5z" fill="currentColor" stroke="none"/>');
 }
 
 /* ---------- Family tab: a picture of who is in the family, then one short summary line per row ---------- */

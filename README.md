@@ -541,7 +541,7 @@ Alerts say who they were sent to ("Alert sent to: Ka Yan, Ming"), and the Today 
 
 ## B.6 Week view
 
-The **Week** tab shows the last 7 days: the day's highest temperature as a coloured chip (indoor where known), and a dot for check-ins (green all answered, amber missed one, red help pressed). Below that: one plain sentence with a coloured icon (green good, amber missed, red help), for example "Mum missed a check-in this week. Worth a call to see how they're coping with the heat.", then three picture tiles: check-ins answered (a ring, with the average reply time), very hot days, and help presses. Daily totals are kept for 35 days. **Fill a sample week** adds six made-up days, labelled "Sample data".
+The **Week** tab shows the last 7 days: the day's highest temperature as a coloured chip (indoor where known), and a dot for check-ins (green all answered, amber missed one, red help pressed). It looks like a weather app's 7-day list: the card takes the colour and drawn scene of the week's hottest day, with that temperature in large type ("Hottest: Tue", "2 very hot days"). Below: one plain sentence, for example "Mum missed a check-in this week. Worth a call to see how they're coping with the heat.", then one row per day (weather icon, a bar for the day's highest temperature, the temperature, and Mum's mark: tick all answered, amber or red "!" for a missed check-in or help), and a small line with check-ins answered, average reply time and help presses. Daily totals are kept for 35 days. **Fill a sample week** adds six made-up days, labelled "Sample data".
 
 ## B.7 Hot-day reminders and Cantonese voice (home screen)
 
@@ -682,4 +682,4 @@ Still to do: live push instead of 3-second polling, real sign-in instead of a sh
 - Demo tools fold away behind one button (closed by default on phones); the Today tab now starts with the check-in and goes straight to the forecast, with the two small tiles replaced by one line on hot days. The home screen drawing no longer grows behind the text on tall phones.
 - Dev and user modes (`?mode=dev`, `?mode=user`, `?mode=user&view=home`), remembered per device (B.2).
 - The plain link now opens the clean user app; dev mode is reached by its link or from the bottom of the Family tab (B.2).
-- Family app made more visual: Family tab as a family picture plus tap-to-open rows, icon chips on the heat card, icons in the log, picture tiles on the Week tab (B.4–B.6).
+- Family app made more visual: Family tab as a family picture plus tap-to-open rows, icon chips on the heat card, icons in the log, Week tab as a weather-style 7-day card (B.4–B.6).
