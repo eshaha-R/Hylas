@@ -156,9 +156,11 @@ body.single .notch,body.single .cap{display:none}
 .wxlvl{font-size:1.3rem;font-weight:700;line-height:1.15;margin-top:4px}
 .wxsub{font-size:.9rem;opacity:.95}
 .wxbody{padding:0 18px 14px}
-.wxhint{margin:12px 0 0;padding:10px 12px;border-radius:14px;background:rgba(255,255,255,.2);backdrop-filter:blur(6px);-webkit-backdrop-filter:blur(6px);font-size:.92rem;font-weight:700}
+.wxhint{margin:12px 0 0;display:flex;flex-wrap:wrap;gap:8px}
+.wxhint .chip{display:inline-flex;align-items:center;gap:7px;padding:8px 12px 8px 10px;border-radius:999px;background:rgba(255,255,255,.22);backdrop-filter:blur(6px);-webkit-backdrop-filter:blur(6px);font-size:.92rem;font-weight:700}
+.wxhint .chip svg{flex:none}.wxhint .chip>span{display:inline-block}.wxhint .chip>span::first-letter{text-transform:uppercase}
 .wxhint:empty{display:none}
-.wx.none .wxhint{background:var(--surface);font-weight:400;color:var(--mute)}
+.wx.none .wxhint{padding:10px 12px;border-radius:14px;background:var(--surface);font-weight:400;color:var(--mute)}
 .hours{list-style:none;margin:12px 0 0;padding:12px 0 0;border-top:1px solid rgba(255,255,255,.3);display:grid;grid-template-columns:repeat(7,minmax(0,1fr));text-align:center;gap:2px}
 .hours li{display:flex;flex-direction:column;align-items:center;gap:6px;font-size:.78rem}
 .hours .bar{width:10px;height:44px;border-radius:6px;background:rgba(255,255,255,.25);display:flex;align-items:flex-end;overflow:hidden}
@@ -178,11 +180,11 @@ details summary::-webkit-details-marker{display:none}
 details summary::after{content:"";width:9px;height:9px;border-right:2px solid var(--mute);border-bottom:2px solid var(--mute);transform:rotate(45deg);margin-right:4px;transition:transform .2s}
 details[open] summary::after{transform:rotate(-135deg)}
 #log{list-style:none;padding:0;margin:0;font-size:.88rem;max-height:260px;overflow:auto}
-#log li{display:grid;grid-template-columns:12px 3.1em 1fr;gap:8px;align-items:baseline;padding:7px 0;border-bottom:1px solid var(--line)}
+#log li{display:grid;grid-template-columns:24px 3.1em 1fr;gap:8px;align-items:center;padding:7px 0;border-bottom:1px solid var(--line)}
+#log li>i{width:24px;height:24px;border-radius:50%;display:grid;place-items:center;color:#fff;background:var(--mute)}
+#log li>i svg{width:13px;height:13px}
+#log li.ok>i{background:var(--safe)}#log li.bad>i{background:var(--danger)}#log li.rem>i{background:#4f8fd6}#log li.empty>i{visibility:hidden}
 #log li:last-child{border-bottom:0}
-#log li::before{content:"";width:8px;height:8px;border-radius:50%;background:var(--line);transform:translateY(-1px)}
-#log li.ok::before{background:var(--safe)}#log li.bad::before{background:var(--danger)}#log li.rem::before{background:#4f8fd6}
-#log li.empty::before{visibility:hidden}
 #log time{color:var(--mute);font-variant-numeric:tabular-nums}
 .app footer{font-size:.75rem;color:var(--mute);padding:0 6px}
 
@@ -194,13 +196,20 @@ details[open] summary::after{transform:rotate(-135deg)}
 .days .o{width:22px;height:22px;border-radius:50%;display:grid;place-items:center;color:#fff;background:var(--line)}
 .days .o.ok{background:var(--safe)}.days .o.miss{background:var(--watch)}.days .o.hp{background:var(--danger)}
 .days .today{color:var(--ink);font-weight:700}
-.stats{display:grid;grid-template-columns:1fr 1fr;gap:8px}
-.stat{background:var(--surface);border-radius:16px;padding:10px 12px}
-.stat span{display:block;font-size:.75rem;color:var(--mute)}
-.stat b{font-size:1.3rem;font-variant-numeric:tabular-nums}
-.sum{margin:12px 0 0;padding:12px;border-radius:14px;background:var(--surface);font-size:.92rem}
-.legend{display:flex;flex-wrap:wrap;gap:4px 12px;font-size:.72rem;color:var(--mute);margin-top:10px}
-.legend i{display:inline-block;width:9px;height:9px;border-radius:50%;margin-right:4px;vertical-align:0}
+.sum{margin:0 0 12px;padding:12px;border-radius:16px;background:var(--surface);font-size:.95rem;display:flex;gap:10px;align-items:flex-start;line-height:1.4}
+.sum>i{flex:none;width:26px;height:26px;border-radius:50%;display:grid;place-items:center;color:#fff;background:var(--mute)}
+.sum.good>i{background:var(--safe)}.sum.warn>i{background:var(--watch)}.sum.bad>i{background:var(--danger)}
+.sum.warn{background:var(--watch-bg)}.sum.bad{background:var(--danger-bg,var(--watch-bg))}
+.tiles{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+.tile{background:var(--surface);border-radius:16px;padding:12px 6px;display:flex;flex-direction:column;align-items:center;text-align:center;gap:2px}
+.tile>i{width:40px;height:40px;border-radius:50%;display:grid;place-items:center;color:#fff;background:var(--mute)}
+.tile.hot>i{background:#e8743b}.tile.hp>i{background:var(--danger)}
+.tile b{font-size:1.35rem;font-variant-numeric:tabular-nums;margin-top:4px}
+.tile span{font-size:.75rem;color:var(--mute);line-height:1.2}.tile small{font-size:.72rem;color:var(--mute)}
+.legend{display:flex;flex-wrap:wrap;gap:6px 14px;font-size:.75rem;color:var(--mute);margin-top:12px}
+.legend span{display:inline-flex;align-items:center;gap:5px}
+.legend .o{width:16px;height:16px;border-radius:50%;display:grid;place-items:center;color:#fff}.legend .o svg{width:9px;height:9px}
+.legend .o.ok{background:var(--safe)}.legend .o.miss{background:var(--watch)}.legend .o.hp{background:var(--danger)}
 
 /* settings, family, setup */
 .field{display:grid;gap:4px;margin:12px 0;font-size:.85rem;color:var(--ink2)}
@@ -218,6 +227,30 @@ details[open] summary::after{transform:rotate(-135deg)}
 .members .nm{flex:1;line-height:1.25}
 .members .nm small{display:block;color:var(--mute);font-size:.8rem}
 .members .x{width:36px;height:36px;border:0;border-radius:10px;background:var(--surface);cursor:pointer;color:var(--mute);font-size:1.1rem}
+/* Family tab: picture on top, then rows that open on tap */
+.famtop{background:linear-gradient(135deg,#fff3e2,#fde6dc);border-radius:24px;padding:16px 16px 18px;box-shadow:var(--soft)}
+html.dark .famtop{background:linear-gradient(135deg,#3a2810,#3d1a14)}
+.ftname{margin:0 0 12px;font-weight:700;font-size:1.05rem}
+.ftpic{display:grid;grid-template-columns:auto 1fr auto;align-items:center;gap:6px}
+.ftcare,.ftmem{display:flex;flex-direction:column;align-items:center;text-align:center;gap:2px;min-width:0}
+.ftcare b,.ftmem b{margin-top:6px;font-size:.95rem;line-height:1.2}
+.ftmem b{max-width:9.5em;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.ftcare small,.ftmem small{color:var(--ink2);font-size:.78rem}
+.avatar.lg{width:68px;height:68px;font-size:1.6rem;box-shadow:0 0 0 4px rgba(255,255,255,.7)}
+.ftline{height:2px;background:repeating-linear-gradient(90deg,var(--mute) 0 5px,transparent 5px 10px);opacity:.8;display:grid;place-items:center;margin-top:-34px}
+.ftline svg{background:var(--card);border-radius:50%;padding:4px;width:30px;height:30px;box-shadow:var(--soft)}
+.stack{display:flex;height:68px;align-items:center}.stack .avatar{margin-left:-10px;box-shadow:0 0 0 3px var(--card)}.stack .avatar:first-child{margin-left:0}
+.stack .more{background:var(--mute)}
+details.row{background:var(--card);border-radius:20px;box-shadow:var(--soft)}
+details.row>summary{padding:12px 14px;gap:12px;justify-content:flex-start}
+details.row>summary::after{margin-left:auto;flex:none}
+.ri{flex:none;width:42px;height:42px;border-radius:14px;display:grid;place-items:center}
+.rt{min-width:0;flex:1}.rt b{display:block;font-size:.98rem}
+.rt small{display:block;font-weight:400;font-size:.82rem;color:var(--mute);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.rt small.warn{color:var(--watch);font-weight:700}
+.rt small.dot::before{content:"";display:inline-block;width:8px;height:8px;border-radius:50%;margin-right:6px;background:var(--safe)}
+.rt small.dot.offline::before,.rt small.dot.busy::before{background:var(--watch)}.rt small.dot.gone::before{background:var(--danger)}
+.rb{padding:0 14px 16px}
 .carefor{display:flex;align-items:center;gap:12px;padding:12px;border-radius:18px;background:linear-gradient(135deg,#fff3e2,#fde6dc)}
 html.dark .carefor{background:linear-gradient(135deg,#3a2810,#3d1a14)}
 .carefor b{display:block}.carefor small{color:var(--ink2)}
@@ -405,44 +438,44 @@ html.dark .msg.rem{background:#13263b;color:#dbe9fb}
               <div class="card" id="week"></div>
             </div>
 
-            <!-- SETTINGS -->
+            <!-- SETTINGS: a picture of the family on top, then one short row per topic. Rows open on tap. -->
             <div class="pane" data-pane="settings" hidden>
-              <div class="card" id="famBox"></div>
-              <div class="card" id="linkBox"></div>
-              <div class="card">
-                <h2 data-t="sCare">The person we look after</h2>
-                <div class="two">
-                  <label class="field"><span data-t="role">Role</span> <select id="setRole"></select></label>
-                  <label class="field"><span data-t="setName">Name</span> <input id="setName" autocomplete="off"></label>
-                </div>
-                <label class="field"><span data-t="setPhone">Their phone number</span> <input id="setPhone" type="tel" data-tp="phEg"></label>
-                <label class="field"><span data-t="setBackup">Backup contact, e.g. a neighbour</span> <input id="setBackup" type="tel" data-tp="phOpt"></label>
-              </div>
-              <div class="card">
-                <h2 data-t="sChecks">Check-ins and reminders</h2>
-                <label class="field"><span data-t="setWindow">Alert me if no reply within</span>
-                  <select id="setWindow">
-                    <option value="1" data-t="min1">1 minute (demo)</option><option value="10" data-t="min10">10 minutes</option>
-                    <option value="15" data-t="min15">15 minutes</option><option value="30" data-t="min30">30 minutes</option></select></label>
-                <label class="field"><span data-t="setSlots">Automatic check-ins on very hot days</span> <input id="setSlots" placeholder="10:00, 14:00, 18:00"></label>
-                <label class="check"><input type="checkbox" id="setRem"><span data-t="setRem">Hot-day reminders on the home screen</span></label>
-              </div>
-              <div class="card">
-                <h2><span data-t="sHome">About the home</span></h2>
-                <div id="pfBox"></div>
-              </div>
-              <div class="card">
-                <h2 data-t="sAlerts">Alerts on this phone</h2>
-                <button class="btn quiet" id="notifBtn" data-t="notifBtn">Allow alerts on this device</button>
-                <p class="note" id="notifNote"></p>
-              </div>
-              <div class="card">
-                <h2 data-t="sPrivacy">Privacy</h2>
-                <p class="note" id="privState" style="margin-top:0"></p>
-                <ul class="facts" id="privFacts"></ul>
-                <p style="margin:14px 0 0"><button class="btn warn" id="delBtn"></button></p>
-                <p class="modeln"><a class="modeLink" href="?mode=dev"></a><a class="modeHome" href="?mode=user&amp;view=home"></a></p>
-              </div>
+              <div class="famtop" id="famTop"></div>
+              <details class="row" data-row="people"><summary><span class="ri" data-ri="people"></span><span class="rt"><b data-t="acMembers">Family members</b><small id="sumPeople"></small></span></summary>
+                <div class="rb" id="famBox"></div></details>
+              <details class="row" data-row="care"><summary><span class="ri" data-ri="care"></span><span class="rt"><b data-t="sCare">The person we look after</b><small id="sumCare"></small></span></summary>
+                <div class="rb">
+                  <div class="two">
+                    <label class="field"><span data-t="role">Role</span> <select id="setRole"></select></label>
+                    <label class="field"><span data-t="setName">Name</span> <input id="setName" autocomplete="off"></label>
+                  </div>
+                  <label class="field"><span data-t="setPhone">Their phone number</span> <input id="setPhone" type="tel" data-tp="phEg"></label>
+                  <label class="field"><span data-t="setBackup">Backup contact, e.g. a neighbour</span> <input id="setBackup" type="tel" data-tp="phOpt"></label>
+                </div></details>
+              <details class="row" data-row="checks"><summary><span class="ri" data-ri="checks"></span><span class="rt"><b data-t="sChecks">Check-ins and reminders</b><small id="sumChecks"></small></span></summary>
+                <div class="rb">
+                  <label class="field"><span data-t="setWindow">Alert me if no reply within</span>
+                    <select id="setWindow">
+                      <option value="1" data-t="min1">1 minute (demo)</option><option value="10" data-t="min10">10 minutes</option>
+                      <option value="15" data-t="min15">15 minutes</option><option value="30" data-t="min30">30 minutes</option></select></label>
+                  <label class="field"><span data-t="setSlots">Automatic check-ins on very hot days</span> <input id="setSlots" placeholder="10:00, 14:00, 18:00"></label>
+                  <label class="check"><input type="checkbox" id="setRem"><span data-t="setRem">Hot-day reminders on the home screen</span></label>
+                </div></details>
+              <details class="row" data-row="home"><summary><span class="ri" data-ri="home"></span><span class="rt"><b data-t="sHome">About the home</b><small id="sumHome"></small></span></summary>
+                <div class="rb" id="pfBox"></div></details>
+              <details class="row" data-row="link"><summary><span class="ri" data-ri="link"></span><span class="rt"><b data-t="lnTitle">Link phones</b><small id="sumLink"></small></span></summary>
+                <div class="rb" id="linkBox"></div></details>
+              <details class="row" data-row="alerts"><summary><span class="ri" data-ri="alerts"></span><span class="rt"><b data-t="sAlerts">Alerts on this phone</b><small id="sumAlerts"></small></span></summary>
+                <div class="rb">
+                  <button class="btn quiet" id="notifBtn" data-t="notifBtn">Allow alerts on this device</button>
+                  <p class="note" id="notifNote"></p>
+                </div></details>
+              <details class="row" data-row="privacy"><summary><span class="ri" data-ri="privacy"></span><span class="rt"><b data-t="sPrivacy">Privacy</b><small id="privState"></small></span></summary>
+                <div class="rb">
+                  <ul class="facts" id="privFacts"></ul>
+                  <p style="margin:14px 0 0"><button class="btn warn" id="delBtn"></button></p>
+                </div></details>
+              <p class="modeln"><a class="modeLink" href="?mode=dev"></a><a class="modeHome" href="?mode=user&amp;view=home"></a></p>
               <footer data-t="footer2">Prototype. Not an official warning.</footer>
             </div>
           </div>
@@ -633,7 +666,7 @@ const T = {
     // family account
     acTitle: "{f}", acNoName: "Our family", acLead: "One account for the whole family. Everyone gets the alerts.",
     acMe: "Who is using this phone?", acMembers: "Family members", acAdd: "Add a family member", acAddBtn: "Add",
-    acThis: "This phone", acCare: "Looked after", acRemove: "Remove {x}", acFamName: "Family name",
+    acThis: "This phone", acCare: "Looked after", ftMembers: "{k} in the family app", sumNoPhone: "No phone number yet", sumChecks: "Alert after {w} min · {k} check-ins on hot days", sumChecks0: "Alert after {w} min", sumHomeNone: "Not filled in yet", sumHomeHi: "Higher heat risk · {k} reasons", sumHomeHi1: "Higher heat risk · 1 reason", sumHomeOk: "No extra heat risk", sumLinkOff: "Only on this phone", sumAlertsOn: "On", sumAlertsOff: "Off", pvSum: "Only your family sees it · delete any time", acRemove: "Remove {x}", acFamName: "Family name",
     acProto: "Prototype: the account is kept on this device. Real sign-in, with a phone number and a code, needs a server.",
     acNeedName: "Please enter a name.",
     // setup and privacy
@@ -744,7 +777,7 @@ const T = {
     pfModel: "室內預報推出後會用這些資料。目前只儲存在此裝置上。",
     acTitle: "{f}", acNoName: "我們的家", acLead: "全家共用一個帳戶，每個人都會收到提示。",
     acMe: "誰在使用這部手機？", acMembers: "家庭成員", acAdd: "加入家庭成員", acAddBtn: "加入",
-    acThis: "這部手機", acCare: "受照顧者", acRemove: "移除{x}", acFamName: "家庭名稱",
+    acThis: "這部手機", acCare: "受照顧者", ftMembers: "{k} 位家人使用", sumNoPhone: "未有電話號碼", sumChecks: "{w} 分鐘無回覆便提示 · 酷熱日問安 {k} 次", sumChecks0: "{w} 分鐘無回覆便提示", sumHomeNone: "未填寫", sumHomeHi: "受熱風險較高 · {k} 項原因", sumHomeHi1: "受熱風險較高 · 1 項原因", sumHomeOk: "沒有額外受熱風險", sumLinkOff: "只在此手機", sumAlertsOn: "已開啟", sumAlertsOff: "未開啟", pvSum: "只有家人看到 · 可隨時刪除", acRemove: "移除{x}", acFamName: "家庭名稱",
     acProto: "原型：帳戶只儲存在此裝置上。真正的登入（電話號碼加驗證碼）需要伺服器。",
     acNeedName: "請輸入名字。",
     suAcct: "建立家庭帳戶", suAcctLead: "全家共用一個登入。之後可以加入其他家人。",
@@ -1048,6 +1081,7 @@ function statusHead(ico, k, v, p, pv) {
 const sentTo = () => S.members.length ? `<p class="sentto">${esc(t("sentTo", {l: list(S.members.map(m => m.name))}))}</p>` : "";
 
 let tab = "today", logAll = false;
+const LOGI = {ok: ICON.ok, bad: ICON.bad, rem: ICON.drop, x: ICON.wait};
 function renderFamily() {
   const setupOn = !S.consent;
   $("setup").hidden = !setupOn; $("main").hidden = setupOn; $("tabs").hidden = setupOn;
@@ -1093,15 +1127,24 @@ function renderFamily() {
 
   const all = S.log.filter(e => dayKey(e.t) === dayKey()), L = logAll ? all : all.slice(0, 3);
   $("logMore").hidden = all.length <= 3; $("logMore").textContent = logAll ? t("less") : t("more", {k: all.length});
-  const lh = L.length ? L.map(e => `<li class="${esc(e.kind || "")}"><time>${hm(e.t)}</time><span>${esc(e.k ? t(e.k, e.v) : e.text)}</span></li>`).join("")
-                      : `<li class="empty"><time></time><span>${esc(t("logEmpty"))}</span></li>`;
+  const lh = L.length ? L.map(e => `<li class="${esc(e.kind || "")}"><i>${LOGI[e.kind] || LOGI.x}</i><time>${hm(e.t)}</time><span>${esc(e.k ? t(e.k, e.v) : e.text)}</span></li>`).join("")
+                      : `<li class="empty"><i></i><time></time><span>${esc(t("logEmpty"))}</span></li>`;
   if ($("log").dataset.h !== lh) { $("log").innerHTML = lh; $("log").dataset.h = lh; }
   if (tab === "week") renderWeek();
-  if (tab === "settings") { renderFamilyBox(); renderProfile(); renderPrivacy(); }
+  if (tab === "settings") { renderFamTop(); renderFamilyBox(); renderProfile(); renderPrivacy(); renderRows(); }
 }
 
 /* ---------- heat card (weather-app style, colour and scene from the temperature) ---------- */
 const STRIP = [6, 9, 12, 15, 18, 21, 23];
+const CI = d => `<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round">${d}</svg>`;
+const CHIP = {
+  clock: CI('<circle cx="12" cy="12" r="8.5"/><path d="M12 7.5V12l3 2"/>'),
+  fan: CI('<circle cx="12" cy="12" r="2"/><path d="M12 10c-1-4 0-7 3-7s3 4-1 7M14 12c4-1 7 0 7 3s-4 3-7-1M12 14c1 4 0 7-3 7s-3-4 1-7M10 12c-4 1-7 0-7-3s4-3 7 1"/>'),
+  therm: CI('<path d="M14 4v10.5a4 4 0 1 1-4 0V4a2 2 0 0 1 4 0z"/>'),
+  drop: CI('<path d="M12 3S6 10 6 14.5a6 6 0 0 0 12 0C18 10 12 3 12 3z"/>'),
+  ok: CI('<path d="m5 12.5 4.5 4.5L19 7.5"/>'),
+  sun: CI('<circle cx="12" cy="12" r="4"/><path d="M12 2.5v2M12 19.5v2M2.5 12h2M19.5 12h2M5.3 5.3l1.4 1.4M17.3 17.3l1.4 1.4M5.3 18.7l1.4-1.4M17.3 6.7l1.4-1.4"/>'),
+  home: CI('<path d="M4 11.5 12 5l8 6.5V19a1 1 0 0 1-1 1h-4v-5h-6v5H5a1 1 0 0 1-1-1z"/>')};
 function renderHeat() {
   const f = forecast(), card = $("heatCard"), sig = JSON.stringify([f, P.lang, new Date().getHours(), S.slots, S.name, S.careRole]);
   if (card.dataset.sig === sig) return; card.dataset.sig = sig;
@@ -1130,7 +1173,11 @@ function renderHeat() {
   let hint = "";
   if (I) { const sp = hotSpan(I.hours); hint = sp ? t("wxHot", {a: pad(sp[0]), b: pad(sp[1] % 24)}) : lv === "watch" ? t("wxWarm") : t("wxFine"); }
   else hint = rk === "bad" ? t("wxHotOut") : "";
-  $("wxHint").textContent = hint;
+  // "Hottest 13:00–22:00 · fan or AC on" becomes two chips, each with a picture.
+  const hk = I ? (hotSpan(I.hours) ? "hot" : lv === "watch" ? "warm" : "fine") : rk === "bad" ? "out" : "";
+  const ico = {hot: ["clock", "fan"], warm: ["therm", "drop"], fine: ["ok"], out: ["sun", "home"]}[hk] || [];
+  const parts = hint ? hint.split(" · ") : [];
+  $("wxHint").innerHTML = parts.map((x, i) => `<span class="chip">${CHIP[ico[i]] || ""}<span>${esc(x)}</span></span>`).join("");
   if (I) {
     const nowH = new Date().getHours(), lo = Math.min(...I.hours) - 1, hi = Math.max(...I.hours, IN_BAD + 1);
     $("wxHours").innerHTML = STRIP.map(h => { const c = I.hours[h], pc = Math.round(20 + 80 * (c - lo) / (hi - lo));
@@ -1169,19 +1216,59 @@ function renderWeek() {
   }).join("");
   const line = help ? t(help === 1 ? "wkSumHelp1" : "wkSumHelp", {h: help}) : missed ? t(missed === 1 ? "wkSumMiss1" : "wkSumMiss", {m: missed}) : asked ? t("wkSumGood") : t("wkSumNone");
   const remLine = rem ? t("wkSumRem", {a: remOk, b: rem}) : "";
+  const tone = help ? "bad" : missed ? "warn" : asked ? "good" : "none";
+  const ring = f => `<svg class="ring" width="40" height="40" viewBox="0 0 40 40"><circle cx="20" cy="20" r="16" fill="none" stroke="var(--line)" stroke-width="5"/><circle cx="20" cy="20" r="16" fill="none" stroke="var(--safe)" stroke-width="5" stroke-linecap="round" stroke-dasharray="${(f * 100.5).toFixed(1)} 101" transform="rotate(-90 20 20)"/></svg>`;
   const range = shortDate(days[0], locale()) + " – " + shortDate(days[6], locale());
   box.innerHTML = `<h2><span>${esc(t("wkTitle"))} ${sample ? `<span class="pill">${esc(t("wkSample"))}</span>` : ""}</span><small>${esc(range)}</small></h2>
     <div class="days">${cells}</div>
-    <div class="stats">
-      <div class="stat"><span>${esc(t("wkReplied"))}</span><b>${asked - missed} / ${asked}</b></div>
-      <div class="stat"><span>${esc(t("wkResp"))}</span><b>${avg == null ? t("wkNone") : esc(t("wkMin", {m: avg}))}</b></div>
-      <div class="stat"><span>${esc(t("wkHot"))}</span><b>${hot}</b></div>
-      <div class="stat"><span>${esc(t("wkHelp"))}</span><b>${help}</b></div>
+    <p class="sum ${tone}"><i>${tone === "good" ? ICON.ok : ICON.bad}</i><span>${esc(line + remLine)}</span></p>
+    <div class="tiles">
+      <div class="tile ok">${ring(asked ? (asked - missed) / asked : 0)}<b>${asked - missed}/${asked}</b><span>${esc(t("wkReplied"))}</span>${avg == null ? "" : `<small>~${esc(t("wkMin", {m: avg}))}</small>`}</div>
+      <div class="tile hot"><i>${CHIP.sun}</i><b>${hot}</b><span>${esc(t("wkHot"))}</span></div>
+      <div class="tile ${help ? "hp" : ""}"><i>${ICON.phone}</i><b>${help}</b><span>${esc(t("wkHelp"))}</span></div>
     </div>
-    <p class="sum">${esc(line + remLine)}</p>
-    <div class="legend"><span><i style="background:var(--safe)"></i>${esc(t("wkLegOk"))}</span><span><i style="background:var(--watch)"></i>${esc(t("wkLegMiss"))}</span>
-      <span><i style="background:var(--danger)"></i>${esc(t("wkLegHelp"))}</span><span><i style="background:var(--line)"></i>${esc(t("wkLegNone"))}</span></div>
-    <p class="note">${esc(t("wkTemp"))}</p>`;
+    <div class="legend"><span><i class="o ok">${ICON.ok}</i>${esc(t("wkLegOk"))}</span><span><i class="o miss">${ICON.bad}</i>${esc(t("wkLegMiss"))}</span>
+      <span><i class="o hp">${ICON.bad}</i>${esc(t("wkLegHelp"))}</span></div>`;
+}
+
+/* ---------- Family tab: a picture of who is in the family, then one short summary line per row ---------- */
+const RI = {
+  people: ['#e8743b', '<circle cx="9" cy="9" r="3.2"/><path d="M3.5 19c.7-3 2.9-4.5 5.5-4.5s4.8 1.5 5.5 4.5"/><circle cx="17" cy="8" r="2.4"/><path d="M16 13.2c2.3-.2 4 1 4.6 3.6"/>'],
+  care: ['#d9506a', '<path d="M12 20.5s-7.5-4.6-7.5-10A4.3 4.3 0 0 1 12 7.6a4.3 4.3 0 0 1 7.5 2.9c0 5.4-7.5 10-7.5 10z"/>'],
+  checks: ['#2f8a5b', '<circle cx="12" cy="12" r="8.5"/><path d="M12 7.5V12l3 2"/>'],
+  home: ['#c77a12', '<path d="M4 11.5 12 5l8 6.5V19a1 1 0 0 1-1 1h-4v-5h-6v5H5a1 1 0 0 1-1-1z"/>'],
+  link: ['#3f7fd0', '<rect x="7" y="2.5" width="10" height="19" rx="2.5"/><path d="M11 18.5h2"/>'],
+  alerts: ['#8a5bd0', '<path d="M6 16V11a6 6 0 0 1 12 0v5l2 2H4z"/><path d="M10 21h4"/>'],
+  privacy: ['#5f6b7a', '<rect x="5" y="10.5" width="14" height="10" rx="2"/><path d="M8 10.5V8a4 4 0 0 1 8 0v2.5"/>']};
+document.querySelectorAll("[data-ri]").forEach(el => { const [c, d] = RI[el.dataset.ri];
+  el.style.background = c; el.innerHTML = `<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">${d}</svg>`; });
+function renderFamTop() {
+  const box = $("famTop"), sig = JSON.stringify([S.account, S.members, S.name, S.careRole, P.lang]);
+  if (box.dataset.sig === sig) return; box.dataset.sig = sig;
+  const ms = S.members.slice(0, 4);
+  box.innerHTML = `<p class="ftname">${esc(S.account && S.account.family || t("acNoName"))}</p>
+    <div class="ftpic">
+      <div class="ftcare">${avatar(who(), 0, "lg")}<b>${esc(who())}</b><small>${esc(t("acCare"))}</small></div>
+      <div class="ftline" aria-hidden="true"><svg width="22" height="22" viewBox="0 0 24 24" fill="#d9506a"><path d="M12 20.5s-7.5-4.6-7.5-10A4.3 4.3 0 0 1 12 7.6a4.3 4.3 0 0 1 7.5 2.9c0 5.4-7.5 10-7.5 10z"/></svg></div>
+      <div class="ftmem"><div class="stack">${ms.map((m, i) => avatar(m.name, i + 1, "sm")).join("")}${S.members.length > 4 ? `<span class="avatar sm more">+${S.members.length - 4}</span>` : ""}</div>
+        <b>${esc(list(S.members.map(m => m.name)))}</b><small>${esc(t("ftMembers", {k: S.members.length}))}</small></div>
+    </div>`;
+}
+function renderRows() {
+  const set = (id, v) => { if ($(id).textContent !== v) $(id).textContent = v; };
+  set("sumPeople", list(S.members.map(m => m.name)));
+  set("sumCare", who() + " · " + (S.phone || t("sumNoPhone")));
+  const k = slotList().length;
+  set("sumChecks", t(k ? "sumChecks" : "sumChecks0", {w: S.windowMin, k}));
+  const filled = Object.values(S.profile).some(v => v), n = profileNotes(S.profile).length;
+  set("sumHome", !filled ? t("sumHomeNone") : n ? t(n === 1 ? "sumHomeHi1" : "sumHomeHi", {k: n}) : t("sumHomeOk"));
+  $("sumHome").className = filled && n ? "warn" : "";
+  const I = window.HylasSync ? HylasSync.info() : {status: "off"};
+  set("sumLink", I.status === "off" ? t("sumLinkOff")
+    : {ok: t("lnOk", {t: I.at ? hm(I.at) : "—"}), busy: t("lnBusy"), offline: t("lnOff"), gone: t("lnGone")}[I.status] || t("lnBusy"));
+  $("sumLink").className = I.status === "off" ? "" : "dot " + I.status;
+  const on = "Notification" in window && Notification.permission === "granted";
+  set("sumAlerts", t(on ? "sumAlertsOn" : "sumAlertsOff"));
 }
 
 /* ---------- family account: one login, several members with roles ---------- */
@@ -1191,10 +1278,7 @@ function renderFamilyBox() {
   const box = $("famBox"), sig = JSON.stringify([S.account, S.members, P.me, P.lang, S.name, S.careRole, famErr]);
   if (box.dataset.sig === sig) return; box.dataset.sig = sig;
   const m0 = me();
-  box.innerHTML = `<h2><span>${esc(S.account && S.account.family || t("acNoName"))}</span></h2>
-    <div class="carefor">${avatar(who(), 0)}<div><b>${esc(who())}</b><small>${S.name ? esc(roleName(S.careRole)) + " · " : ""}${esc(t("acCare"))}</small></div></div>
-    <p class="sub">${esc(t("acMembers"))}</p>
-    <ul class="members">${S.members.map((m, i) => `<li>${avatar(m.name, i + 1, "sm")}<div class="nm">${esc(m.name)} ${m0 && m.id === m0.id ? `<span class="pill me">${esc(t("acThis"))}</span>` : ""}
+  box.innerHTML = `<ul class="members">${S.members.map((m, i) => `<li>${avatar(m.name, i + 1, "sm")}<div class="nm">${esc(m.name)} ${m0 && m.id === m0.id ? `<span class="pill me">${esc(t("acThis"))}</span>` : ""}
       <small>${esc(roleName(m.role))}${m.phone ? " · " + esc(m.phone) : ""}</small></div>
       ${S.members.length > 1 ? `<button class="x" data-fam="rm" data-id="${esc(m.id)}" aria-label="${esc(t("acRemove", {x: m.name}))}">×</button>` : ""}</li>`).join("")}</ul>
     <label class="field"><span>${esc(t("acMe"))}</span><select data-fam="me">${S.members.map(m => `<option value="${esc(m.id)}"${m0 && m.id === m0.id ? " selected" : ""}>${esc(m.name)} (${esc(roleName(m.role))})</option>`).join("")}</select></label>
@@ -1251,7 +1335,7 @@ const factsHTML = () => [["i2", "pvWhat"], ["lock", "pvWhere"], ["i3", "pvWho"],
   .map(([i, k]) => `<li>${ICON[i]}<span>${esc(t(k))}</span></li>`).join("");
 let delArmed = 0;
 function renderPrivacy() {
-  $("privState").textContent = S.consent ? t("privOn", {d: longDate(dayKey(S.consent.at), locale())}) : "";
+  $("privState").textContent = t("pvSum");
   const f = factsHTML(); if ($("privFacts").dataset.h !== f) { $("privFacts").innerHTML = f; $("privFacts").dataset.h = f; }
   $("delBtn").textContent = Date.now() - delArmed < 5000 ? t("delSure") : t("del");
 }
@@ -1273,13 +1357,13 @@ function renderLinkBox() {
   const sig = JSON.stringify([I, P.lang, joinErr, joinBusy, lnMsg, S.name, S.careRole]);
   if (box.dataset.sig === sig) return; box.dataset.sig = sig;
   if (!I.code) {
-    box.innerHTML = `<h2>${esc(t("lnTitle"))}</h2><p class="note" style="margin:0 0 12px">${esc(t("lnLead"))}</p>
+    box.innerHTML = `<p class="note" style="margin:0 0 12px">${esc(t("lnLead"))}</p>
       <button class="btn solid sm" data-ln="create"${joinBusy ? " disabled" : ""}>${esc(t("lnCreate"))}</button>
       <p class="sub" style="margin-top:16px">${esc(t("lnOr"))}</p>${joinHTML("ln")}`;
     return;
   }
   const st = {ok: t("lnOk", {t: I.at ? hm(I.at) : "—"}), busy: t("lnBusy"), offline: t("lnOff"), gone: t("lnGone")}[I.status] || t("lnBusy");
-  box.innerHTML = `<h2>${esc(t("lnLinked"))}</h2><p class="lnst ${I.status}"><i></i><span>${esc(st)}</span></p>
+  box.innerHTML = `<p class="lnst ${I.status}"><i></i><span>${esc(st)}</span></p>
     <p class="sub" style="margin:0">${esc(t("lnCode"))}</p><div class="fcode" id="lnShow">${esc(fmtCode(I.code))}</div>
     <div class="lnrow"><button class="btn solid sm" data-ln="share">${esc(t("lnShare"))}</button><button class="btn sm" data-ln="copy">${esc(t(lnMsg || "lnCopy"))}</button>
       <button class="btn quiet sm" data-ln="leave">${esc(t("lnLeave"))}</button></div>

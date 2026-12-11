@@ -514,7 +514,7 @@ The heat forecast on Today is a weather-app style card:
 
 **Home screen (tablet):** the top third is a drawn sky in the day's heat colour with a big clock, the indoor temperature and the voice button, and the day's heat in one word ("今天酷熱 / Very hot"). Below it, one short message with a big icon (hot day, check-in request, reminder, help sent, checked in), the big green **我沒事 I'm OK** button and the **我需要幫助 I need help** button.
 
-**Today tab** is kept short: status, last and next check-in, the check button, the heat card, the last three log entries (tap to show all), and the forecast notes and accuracy folded into "About this forecast".
+**Today tab** is kept short and visual: status (avatar with a tick, clock or warning), the check button, the heat card, the last three log entries with an icon each (tap to show all), and the forecast notes and accuracy folded into "About this forecast". The heat card's advice is shown as chips with a picture each, for example a clock with "Hottest 13:00–22:00" and a fan with "Fan or AC on"; the strings are split at " · ".
 
 **Indoor forecast (planned field, `ai` branch).** `pipeline.py` does not write this yet. The page reads it when present:
 
@@ -533,7 +533,7 @@ Indoor levels are provisional until the team agrees thresholds: very hot at 32°
 3. **Who you look after:** their role, name (optional; the role is used if empty) and phone.
 4. **About their home** (can be skipped): floor, which way the windows face, cooling, and whether they live alone.
 
-Under **Family** you can add and remove family members, pick **who is using this phone** (saved per device, so one login works for everyone), edit the person looked after and their home, and **delete the account and all data** (tap twice). The home details show a short heat-exposure note, for example "Top-floor flats heat up most under the roof"; they are stored for the future indoor model and do not change the forecast yet.
+The **Family** tab starts with a picture of the family (the person looked after, a heart, and the family members' avatars), then one row per topic: family members, the person we look after, check-ins and reminders, about the home, link phones, alerts on this phone, privacy. Each row has a coloured icon and a one-line summary (for example "Higher heat risk · 4 reasons", "Only on this phone"); the form opens when the row is tapped. Under **Family** you can add and remove family members, pick **who is using this phone** (saved per device, so one login works for everyone), edit the person looked after and their home, and **delete the account and all data** (tap twice). The home details show a short heat-exposure note, for example "Top-floor flats heat up most under the roof"; they are stored for the future indoor model and do not change the forecast yet.
 
 Alerts say who they were sent to ("Alert sent to: Ka Yan, Ming"), and the Today log says who did what ("Ka Yan asked Mum to check in").
 
@@ -541,7 +541,7 @@ Alerts say who they were sent to ("Alert sent to: Ka Yan, Ming"), and the Today 
 
 ## B.6 Week view
 
-The **Week** tab shows the last 7 days: the day's highest temperature as a coloured chip (indoor where known), and a dot for check-ins (green all answered, amber missed one, red help pressed). Below that: check-ins answered, average reply time, very hot days, help presses, and one plain sentence, for example "Mum missed a check-in this week. Worth a call to see how they're coping with the heat." Daily totals are kept for 35 days. **Fill a sample week** adds six made-up days, labelled "Sample data".
+The **Week** tab shows the last 7 days: the day's highest temperature as a coloured chip (indoor where known), and a dot for check-ins (green all answered, amber missed one, red help pressed). Below that: one plain sentence with a coloured icon (green good, amber missed, red help), for example "Mum missed a check-in this week. Worth a call to see how they're coping with the heat.", then three picture tiles: check-ins answered (a ring, with the average reply time), very hot days, and help presses. Daily totals are kept for 35 days. **Fill a sample week** adds six made-up days, labelled "Sample data".
 
 ## B.7 Hot-day reminders and Cantonese voice (home screen)
 
