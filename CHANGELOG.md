@@ -1,0 +1,39 @@
+# Changelog: `ui` branch (family app, home screen, bot, landing page)
+
+One entry per commit, newest first: what changed and what improved on the previous version, in one or two sentences. Each commit adds its own entry. Live app: https://eshaha-r.github.io/Hylas/demo/
+
+## 2026-12-11
+
+- **Changelog added.** This file, filled in for every commit not yet in `main`, and a CLAUDE.md rule that each commit adds its own entry.
+- **88ec093 Optional profile photos.** Family members and the person looked after can add a photo; it shows in the family picture, member list and Today status, and is shrunk to a few KB so syncing stays fast. Without a photo, each person keeps a coloured initial.
+- **0471ce4 Week tab as a weather-style 7-day card.** The previous version's grey number boxes looked like a form, so the week now uses the same coloured sky card as Today, with one row per day (weather icon, temperature bar, Mum's check-in mark).
+- **ce2e541 One link opens the clean user app.** https://eshaha-r.github.io/Hylas/demo/ now opens the version without demo tools; dev mode is reached from the bottom of the Family tab or `?mode=dev`, instead of needing three different links.
+- **712c6de Pictures first, fewer words.** The Family tab went from about four phone screens of forms to one screen: a family picture, then short rows with icons that open on tap. Heat advice on Today became icon chips and the log got icons.
+
+## 2026-12-03
+
+- **71b1b6c In-app links to switch mode.** An installed iPhone app keeps its own storage, so links in Safari couldn't change its mode; dev mode now has buttons that do.
+- **13fea05 Dev and user modes.** A clean user version without prototype tools, and a dev version with everything, chosen by link and remembered per device.
+- **4609e9d Demo tools folded away; Today starts with the check-in.** The check-in button comes first and the forecast right after it, so the page is less busy than before.
+- **88758e6 Accuracy replay fix.** The hot-day replay now uses each day's own alert flag, so its hits and false alarms match the model's published counts.
+- **b3b8963 Home screen readable on tall phones.** The drawn sky no longer grows behind the text, and the text has a darker backing in light and dark mode.
+- **ccf04ca Phones linked through Supabase.** Phones that share a 12-character family code now see the same check-ins within about 3 seconds; before, every phone was on its own.
+- **160f5d6, 77d2179, edb923c CLAUDE.md working rules.** Share GitHub Pages links, sign commits as eshaha-R, and commit every working day.
+- **c4efcc1 Light mode by default.** A Light / Dark / Auto theme button; before, the app always followed the phone's setting.
+- **2a214a4 Installable on a phone.** Added the app manifest, icons and an offline-capable service worker, so it can be added to the home screen.
+- **30911c7 Message bot preview (the user's bot).** WhatsApp-style chats for the older person and the family group, sharing the app's state, with the risk score, STOP and a daily message cap.
+
+## 2026-12-01
+
+- **0757a08 CLAUDE.md: landing page and preview links.**
+- **8b05209 Landing page for GitHub Pages.** A product page with the live app embedded, plus a new home screen and shorter Today and setup screens.
+- **15b997c Family account, setup with consent, week view, reminders, Cantonese voice.** The app went from a single check-in screen to a family account with members and roles, a consent step, a 7-day view and hot-day reminders.
+- **d85561c Redesign with a weather-style heat card.** The heat forecast became a coloured card with a drawn scene that changes with the temperature.
+- **f5e43b9 Traditional Chinese and larger text.** Every family app string in both languages, plus an A+ mode.
+
+## 2026-11-30
+
+- **faeaf04 Forecast accuracy in the app.** Hit rate, false alarms and a replay of the hottest test days, folded under "About this forecast".
+- **28d158e Forecast age.** The app shows how old the forecast is and stops treating an old one as today's.
+- **e51f4ac First family check-in app.** Heat alert, "Check on Mum now", and an alert with a call button if there is no reply in time.
+- **346e929 README split** into Part A (AI) and Part B (UI).
