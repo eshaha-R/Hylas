@@ -1,0 +1,16 @@
+{
+  "name": "Hylas HomeHeat",
+  "short_name": "Hylas",
+  "description": "Home heat alerts and check-ins for older people and their families (prototype).",
+  "start_url": "./index.html",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#f1efec",
+  "theme_color": "#e8591a",
+  "lang": "en",
+  "icons": [
+    {"src": "icon-192.png", "sizes": "192x192", "type": "image/png"},
+    {"src": "icon-512.png", "sizes": "512x512", "type": "image/png"},
+    {"src": "icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable"}
+  ]
+}

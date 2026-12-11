@@ -4,6 +4,7 @@ One entry per commit, newest first: what changed and what improved on the previo
 
 ## 2026-12-11
 
+- **Merged `main` (with the `ui` work) into `ai`.** README Part A from `ai` and Part B from `ui` combined into one file, and one CLAUDE.md for both, so `ai` can merge into `main`.
 - **Changelog renamed to `CHANGELOG-ai.md`.** So the `ai` and `ui` changelogs can both live in `main` without clashing.
 - **CLAUDE.md: keep answers short.** Records the user's request for short replies with only the key facts.
 - **Changelog added.** This file, filled in for every commit not yet in `main`, and a CLAUDE.md rule that each commit adds its own entry; CLAUDE.md now uses the private noreply commit address, like `ui`.

@@ -1,0 +1,591 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#e8591a">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Hylas">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon-192.png">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<title>Hylas message bot</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Atkinson+Hyperlegible:wght@400;700&family=Noto+Sans+HK:wght@400;500;700&display=swap" rel="stylesheet">
+<style>
+/* Hylas message bot prototype (see README B.9).
+   Same look and the same saved state as demo/index.html: a reply here shows in the family app and on the
+   home screen, and a check-in started there shows here. Nothing is sent to a real phone. */
+:root{
+  --bg:#f1efec; --card:#ffffff; --surface:#f3f1ee; --ink:#1d1b19; --ink2:#45403b; --mute:#7a7169; --line:#e6e0d8;
+  --safe:#16794f; --safe-bg:#e4f3ea; --watch:#a85508; --watch-bg:#fff0dc; --danger:#c42619; --danger-bg:#fde9e7;
+  --focus:#2563eb; --bezel:#1d1b19; --mine:#ffe7cf; --chat:#ebe6df;
+  --shadow:0 30px 60px -24px rgba(60,30,10,.3),0 10px 20px -12px rgba(0,0,0,.15);
+  --soft:0 1px 2px rgba(30,20,10,.04),0 10px 24px -14px rgba(30,20,10,.14);
+  color-scheme:light;
+}
+@media (prefers-color-scheme:dark){
+  :root{--bg:#131110;--card:#1e1b19;--surface:#171513;--ink:#f3eee9;--ink2:#d6cec6;--mute:#a69c92;--line:#36302b;
+    --safe:#4fc28d;--safe-bg:#143326;--watch:#f2a541;--watch-bg:#3a2810;--danger:#ff7468;--danger-bg:#401713;
+    --focus:#7aa7ff;--bezel:#000;--mine:#4a2e14;--chat:#100e0d;--shadow:0 30px 60px -20px rgba(0,0,0,.7);--soft:0 10px 24px -14px rgba(0,0,0,.6);color-scheme:dark}
+}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:1rem/1.45 "Atkinson Hyperlegible","Noto Sans HK",system-ui,"PingFang HK","Microsoft JhengHei",sans-serif}
+:lang(zh-HK){font-family:"Noto Sans HK","Atkinson Hyperlegible",system-ui,"PingFang HK","Microsoft JhengHei",sans-serif}
+button,input,select{font:inherit;color:inherit}
+:focus-visible{outline:3px solid var(--focus);outline-offset:2px}
+[hidden]{display:none!important}
+.site{max-width:1180px;margin:0 auto;padding:20px clamp(14px,3vw,32px) 40px}
+.masthead{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:12px 24px;margin-bottom:16px}
+.brand{display:flex;align-items:center;gap:12px}
+.brand b{font-size:1.25rem}
+.brand small{display:block;color:var(--mute);font-size:.85rem}
+.top-r{display:flex;gap:8px;align-items:center}
+.top-r a,.top-r button{padding:8px 14px;border:0;border-radius:999px;background:var(--card);font-size:.85rem;cursor:pointer;box-shadow:var(--soft);color:var(--ink);text-decoration:none}
+.demo{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-bottom:16px}
+.demo span{font-size:.8rem;color:var(--mute);margin-right:2px}
+.demo button{padding:8px 14px;border:0;border-radius:999px;background:var(--card);font-size:.82rem;cursor:pointer;box-shadow:var(--soft)}
+.demo button:hover{background:var(--surface)}
+.demo button.go{background:var(--ink);color:var(--card)}
+
+/* risk card */
+.risk{display:grid;grid-template-columns:auto 1fr;gap:6px 18px;align-items:center;padding:16px 20px;border-radius:22px;background:var(--card);box-shadow:var(--soft);margin-bottom:22px}
+.lvl{grid-row:span 2;display:grid;place-items:center;min-width:118px;padding:10px 14px;border-radius:16px;font-weight:700;text-align:center;line-height:1.15}
+.lvl small{display:block;font-weight:400;font-size:.75rem;opacity:.85}
+.lvl.l0{background:var(--safe-bg);color:var(--safe)}
+.lvl.l1{background:var(--watch-bg);color:var(--watch)}
+.lvl.l2{background:#f26b21;color:#fff}
+.lvl.l3{background:#b3221a;color:#fff}
+.lvl.none{background:var(--surface);color:var(--mute)}
+.risk h2{margin:0;font-size:1.05rem}
+.chips{display:flex;flex-wrap:wrap;gap:6px}
+.chips span{padding:3px 10px;border-radius:999px;background:var(--surface);font-size:.82rem;color:var(--ink2)}
+.risk .note{grid-column:1/-1;margin:4px 0 0;font-size:.78rem;color:var(--mute)}
+
+/* phones */
+.stage{display:grid;grid-template-columns:repeat(2,minmax(0,380px));justify-content:center;gap:40px;align-items:start}
+.device{display:flex;flex-direction:column;align-items:center;gap:10px}
+.cap{font-size:.85rem;color:var(--mute);margin:0;text-align:center}
+.frame{width:100%;background:var(--bezel);padding:10px;border-radius:46px;box-shadow:var(--shadow)}
+.screen{display:flex;flex-direction:column;height:720px;overflow:hidden;background:var(--chat);border-radius:36px}
+.chead{display:flex;align-items:center;gap:10px;padding:34px 16px 10px;background:var(--card);border-bottom:1px solid var(--line)}
+.av{width:38px;height:38px;border-radius:50%;display:grid;place-items:center;font-weight:700;color:#fff;background:linear-gradient(135deg,#f59e3b,#d9481c);flex:none}
+.chead b{display:block;line-height:1.1}
+.chead small{color:var(--mute);font-size:.78rem}
+.chead select{margin-left:auto;padding:4px 6px;border:1px solid var(--line);border-radius:10px;background:var(--surface);font-size:.78rem}
+.msgs{flex:1;overflow:auto;padding:14px 12px;display:flex;flex-direction:column;gap:8px;scrollbar-width:thin}
+.empty{margin:auto;max-width:250px;text-align:center;color:var(--mute);font-size:.88rem}
+.b{max-width:86%;padding:8px 12px 6px;border-radius:16px;background:var(--card);box-shadow:0 1px 1px rgba(0,0,0,.06);white-space:pre-line;font-size:.95rem;align-self:flex-start;border-top-left-radius:4px}
+.b.me{align-self:flex-end;background:var(--mine);border-top-left-radius:16px;border-top-right-radius:4px}
+.b .who{display:block;font-size:.75rem;font-weight:700;color:#c2410c;margin-bottom:2px}
+.b .en{display:block;margin-top:6px;padding-top:6px;border-top:1px dashed var(--line);color:var(--ink2);font-size:.88rem}
+.b time{display:block;text-align:right;font-size:.7rem;color:var(--mute);margin-top:2px}
+.b.alert{border-left:4px solid var(--danger)}
+.b.good{border-left:4px solid var(--safe)}
+.b.warn{border-left:4px solid #f26b21}
+.b.call{background:#2b2724;color:#f3eee9}
+.b.call .en{color:#d6cec6;border-color:#4a433d}
+.b.call time{color:#a69c92}
+.b .tag{display:inline-block;margin-bottom:4px;padding:1px 8px;border-radius:999px;background:#f26b21;color:#fff;font-size:.72rem;font-weight:700}
+.sys{align-self:center;max-width:90%;padding:4px 10px;border-radius:999px;background:rgba(0,0,0,.06);font-size:.76rem;color:var(--ink2);text-align:center}
+.quick{display:flex;gap:6px;padding:8px 10px 0;flex-wrap:wrap;background:var(--card);border-top:1px solid var(--line)}
+.quick button{flex:1;min-height:42px;padding:6px 10px;border:0;border-radius:12px;background:var(--surface);font-weight:700;cursor:pointer;font-size:.88rem}
+.quick button.okb{background:var(--safe-bg);color:var(--safe)}
+.quick button.hpb{background:var(--danger-bg);color:var(--danger)}
+.send{display:flex;gap:8px;padding:8px 10px 20px;background:var(--card)}
+.send input{flex:1;min-height:42px;padding:8px 14px;border:1px solid var(--line);border-radius:999px;background:var(--surface)}
+.send button{width:42px;height:42px;border:0;border-radius:50%;background:var(--ink);color:var(--card);cursor:pointer;font-weight:700}
+.send select{max-width:110px;border:1px solid var(--line);border-radius:12px;background:var(--surface);font-size:.8rem;padding:0 6px}
+.foot{margin-top:26px;font-size:.8rem;color:var(--mute);text-align:center}
+.foot a{color:inherit}
+body.single .site{padding:10px}
+body.single .masthead,body.single .demo,body.single .foot{display:none}
+.mswitch,.ctabs{display:none;gap:6px;margin:0 auto 12px;max-width:420px;padding:4px;background:var(--card);border-radius:14px;box-shadow:var(--soft)}
+.mswitch a,.mswitch button,.ctabs button{flex:1;padding:10px;border:0;border-radius:10px;background:transparent;font-weight:700;color:var(--mute);text-align:center;text-decoration:none;cursor:pointer;font-size:.95rem}
+.mswitch [aria-pressed=true],.ctabs [aria-pressed=true]{background:var(--ink);color:var(--card)}
+@media (max-width:860px){.stage{grid-template-columns:minmax(0,420px)}
+  .mswitch,.ctabs{display:flex}
+  body:not(.single) .masthead .top-r a{display:none}
+  .stage[data-c=e] #dFam,.stage[data-c=f] #dElder{display:none}
+  .frame{padding:0;background:none;box-shadow:none}
+  .screen{height:calc(100dvh - 120px);min-height:520px;border-radius:24px}
+  .chead{padding-top:12px}
+  .demo{flex-wrap:nowrap;overflow-x:auto;padding-bottom:4px}
+  .demo button{flex:none}
+  .demo span{display:none}
+  .risk{grid-template-columns:1fr}.lvl{grid-row:auto;justify-self:start}
+}
+body.single .mswitch,body.single .ctabs{display:none}
+body.single .stage[data-c] .device{display:flex}
+</style>
+</head>
+<body>
+<div class="site">
+  <header class="masthead">
+    <div class="brand"><svg width="40" height="40" viewBox="0 0 40 40" aria-hidden="true"><rect width="40" height="40" rx="12" fill="#e8591a"/><circle cx="20" cy="17" r="7" fill="#ffd38a"/><path d="M6 32h28" stroke="#fff" stroke-width="3" stroke-linecap="round"/></svg>
+      <div><b>Hylas</b><small id="sub"></small></div></div>
+    <div class="top-r"><a href="index.html" id="appLink"></a><button id="langBtn" type="button"></button></div>
+  </header>
+  <div class="mswitch" role="group" aria-label="Choose screen">
+    <a href="index.html#family" id="mFam"></a><a href="index.html#home" id="mHome"></a><button type="button" aria-pressed="true" id="mChats"></button>
+  </div>
+  <div class="demo" id="demo"></div>
+  <section class="risk" id="risk" aria-live="polite"></section>
+  <div class="ctabs" role="group" aria-label="Choose chat"><button type="button" data-c="e" aria-pressed="true" id="cE"></button><button type="button" data-c="f" aria-pressed="false" id="cF"></button></div>
+  <main class="stage">
+    <div class="device" id="dElder">
+      <p class="cap" id="capE"></p>
+      <div class="frame"><div class="screen">
+        <div class="chead"><div class="av">H</div><div><b>Hylas</b><small id="viaE"></small></div>
+          <select id="channel" aria-label="Channel"></select></div>
+        <div class="msgs" id="mE" aria-live="polite"></div>
+        <div class="quick" id="qE"></div>
+        <form class="send" id="fE"><input id="iE" autocomplete="off" aria-label="Reply"><button aria-label="Send">➤</button></form>
+      </div></div>
+    </div>
+    <div class="device" id="dFam">
+      <p class="cap" id="capF"></p>
+      <div class="frame"><div class="screen">
+        <div class="chead"><div class="av" style="background:linear-gradient(135deg,#5c9ede,#2c5ea8)">♥</div><div><b id="famName"></b><small id="famWho"></small></div></div>
+        <div class="msgs" id="mF" aria-live="polite"></div>
+        <div class="quick" id="qF"></div>
+        <form class="send" id="fF"><select id="asWho" aria-label="Sending as"></select><input id="iF" autocomplete="off" aria-label="Message"><button aria-label="Send">➤</button></form>
+      </div></div>
+    </div>
+  </main>
+  <p class="foot" id="foot"></p>
+</div>
+
+<script src="forecast.js" onerror="window.FORECAST=window.FORECAST||null"></script>
+<script>
+(() => {
+// Shared with demo/index.html: the same saved state (KEY) and per-device preferences (PREF).
+const KEY = "hylas-checkin-v1", PREF = "hylas-prefs-v1", BOT = "hylas-bot-v1";
+const $ = id => document.getElementById(id);
+const pad = n => String(n).padStart(2, "0");
+const hm = t => { const d = new Date(t); return pad(d.getHours()) + ":" + pad(d.getMinutes()); };
+const dayKey = (t = Date.now()) => { const d = new Date(t); return d.getFullYear() + "-" + pad(d.getMonth() + 1) + "-" + pad(d.getDate()); };
+const addDays = (k, n) => { const d = new Date(k + "T12:00"); d.setDate(d.getDate() + n); return dayKey(d); };
+const esc = s => String(s).replace(/[&<>"]/g, c => ({"&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;"}[c]));
+const IN_BAD = 32, IN_WATCH = 29;
+const DAILY_CAP = 6;   // most messages Hylas starts with the person on one day (replies to them don't count)
+
+/* ---------- risk engine (rules, provisional; README B.9) ---------- */
+// Points from the weather: outdoor max, indoor max, warm night. Personal and home factors only add to an
+// existing heat risk, never create one. Levels: Low < 2, Moderate < 3.5, High < 5, Severe from 5.
+function assess(f, pf) {
+  if (!f) return null;
+  const why = [], out = f.pred, inMax = f.indoor ? f.indoor.max : null;
+  const night = f.indoor ? Math.min(...f.indoor.hours.slice(0, 7)) : null;
+  let env = out >= 35 ? 4 : out >= 33 ? 3 : out >= 32 ? 2 : out >= 30 ? 1 : 0;
+  if (env) why.push(["w_out", {c: out.toFixed(0)}]);
+  if (inMax != null && inMax >= IN_WATCH) { env += inMax >= 34 ? 1.5 : inMax >= IN_BAD ? 1 : .5; why.push(["w_in", {c: inMax.toFixed(0)}]); }
+  if (night != null && night >= 28) { env += 1; why.push(["w_night", {c: night.toFixed(0)}]); }
+  let pers = 0;
+  if (env >= 1) {
+    pf = pf || {};
+    if (pf.floor === "top") { pers += .5; why.push(["w_top"]); }
+    if (pf.facing === "w") { pers += .5; why.push(["w_west"]); }
+    if (pf.ac === "rare" || pf.ac === "fan" || pf.ac === "no") { pers += .5; why.push(["w_ac"]); }
+    if (pf.alone === "yes") { pers += .5; why.push(["w_alone"]); }
+  }
+  const score = env + pers, lv = score < 2 ? 0 : score < 3.5 ? 1 : score < 5 ? 2 : 3;
+  const span = f.indoor ? hotSpan(f.indoor.hours) : null;
+  // 2-3 actions, picked from the reasons
+  const acts = [], lowAc = pf && (pf.ac === "rare" || pf.ac === "fan" || pf.ac === "no");
+  if (pf && (pf.floor === "top" || pf.facing === "w")) acts.push(["a_curtain"]);
+  acts.push(["a_water"]);
+  // cooled places are open in the daytime, so the suggested window stays within 12:00-18:00
+  const cs = span ? [Math.max(span[0], 12), Math.min(span[1], 18)] : [13, 17];
+  acts.push(lowAc ? ["a_cool", {s: cs[0] < cs[1] ? cs : [13, 17]}] : ["a_ac"]);
+  if (acts.length < 3) acts.push(["a_rest"]);
+  return {lv, score, why, out, inMax, night, span: span || [13, 17], spanGuess: !span, acts: acts.slice(0, 3)};
+}
+function hotSpan(hrs) {
+  const hot = hrs.map((c, h) => c >= IN_BAD ? h : -1).filter(h => h >= 0);
+  return hot.length ? [hot[0], hot[hot.length - 1] + 1] : null;
+}
+
+/* ---------- text: family messages in the reader's language; messages to the person in both ---------- */
+const hEn = h => h === 0 || h === 24 ? "midnight" : h < 12 ? h + "am" : h === 12 ? "noon" : (h - 12) + "pm";
+const hZh = h => h === 0 || h === 24 ? "午夜12時" : h < 12 ? "上午" + h + "時" : h === 12 ? "中午12時" : h < 18 ? "下午" + (h - 12) + "時" : "晚上" + (h - 12) + "時";
+const spanEn = s => hEn(s[0]) + "–" + hEn(s[1]);
+const spanZh = s => hZh(s[0]) + "至" + hZh(s[1]);
+const T = {
+  en: {
+    tabFam: "Family", tabHome: "Home screen", tabChats: "Chats", cE: "{n}'s chat", cF: "Family chat",
+    sub: "Message bot preview · same family as the app", app: "Open the app", langBtn: "中文",
+    capE: "{n}'s phone: chat with Hylas", capF: "Family chat", famWho: "Hylas + {k} family members",
+    via: "via {c}", ch_wa: "WhatsApp", ch_sms: "SMS", ch_wc: "WeChat", ch_call: "Phone call",
+    demo: "Demo:", dSample: "Sample family", dEve: "Evening before: heads-up", dMorn: "Morning reminder", dCheck: "Send a check-in",
+    dHot: "Make today very hot", dMild: "Make today mild", dModel: "Use model forecast", dClear: "Clear chats",
+    lv: ["Low", "Moderate", "High", "Severe"], risk: "risk", today: "Today", tomorrow: "Tomorrow",
+    riskH: "{d}: {l} heat risk for {n}", noFc: "No current forecast", noFcP: "Hylas will send a 'check the weather yourself' message instead of nothing.",
+    riskWhy: "Why", riskNote: "Rules prototype. Thresholds are provisional and need checking with a doctor or pharmacist. Only one day ahead for now: 3–5 days needs a multi-day model.",
+    noFam: "Set up a family in the app first, or press “Sample family”.",
+    emptyE: "Messages Hylas sends to {n} will appear here.", emptyF: "Alerts and replies for the family will appear here.",
+    w_out: "{c}°C outdoors", w_in: "home up to {c}°C", w_night: "warm night ({c}°C)", w_top: "top floor", w_west: "west-facing windows",
+    w_ac: "little cooling", w_alone: "lives alone",
+    a_curtain: "Close curtains by 11am", a_water: "Drink a glass of water every 2 hours", a_waterNow: "Drink a glass of water now",
+    a_cool: "Go somewhere cool {s} (community centre, library or mall)", a_ac: "Use the air-con this afternoon", a_rest: "Stay in and rest at midday",
+    qOk: "1 · I'm OK", qHelp: "2 · Need help", qCall: "I'll call", qDone: "Reached, all fine", sendAs: "as",
+    sAsk: "Hylas asked {n} to check in · {t}", sCap: "Daily limit of {c} messages to {n} reached; not sent.", sOpt: "{n} has stopped messages; not sent.",
+    foot: "Prototype: nothing is sent to a real phone. Not medical advice. In an emergency call 999.",
+    F_heads: (v, L) => `⚠️ ${v.dw}: ${L.lv[v.lv]} heat risk for ${v.n}\n${v.out}°C outdoors · home hottest about ${spanEn(v.span)}${v.spanGuess ? " (estimate)" : ""}\nWhy: ${v.why}\n${v.told ? `We've asked ${v.n} to:` : `${v.n} has stopped Hylas messages. Please pass this on:`}\n${v.acts}\nCheck-ins at ${v.slots}. We'll tell you here if ${v.n} doesn't reply.`,
+    F_watch: (v, L) => `🌤 ${v.dw}: Moderate heat risk for ${v.n} (${v.why}). No alert sent to ${v.n}.`,
+    F_nofc: () => "ℹ️ No current heat forecast today. We asked the person to check the HKO weather themselves.",
+    F_ok: v => `✅ ${v.n} replied OK at ${v.t}${v.via === "msg" ? " (by message)" : v.via === "tab" ? " (on the tablet)" : ""}.`,
+    F_help: v => `🆘 ${v.n} asked for help at ${v.t}.\nCall now${v.ph ? ": " + v.ph : ""}. Tap “I'll call” so others know.`,
+    F_miss: v => `⚠️ No reply from ${v.n} to the ${v.t} check-in.\nPlease call${v.ph ? ": " + v.ph : ""}. Tap “I'll call” so others know.`,
+    F_ack: v => `👍 ${v.m} is calling ${v.n}.`,
+    F_res: v => `✅ ${v.m} reached ${v.n}. Alert closed.`,
+    F_stop: v => `${v.n} replied STOP. Check-ins by message are paused until they reply START. Alerts for you continue.`,
+    F_start: v => `${v.n} replied START. Messages are back on.`,
+    m_call: "I'll call now", m_done: "Reached them, all fine",
+  },
+  zh: {
+    tabFam: "家人", tabHome: "長者螢幕", tabChats: "對話", cE: "{n}的對話", cF: "家庭群組",
+    sub: "訊息機械人預覽 · 與應用程式同一家庭", app: "開啟應用程式", langBtn: "EN",
+    capE: "{n}的手機：與 Hylas 對話", capF: "家庭群組", famWho: "Hylas + {k} 位家人",
+    via: "經 {c}", ch_wa: "WhatsApp", ch_sms: "短訊", ch_wc: "微信", ch_call: "電話",
+    demo: "示範：", dSample: "示範家庭", dEve: "前一晚：預先通知", dMorn: "早上提醒", dCheck: "發出問安",
+    dHot: "設定今天酷熱", dMild: "設定今天溫和", dModel: "使用模型預報", dClear: "清除對話",
+    lv: ["低", "中", "高", "極高"], risk: "風險", today: "今天", tomorrow: "明天",
+    riskH: "{d}：{n}的炎熱風險為「{l}」", noFc: "沒有最新預報", noFcP: "Hylas 會發出「請自行留意天氣」訊息，而不是甚麼都不發。",
+    riskWhy: "原因", riskNote: "規則原型。門檻屬暫定，需要醫生或藥劑師核實。目前只預測一天：3至5天需要多日模型。",
+    noFam: "請先在應用程式設定家庭，或按「示範家庭」。",
+    emptyE: "Hylas 發給{n}的訊息會在這裏顯示。", emptyF: "給家人的提示和回覆會在這裏顯示。",
+    w_out: "戶外 {c}°C", w_in: "家中高達 {c}°C", w_night: "晚上仍有 {c}°C", w_top: "頂樓", w_west: "窗戶向西",
+    w_ac: "降溫設備不足", w_alone: "獨居",
+    a_curtain: "上午11時前拉上窗簾", a_water: "每兩小時飲一杯水", a_waterNow: "現在飲一杯水",
+    a_cool: "{s}到涼快的地方（社區中心、圖書館或商場）", a_ac: "今天下午開冷氣", a_rest: "中午留在家中休息",
+    qOk: "1 · 我沒事", qHelp: "2 · 需要幫助", qCall: "我來打", qDone: "已聯絡，沒事", sendAs: "身分",
+    sAsk: "Hylas 請{n}報平安 · {t}", sCap: "今天發給{n}的訊息已達 {c} 則上限，未有發出。", sOpt: "{n}已停止接收訊息，未有發出。",
+    foot: "原型：不會發送到真實手機。非醫療建議。緊急情況請致電 999。",
+    F_heads: (v, L) => `⚠️ ${v.dw}：${v.n}的炎熱風險為「${L.lv[v.lv]}」\n戶外 ${v.out}°C · 家中最熱約${spanZh(v.span)}${v.spanGuess ? "（估計）" : ""}\n原因：${v.why}\n${v.told ? `我們已提醒${v.n}：` : `${v.n}已停止接收訊息，請代為轉告：`}\n${v.acts}\n問安時間 ${v.slots}。如${v.n}沒有回覆，我們會在這裏通知你。`,
+    F_watch: (v, L) => `🌤 ${v.dw}：${v.n}的炎熱風險為「中」（${v.why}）。未有提示${v.n}。`,
+    F_nofc: () => "ℹ️ 今天未有最新炎熱預報。我們已請長者自行留意天文台天氣。",
+    F_ok: v => `✅ ${v.n}在 ${v.t} 回覆沒事${v.via === "msg" ? "（訊息）" : v.via === "tab" ? "（平板）" : ""}。`,
+    F_help: v => `🆘 ${v.n}在 ${v.t} 求助。\n請立即致電${v.ph ? "：" + v.ph : ""}。按「我來打」讓其他家人知道。`,
+    F_miss: v => `⚠️ ${v.n}沒有回覆 ${v.t} 的問安。\n請致電${v.ph ? "：" + v.ph : ""}。按「我來打」讓其他家人知道。`,
+    F_ack: v => `👍 ${v.m}正在致電${v.n}。`,
+    F_res: v => `✅ ${v.m}已聯絡上${v.n}。提示已結束。`,
+    F_stop: v => `${v.n}回覆了 STOP。訊息問安已暫停，直至對方回覆 START。你仍會收到提示。`,
+    F_start: v => `${v.n}回覆了 START。訊息已恢復。`,
+    m_call: "我現在打過去", m_done: "已聯絡上，沒事",
+  }
+};
+// Messages to the person: Traditional Chinese first, English under it (like the home screen).
+const E = {
+  heads: v => [`⚠️ ${v.dz}酷熱，戶外最高 ${v.out}°C。\n家中最熱約${spanZh(v.span)}。\n${v.az}`,
+               `⚠️ ${v.de} will be very hot: ${v.out}°C outdoors.\nYour home is hottest about ${spanEn(v.span)}.\n${v.ae}`],
+  morn: v => [`☀️ 早晨！今天酷熱。\n${v.az}`, `☀️ Good morning! Today is very hot.\n${v.ae}`],
+  check: () => ["你好嗎？\n回覆 1 = 我沒事\n回覆 2 = 我需要幫助", "How are you?\nReply 1 = I'm OK\nReply 2 = I need help"],
+  okThanks: () => ["收到，多謝！記得飲水。", "Got it, thank you! Remember to drink water."],
+  helpAck: () => ["已通知家人，他們會盡快打給你。\n緊急情況請致電 999。", "Your family has been told and will call you soon.\nIn an emergency call 999."],
+  nudge: () => ["我們未收到你的回覆，家人會打電話給你。", "We haven't heard from you. Your family will call you."],
+  nofc: () => ["今天未能取得炎熱預報，請自行留意天文台天氣。", "We couldn't get today's heat forecast. Please check the HKO weather yourself."],
+  stop: () => ["已停止訊息。回覆 START 可重新開始。", "Messages stopped. Reply START to turn them back on."],
+  start: () => ["歡迎回來！訊息已恢復。", "Welcome back! Messages are on again."],
+  what: () => ["回覆 1 = 我沒事，2 = 我需要幫助。\n回覆 STOP 停止訊息。", "Reply 1 = I'm OK, 2 = I need help.\nReply STOP to stop messages."],
+  disc: () => ["非醫療建議。緊急情況請致電 999。", "Not medical advice. In an emergency call 999."],
+};
+const ROLE = {en: {mum: "Mum", dad: "Dad", grandma: "Grandma", grandpa: "Grandpa", daughter: "Daughter", son: "Son", grandchild: "Grandchild", helper: "Helper", other: "Family member"},
+              zh: {mum: "媽媽", dad: "爸爸", grandma: "婆婆", grandpa: "公公", daughter: "女兒", son: "兒子", grandchild: "孫", helper: "家傭", other: "家人"}};
+
+/* ---------- state ---------- */
+let P, S, B;
+function loadP() { try { P = Object.assign({lang: /^zh/i.test(navigator.language || "") ? "zh" : "en", big: false, voice: false, me: ""}, JSON.parse(localStorage.getItem(PREF) || "{}")); } catch (e) { P = {lang: "en", me: ""}; } }
+function loadS() { try { S = JSON.parse(localStorage.getItem(KEY) || "null"); } catch (e) { S = null; }
+  if (S) S = Object.assign({log: [], history: {}, members: [], profile: {}, slots: "10:00, 14:00, 18:00", windowMin: 1, slotsDone: {}}, S); }
+function loadB() { try { B = JSON.parse(localStorage.getItem(BOT) || "null"); } catch (e) { B = null; }
+  B = Object.assign({elder: [], family: [], sent: {}, seen: null, optout: false, channel: "wa", cap: {}}, B || {}); }
+function saveS() { try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) {} }
+function saveB() { try { localStorage.setItem(BOT, JSON.stringify(B)); } catch (e) {} }
+const L = () => T[P.lang] || T.en;
+function t(k, v) { const s = L()[k] ?? T.en[k] ?? k; return typeof s === "string" ? s.replace(/\{(\w+)\}/g, (_, x) => v && v[x] != null ? v[x] : "") : s; }
+const nameIn = lang => S && S.name ? S.name : ROLE[lang][(S && S.careRole) || "mum"];
+const who = () => nameIn(P.lang);
+const member = id => S && S.members.find(m => m.id === id);
+// Same log format as the app: a string key plus values, translated when shown.
+function appLog(k, v, kind) {
+  S.log.unshift({t: Date.now(), k, v: Object.assign({m: (member(P.me) || S.members[0] || {}).name || ""}, v), kind: kind || ""});
+  S.log = S.log.filter(e => dayKey(e.t) === dayKey()).slice(0, 50);
+}
+function H(day = dayKey()) { return S.history[day] || (S.history[day] = {asked: 0, ok: 0, missed: 0, help: 0, resp: [], rem: 0, remOk: 0}); }
+
+/* ---------- forecast (same reading as the app) ---------- */
+const curve = (mid, amp, peak) => Array.from({length: 24}, (_, h) => +(mid + amp * Math.cos((h - peak) / 24 * 2 * Math.PI)).toFixed(1));
+const SAMPLE = {hot: {pred: 34.6, hours: curve(31.2, 1.9, 17)}, mild: {pred: 25.4, hours: curve(24.6, 1.4, 16)}};
+function forecast() {
+  const D = S && SAMPLE[S.heatOverride];
+  if (D) return {date: dayKey(), pred: D.pred, alertAt: 32, sample: true, indoor: {hours: D.hours, max: Math.max(...D.hours)}};
+  const F = window.FORECAST; if (!F) return null;
+  const date = F.target || F.forecast_date, pred = F.pred ?? F.predicted_max_c, alertAt = F.alert_at ?? F.alert_at_c ?? 32;
+  if (!date || pred == null) return null;
+  const I = F.indoor, ok = I && Array.isArray(I.hours) && I.hours.length === 24;
+  return {date, pred: Number(pred), alertAt: Number(alertAt), indoor: ok ? {hours: I.hours, max: I.max_c ?? Math.max(...I.hours)} : null};
+}
+const isCurrent = f => f && (f.date === dayKey() || f.date === addDays(dayKey(), 1));
+
+/* ---------- sending ---------- */
+function toElder(k, v, cls, opts) {
+  opts = opts || {};
+  if (B.optout && !opts.force) { sys("family", "sOpt"); return false; }
+  if (!opts.reply) {
+    const d = dayKey(), n = B.cap[d] || 0;
+    if (n >= DAILY_CAP) { sys("family", "sCap", {c: DAILY_CAP}); return false; }
+    B.cap = {[d]: n + 1};
+  }
+  B.elder.push({t: Date.now(), by: "bot", k, v: v || {}, cls: cls || ""});
+  return true;
+}
+const toFamily = (k, v, cls) => B.family.push({t: Date.now(), by: "bot", k, v: v || {}, cls: cls || ""});
+const sys = (where, k, v) => B[where].push({t: Date.now(), sys: true, k, v: v || {}});
+const trim = () => { B.elder = B.elder.slice(-80); B.family = B.family.slice(-80); };
+
+function riskMsg(dayWord) {   // dayWord: "today" | "tomorrow"
+  const f = forecast();
+  if (!S || !S.consent) return;
+  if (!isCurrent(f)) { toElder("nofc", {}, "warn"); toFamily("F_nofc"); return done(); }
+  const a = assess(f, S.profile);
+  const v = {lv: a.lv, out: a.out.toFixed(0), span: a.span, spanGuess: a.spanGuess, why: a.why, acts: a.acts, dw: dayWord, slots: S.slots};
+  if (a.lv >= 2) {
+    if (dayWord === "today") { v.acts = [["a_waterNow"]].concat(a.acts.filter(x => x[0] !== "a_water")).slice(0, 3); v.told = toElder("morn", v, "warn"); }
+    else { v.told = toElder("heads", v, "warn"); if (v.told) B.elder.push({t: Date.now(), by: "bot", k: "disc", v: {}, cls: ""}); }
+    toFamily("F_heads", v, "warn");
+    appLog(dayWord === "today" ? "lBotMorn" : "lBotHeads", null, "rem");
+    saveS();
+  } else if (a.lv === 1) toFamily("F_watch", v);
+  else toFamily("F_watch", Object.assign(v, {low: true}));
+  done();
+}
+
+/* ---------- replies from the person ---------- */
+function elderSays(text) {
+  text = text.trim(); if (!text || !S) return;
+  B.elder.push({t: Date.now(), by: "elder", raw: text});
+  const u = text.toUpperCase();
+  if (/^(STOP|停止)$/.test(u)) { B.optout = true; toElder("stop", {}, "", {force: true, reply: true}); toFamily("F_stop", {}); appLog("lBotStop", null, "bad"); saveS(); return done(); }
+  if (/^(START|開始)$/.test(u)) { B.optout = false; toElder("start", {}, "", {reply: true}); toFamily("F_start", {}); appLog("lBotStart", null, "ok"); saveS(); return done(); }
+  const ok = /^(1|OK|好|沒事|冇事|I'?M OK)$/i.test(text), help = /^(2|HELP|救命|幫手|求助)$/i.test(text);
+  if (!ok && !help) { toElder("what", {}, "", {reply: true}); return done(); }
+  B.lastReply = Date.now();
+  const now = Date.now(), wasAsked = S.request && S.request.status === "waiting";
+  const r = wasAsked ? S.request : (S.request = {at: now, due: now, status: ok ? "ok" : "help", own: true});
+  r.status = ok ? "ok" : "help"; r.answeredAt = now; r.via = "msg";
+  if (ok) { S.lastOk = now; H().ok++; if (wasAsked) H().resp.push(Math.max(0, (now - r.at) / 60000)); appLog("lOkMsg", null, "ok"); }
+  else { H().help++; appLog("lHelpMsg", null, "bad"); }
+  saveS(); sync(); done();
+}
+
+/* ---------- family chat ---------- */
+function familySays(text, act) {
+  if (!S) return;
+  const m = member($("asWho").value) || S.members[0]; if (!m) return;
+  if (text) B.family.push({t: Date.now(), by: m.id, raw: text});
+  const r = S.request, open = r && (r.status === "help" || r.status === "missed");
+  if (act === "call" && open) { r.ack = m.id; toFamily("F_ack", {m: m.id}); appLog("lBotAck", {m: m.name}); saveS(); }
+  if (act === "done" && open) { r.status = "resolved"; toFamily("F_res", {m: m.id}, "good"); appLog("lReached", {m: m.name}); saveS(); B.seen = {at: r.at, status: "resolved"}; }
+  done();
+}
+
+/* ---------- keep in step with the app ---------- */
+// Watches the shared check-in request and turns each change into messages, so the app, the home screen
+// and the chats tell the same story.
+function sync() {
+  if (!S || !S.consent) return;
+  const r = S.request; if (!r) return;
+  const prev = B.seen && B.seen.at === r.at ? B.seen.status : null;
+  if (prev === r.status) return;
+  const v = {t: hm(r.answeredAt || r.at)};
+  if (!prev && r.status === "waiting") { sys("family", "sAsk", {t: hm(r.at)}); toElder("check", {}, "", {}); }
+  if (r.status === "ok" && prev !== "ok") toFamily("F_ok", Object.assign(v, {via: r.via === "msg" ? "msg" : "tab"}), "good");
+  if (r.status === "help" && prev !== "help") { if (r.via === "msg") toElder("helpAck", {}, "", {reply: true, force: true}); toFamily("F_help", Object.assign(v, {ph: S.phone}), "alert"); }
+  if (r.status === "missed" && prev !== "missed") { toElder("nudge", {}, "", {reply: true, force: true}); toFamily("F_miss", {t: hm(r.at), ph: S.phone}, "alert"); }
+  if (r.status === "resolved" && prev !== "resolved" && prev) { const e = S.log.find(x => x.k === "lReached"); toFamily("F_res", {m: (e && e.v && e.v.m) || ""}, "good"); }
+  if (r.status === "ok" && r.via === "msg" && prev !== "ok") toElder("okThanks", {}, "", {reply: true});
+  B.seen = {at: r.at, status: r.status};
+}
+let lastB = "";
+function done() { trim(); const j = JSON.stringify(B); if (j !== lastB) { lastB = j; saveB(); } render(); }
+
+// The bot is the "server" here: it runs the same timed steps the app runs, using the same flags, so
+// whichever page is open does each step once.
+function tick() {
+  loadS(); if (!S || !S.consent) { render(); return; }
+  const now = Date.now(), r = S.request;
+  if (r && r.status === "waiting" && now >= r.due + 2000) {   // 2 s grace so the app, if open, usually marks it first
+    r.status = "missed"; H().missed++; appLog("lMiss", {w: S.windowMin}, "bad"); saveS();
+  }
+  const f = forecast(), d = dayKey(), hr = new Date().getHours();
+  // Day-before heads-up at 18:00 and morning reminder at 08:00, once each.
+  if (hr >= 18 && f && f.date === addDays(d, 1) && !B.sent["eve" + d]) { B.sent["eve" + d] = 1; riskMsg("tomorrow"); }
+  if (hr >= 8 && hr < 12 && !B.sent["morn" + d]) {
+    if (!isCurrent(f) || (f.date === d && assess(f, S.profile).lv >= 2)) { B.sent["morn" + d] = 1; riskMsg("today"); }
+  }
+  // Hot-day check-ins at the set times (same slots and flags as the app).
+  const hot = f && f.date === d && assess(f, S.profile).lv >= 2;
+  const alertOpen = r && (r.status === "help" || r.status === "missed");
+  if (hot && !alertOpen && !(r && r.status === "waiting") && !B.optout) {
+    const doneSlots = S.slotsDone[d] || [];
+    for (const s of S.slots.split(",").map(x => x.trim()).filter(x => /^\d{1,2}:\d{2}$/.test(x))) {
+      const [h, m] = s.split(":").map(Number), at = new Date(); at.setHours(h, m, 0, 0);
+      const late = now - at.getTime();
+      if (late >= 0 && late < 30 * 60000 && !doneSlots.includes(s)) {
+        S.slotsDone = {[d]: doneSlots.concat(s)}; ask(true); break;
+      }
+    }
+  }
+  sync(); done();
+}
+function ask(auto) {
+  if (S.request && S.request.status === "waiting") return;
+  const now = Date.now();
+  S.request = {at: now, due: now + S.windowMin * 60000, status: "waiting", auto: !!auto};
+  H().asked++; appLog(auto ? "lAskAuto" : "lAskBot"); saveS();
+}
+
+/* ---------- render ---------- */
+function vText(m, lang) {       // turn stored values into text for one language
+  const D = T[lang], v = Object.assign({}, m.v), n = nameIn(lang);
+  v.n = n;
+  if (v.dw) v.dw = D[v.dw];
+  if (Array.isArray(v.why)) v.why = v.why.length ? v.why.map(([k, x]) => D[k].replace(/\{c\}/g, x && x.c)).join(lang === "zh" ? "、" : ", ") : "—";
+  if (Array.isArray(v.acts)) v.acts = v.acts.map(([k, x]) => "• " + D[k].replace("{s}", x ? (lang === "zh" ? spanZh(x.s) : spanEn(x.s)) : "")).join("\n");
+  if (v.m && member(v.m)) v.m = member(v.m).name;
+  return v;
+}
+function bubble(m, where) {
+  if (m.sys) return `<div class="sys">${esc(t(m.k, Object.assign({n: who()}, m.v)))}</div>`;
+  const time = `<time>${hm(m.t)}</time>`;
+  if (m.by === "elder") return `<div class="b me" lang="zh-HK">${esc(m.raw)}${time}</div>`;
+  if (where === "family" && m.by !== "bot") {
+    const mem = member(m.by), mine = m.by === $("asWho").value;
+    return `<div class="b${mine ? " me" : ""}">${mine ? "" : `<span class="who">${esc(mem ? mem.name : "?")}</span>`}${esc(m.raw)}${time}</div>`;
+  }
+  const call = where === "elder" && B.channel === "call" ? " call" : "";
+  if (where === "elder") {
+    const vz = vText(m, "zh"), ve = vText(m, "en");
+    Object.assign(vz, {dz: vz.dw, az: vz.acts}); Object.assign(ve, {de: ve.dw && ve.dw[0].toUpperCase() + ve.dw.slice(1), ae: ve.acts});
+    const [z] = E[m.k](vz), [, e] = E[m.k](ve);
+    return `<div class="b ${m.cls}${call}">${call ? `<span class="tag">📞 ${esc(t("ch_call"))}</span><br>` : ""}<span lang="zh-HK">${esc(z)}</span><span class="en" lang="en">${esc(e)}</span>${time}</div>`;
+  }
+  const v = vText(m, P.lang);
+  if (m.k === "F_watch" && m.v.low) return `<div class="b">${esc((P.lang === "zh" ? `🟢 ${v.dw}：${v.n}的炎熱風險為「低」。` : `🟢 ${v.dw}: Low heat risk for ${v.n}.`))}${time}</div>`;
+  return `<div class="b ${m.cls}"><span class="who">Hylas</span>${esc(L()[m.k](v, L()))}${time}</div>`;
+}
+function renderRisk() {
+  const box = $("risk"), f = S && S.consent ? forecast() : null;
+  if (!S || !S.consent) { box.innerHTML = `<div class="lvl none">—</div><h2>${esc(t("noFam"))}</h2>`; return; }
+  if (!isCurrent(f)) { box.innerHTML = `<div class="lvl none">?</div><h2>${esc(t("noFc"))}</h2><p class="note" style="grid-column:2">${esc(t("noFcP"))}</p>`; return; }
+  const a = assess(f, S.profile), dw = f.date === dayKey() ? "today" : "tomorrow";
+  const lvl = L().lv[a.lv];
+  box.innerHTML = `<div class="lvl l${a.lv}">${esc(lvl)}<small>${esc(t("risk"))} · ${a.score.toFixed(1)}</small></div>
+    <h2>${esc(t("riskH", {d: t(dw), l: lvl, n: who()}))}</h2>
+    <div class="chips">${a.why.length ? a.why.map(([k, x]) => `<span>${esc(t(k, x))}</span>`).join("") : "<span>—</span>"}</div>
+    <p class="note">${esc(t("riskNote"))}</p>`;
+}
+function renderList(id, list, where, empty) {
+  const el = $(id), html = list.length ? list.map(m => bubble(m, where)).join("") : `<p class="empty">${esc(t(empty, {n: who()}))}</p>`;
+  if (el.dataset.h === html) return;
+  const grew = list.length !== +(el.dataset.n || -1);
+  el.innerHTML = html; el.dataset.h = html; el.dataset.n = list.length;
+  if (grew) requestAnimationFrame(() => { el.scrollTop = el.scrollHeight; });
+}
+function render() {
+  document.documentElement.lang = P.lang === "zh" ? "zh-HK" : "en";
+  $("sub").textContent = t("sub"); $("appLink").textContent = t("app"); $("langBtn").textContent = t("langBtn");
+  $("foot").textContent = t("foot");
+  $("mFam").textContent = t("tabFam"); $("mHome").textContent = t("tabHome"); $("mChats").textContent = t("tabChats");
+  $("cE").textContent = t("cE", {n: who()}); $("cF").textContent = t("cF");
+  const has = S && S.consent;
+  const btns = [["dSample", !has], ["dEve", has], ["dMorn", has], ["dCheck", has], ["dHot", has && S.heatOverride !== "hot"], ["dMild", has && S.heatOverride !== "mild"],
+                ["dModel", has && !!S.heatOverride], ["dClear", true]];
+  const dh = `<span>${esc(t("demo"))}</span>` + btns.filter(b => b[1]).map(([k]) => `<button type="button" data-d="${k}"${k === "dSample" ? ' class="go"' : ""}>${esc(t(k))}</button>`).join("");
+  if ($("demo").dataset.h !== dh) { $("demo").innerHTML = dh; $("demo").dataset.h = dh; }
+  renderRisk();
+  $("capE").textContent = t("capE", {n: who()}); $("capF").textContent = t("capF");
+  const chs = ["wa", "sms", "wc", "call"], ch = chs.map(c => `<option value="${c}"${B.channel === c ? " selected" : ""}>${esc(t("ch_" + c))}</option>`).join("");
+  if ($("channel").dataset.h !== ch) { $("channel").innerHTML = ch; $("channel").dataset.h = ch; }
+  $("viaE").textContent = t("via", {c: t("ch_" + B.channel)});
+  $("famName").textContent = has && S.account ? S.account.family : t("capF");
+  $("famWho").textContent = t("famWho", {k: has ? S.members.length : 0});
+  const opts = has ? S.members.map(m => `<option value="${m.id}">${esc(t("sendAs"))}: ${esc(m.name)}</option>`).join("") : "";
+  if ($("asWho").dataset.h !== opts) { const keep = $("asWho").value || P.me; $("asWho").innerHTML = opts; $("asWho").dataset.h = opts; if (keep && member(keep)) $("asWho").value = keep; }
+  renderList("mE", B.elder, "elder", "emptyE");
+  renderList("mF", B.family, "family", "emptyF");
+  const call = B.channel === "call";
+  $("qE").innerHTML = has ? `<button type="button" class="okb" data-r="1">${esc(call ? "☎ 1 · " + t("qOk").slice(4) : t("qOk"))}</button><button type="button" class="hpb" data-r="2">${esc(call ? "☎ 2 · " + t("qHelp").slice(4) : t("qHelp"))}</button>` : "";
+  $("fE").hidden = call || !has; $("fF").hidden = !has;
+  const r = S && S.request, open = r && (r.status === "help" || r.status === "missed");
+  $("qF").innerHTML = open ? `<button type="button" class="hpb" data-f="call">${esc(t("qCall"))}</button><button type="button" class="okb" data-f="done">${esc(t("qDone"))}</button>` : "";
+  $("qF").hidden = !open;
+}
+
+function redraw() { ["mE", "mF"].forEach(id => { $(id).dataset.h = ""; $(id).dataset.n = ""; }); render(); }
+/* ---------- events ---------- */
+$("fE").addEventListener("submit", e => { e.preventDefault(); const v = $("iE").value; $("iE").value = ""; elderSays(v); });
+$("qE").addEventListener("click", e => { const b = e.target.closest("[data-r]"); if (b) elderSays(b.dataset.r); });
+$("fF").addEventListener("submit", e => { e.preventDefault(); const v = $("iF").value.trim(); $("iF").value = ""; if (v) familySays(v); });
+$("qF").addEventListener("click", e => { const b = e.target.closest("[data-f]"); if (!b) return; familySays(t(b.dataset.f === "call" ? "m_call" : "m_done"), b.dataset.f); });
+document.querySelector(".stage").dataset.c = "e";
+document.querySelector(".ctabs").addEventListener("click", e => {
+  const b = e.target.closest("[data-c]"); if (!b) return;
+  document.querySelector(".stage").dataset.c = b.dataset.c;
+  document.querySelectorAll(".ctabs button").forEach(x => x.setAttribute("aria-pressed", x === b));
+  redraw();
+});
+$("asWho").addEventListener("change", () => { $("mF").dataset.h = ""; render(); });
+$("channel").addEventListener("change", e => { B.channel = e.target.value; $("mE").dataset.h = ""; done(); });
+$("langBtn").addEventListener("click", () => { loadP(); P.lang = P.lang === "zh" ? "en" : "zh"; try { localStorage.setItem(PREF, JSON.stringify(P)); } catch (e) {} redraw(); });
+$("demo").addEventListener("click", e => {
+  const b = e.target.closest("[data-d]"); if (!b) return; const k = b.dataset.d;
+  loadS();
+  if (k === "dSample") sample();
+  if (k === "dClear") { B.elder = []; B.family = []; B.cap = {}; B.optout = false; B.seen = S && S.request ? {at: S.request.at, status: S.request.status} : null; return done(); }
+  if (!S) return;
+  if (k === "dEve") riskMsg("tomorrow");
+  if (k === "dMorn") riskMsg("today");
+  if (k === "dCheck") { ask(false); sync(); done(); }
+  if (k === "dHot" || k === "dMild") { S.heatOverride = k === "dHot" ? "hot" : "mild"; S.slotsDone = {}; appLog(k === "dHot" ? "lDemoHot" : "lDemoCool"); saveS(); render(); }
+  if (k === "dModel") { S.heatOverride = null; saveS(); render(); }
+});
+// The same made-up sample family as the app's "Sample family" button.
+function sample(day) {
+  loadS(); if (S && S.consent) return;
+  S = Object.assign(S || {name: "", careRole: "mum", phone: "", backup: "", windowMin: 1, slots: "10:00, 14:00, 18:00", request: null, lastOk: null, log: [], slotsDone: {},
+                     heatOverride: null, account: null, members: [], consent: null, profile: {}, remOn: true, reminder: null, remDone: {}, history: {}});
+  S.account = {family: P.lang === "zh" ? "陳家（示範）" : "Chan family (demo)", created: Date.now()};
+  S.members = [{id: "m1", name: "Ka Yan", role: "daughter", phone: ""}, {id: "m2", name: "Ming", role: "son", phone: ""}, {id: "m3", name: "Maria", role: "helper", phone: ""}];
+  S.careRole = "mum"; S.profile = {floor: "top", facing: "w", ac: "rare", alone: "yes"}; S.consent = {at: Date.now()};
+  S.heatOverride = day || S.heatOverride || "hot";
+  appLog("lSetup", {m: "Ka Yan"}, "ok"); saveS();
+  if (!P.me) { P.me = "m1"; try { localStorage.setItem(PREF, JSON.stringify(P)); } catch (e) {} }
+  render();
+}
+window.addEventListener("storage", e => {
+  if (e.key === KEY) { loadS(); sync(); done(); }
+  if (e.key === PREF) { loadP(); redraw(); }
+  if (e.key === BOT) { loadB(); render(); }
+});
+
+const q = new URLSearchParams(location.search);
+if (q.get("embed")) document.body.classList.add("single");
+if (q.get("view") === "elder" || q.get("view") === "family") { document.body.classList.add("single"); $(q.get("view") === "elder" ? "dFam" : "dElder").hidden = true; }
+loadP(); loadS(); loadB();
+if (q.get("sample") === "hot" || q.get("sample") === "mild") {
+  if (!(S && S.consent)) sample(q.get("sample"));
+  if (!B.elder.length && !B.family.length) riskMsg("tomorrow");   // an example conversation for first-time visitors
+}
+// The first time the bot sees a family, start from the current request without replaying it.
+if (S && S.request && !B.seen) B.seen = {at: S.request.at, status: S.request.status};
+render(); tick(); setInterval(tick, 1000);
+})();
+</script>
+<script>if ("serviceWorker" in navigator && location.protocol === "https:") navigator.serviceWorker.register("sw.js").catch(() => {});</script>
+</body>
+</html>

@@ -1,0 +1,1721 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#e8591a">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Hylas">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon-192.png">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<title>Hylas check-in</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Atkinson+Hyperlegible:wght@400;700&family=Noto+Sans+HK:wght@400;500;700&display=swap" rel="stylesheet">
+<script>
+// Theme before first paint, so a dark-mode phone never flashes the wrong colours. Default: light.
+(function () { var th = "light"; try { th = (JSON.parse(localStorage.getItem("hylas-prefs-v1") || "{}").theme) || "light"; } catch (e) {}
+  if (th === "dark" || (th === "auto" && matchMedia("(prefers-color-scheme: dark)").matches)) document.documentElement.classList.add("dark"); })();
+</script>
+<style>
+/* Hylas HomeHeat prototype.
+   Theme: light by default; the theme button switches Light / Dark / Auto (follows the phone), saved per device (html.dark).
+   Look: soft care product. Warm-grey ground, white cards with soft shadows, ink buttons.
+   Temperature colour (blue -> amber -> orange -> red) comes from the actual degrees (heatRGB in the script)
+   and tints the forecast card, its drawn Hong Kong scene, the week view and the page backdrop (--tint).
+   Two devices on a stage for demos; ?view=family or ?view=home shows one app full screen. */
+:root{
+  --bg:#f1efec; --card:#ffffff; --surface:#f3f1ee; --ink:#1d1b19; --ink2:#45403b; --mute:#7a7169; --line:#e6e0d8;
+  --safe:#16794f; --safe-bg:#e4f3ea; --watch:#a85508; --watch-bg:#fff0dc; --danger:#c42619; --danger-bg:#fde9e7;
+  --focus:#2563eb; --bezel:#1d1b19; --tint:rgba(150,140,130,.12);
+  --shadow:0 30px 60px -24px rgba(60,30,10,.3),0 10px 20px -12px rgba(0,0,0,.15);
+  --soft:0 1px 2px rgba(30,20,10,.04),0 10px 24px -14px rgba(30,20,10,.14);
+  color-scheme:light;
+}
+html.dark{--bg:#131110;--card:#1e1b19;--surface:#171513;--ink:#f3eee9;--ink2:#d6cec6;--mute:#a69c92;--line:#36302b;
+    --safe:#4fc28d;--safe-bg:#143326;--watch:#f2a541;--watch-bg:#3a2810;--danger:#ff7468;--danger-bg:#401713;
+    --focus:#7aa7ff;--bezel:#000;--shadow:0 30px 60px -20px rgba(0,0,0,.7);--soft:0 10px 24px -14px rgba(0,0,0,.6);color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html.big{font-size:125%}
+body{margin:0;background:radial-gradient(1100px 520px at 50% -120px,var(--tint),transparent 70%) no-repeat,var(--bg);color:var(--ink);
+  font:1.0625rem/1.5 "Atkinson Hyperlegible","Noto Sans HK",system-ui,"PingFang HK","Microsoft JhengHei",sans-serif;overflow-x:clip}
+:lang(zh-HK){font-family:"Noto Sans HK","Atkinson Hyperlegible",system-ui,"PingFang HK","Microsoft JhengHei",sans-serif}
+button,input,select{font:inherit;color:inherit}
+:focus-visible{outline:3px solid var(--focus);outline-offset:2px}
+svg{display:block}
+[hidden]{display:none!important}
+
+/* ---------- stage ---------- */
+.site{max-width:1180px;margin:0 auto;padding:20px clamp(14px,3vw,32px) 40px}
+.masthead{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:14px 24px;margin-bottom:22px}
+.brand{display:flex;align-items:center;gap:12px}
+.brand b{font-size:1.25rem;letter-spacing:-.01em}
+.brand small{display:block;color:var(--mute);font-size:.85rem}
+/* Demo tools (sample data buttons, the Chats preview) fold away; open by default on wide screens only. */
+.demotog{margin-left:auto;padding:7px 12px;border:1px dashed var(--mute);border-radius:999px;background:transparent;font-size:.8rem;color:var(--ink2);cursor:pointer}
+.demotog[aria-expanded=true]{border-style:solid;background:var(--ink);color:var(--card)}
+body:not(.demoon) .demo,body:not(.demoon) .switch a{display:none}
+.demo{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.demo span{font-size:.8rem;color:var(--mute);margin-right:2px}
+.demo button{padding:8px 14px;border:0;border-radius:999px;background:var(--card);font-size:.82rem;cursor:pointer;box-shadow:var(--soft)}
+.demo button:hover{background:var(--surface)}
+.demo a{padding:8px 14px;border-radius:999px;background:var(--ink);color:var(--card);font-size:.82rem;text-decoration:none;box-shadow:var(--soft)}
+.switch{display:none;gap:6px;margin-bottom:14px;padding:4px;background:var(--card);border-radius:14px;box-shadow:var(--soft)}
+.switch button{flex:1;padding:10px;border:0;border-radius:10px;background:transparent;font-weight:700;cursor:pointer;color:var(--mute)}
+.switch button[aria-pressed=true]{background:var(--ink);color:var(--card)}
+.switch{align-items:stretch}
+.switch a{flex:1;display:grid;place-items:center;padding:10px;border-radius:10px;font-weight:700;color:var(--mute);text-align:center;text-decoration:none}
+.stage{display:grid;grid-template-columns:400px minmax(0,560px);justify-content:center;gap:48px;align-items:start}
+.device{display:flex;flex-direction:column;align-items:center;gap:12px}
+.device>.cap{font-size:.85rem;color:var(--mute);margin:0}
+.frame{width:100%;background:var(--bezel);padding:11px;border-radius:50px;box-shadow:var(--shadow)}
+.screen{position:relative;height:820px;overflow:auto;background:var(--surface);border-radius:40px;scrollbar-width:none}
+.screen::-webkit-scrollbar{display:none}
+.notch{position:absolute;top:10px;left:50%;width:96px;height:26px;margin-left:-48px;background:var(--bezel);border-radius:20px;z-index:5}
+.tablet .frame{padding:16px;border-radius:36px}
+.tablet .screen{border-radius:22px;background:var(--card);scrollbar-width:thin}
+@media (max-width:1020px){.stage{grid-template-columns:minmax(0,520px);gap:0}.switch{display:flex;max-width:520px;margin-inline:auto}
+  .device[hidden-mobile]{display:none}.device>.cap{display:none}}
+@media (max-width:560px){.masthead{margin-bottom:12px;flex-wrap:wrap;gap:10px}.brand small{display:none}.brand svg{width:32px;height:32px}.brand b{font-size:1.05rem}
+  .demo{flex-basis:100%;flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none;padding-bottom:4px}.demo>*{flex:none}.demo span{display:none}
+  .masthead{margin-bottom:12px}}
+@media (max-width:560px){.frame{padding:0;background:none;box-shadow:none;border-radius:0}
+  .screen{height:auto;overflow:visible;border-radius:22px;box-shadow:var(--soft)}
+  .notch{display:none}.masthead .demo span{display:none}.app{padding-top:20px!important}}
+body.single .masthead,body.single .switch{display:none}
+body.single .site{padding:0;max-width:560px}
+body.single .stage{grid-template-columns:1fr}
+body.single .frame{padding:0;background:none;box-shadow:none;border-radius:0}
+body.single .screen{height:auto;min-height:100vh;overflow:visible;border-radius:0}
+body.single .notch,body.single .cap{display:none}
+
+/* ---------- family app ---------- */
+.app{padding:48px 16px 0;display:flex;flex-direction:column;min-height:100%}
+.main,.pane{display:flex;flex-direction:column;gap:14px}
+.main{flex:1;padding-bottom:18px}
+.hello{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:0 4px}
+.hello p{margin:0;font-size:1.55rem;font-weight:700;line-height:1.12;letter-spacing:-.01em}
+.hello .g2{color:var(--mute);font-weight:400}
+.prefs{display:flex;gap:6px;flex:none}
+.prefs button{min-width:44px;height:40px;padding:0 10px;border:0;border-radius:12px;background:var(--card);font-size:.8rem;font-weight:700;cursor:pointer;box-shadow:var(--soft)}
+.prefs button[aria-pressed=true]{background:var(--ink);color:var(--card)}
+#themeBtn{display:grid;place-items:center}
+.card{background:var(--card);border-radius:24px;padding:16px;box-shadow:var(--soft)}
+.card h2{font-size:1rem;margin:0 0 10px;display:flex;justify-content:space-between;align-items:baseline;gap:8px}
+.card h2 small{font-weight:400;color:var(--mute);font-size:.8rem}
+.pill{display:inline-block;padding:2px 9px;border-radius:999px;background:var(--watch-bg);color:var(--watch);font-size:.72rem;font-weight:700;vertical-align:middle}
+.pill.me{background:var(--surface);color:var(--ink2)}
+
+#status{border-radius:24px;padding:16px;background:var(--card);box-shadow:var(--soft)}
+#status .who{display:flex;gap:12px;align-items:center}
+.avatar{position:relative;flex:none;width:50px;height:50px;border-radius:50%;display:grid;place-items:center;font-weight:700;font-size:1.15rem;color:#fff;
+  background:linear-gradient(135deg,#f6b93b,#e0522a)}
+.avatar.sm{width:38px;height:38px;font-size:.95rem}
+.avatar img{width:100%;height:100%;border-radius:50%;object-fit:cover;display:block}
+.phpick{position:relative;cursor:pointer;flex:none;display:inline-block}
+.phpick .cam{position:absolute;right:-3px;bottom:-3px;width:20px;height:20px;border-radius:50%;display:grid;place-items:center;background:var(--ink);color:var(--card);box-shadow:0 0 0 2px var(--card)}
+.careph{display:flex;align-items:center;gap:14px;margin-bottom:14px}
+.careph b{display:block}.careph small{display:block;color:var(--mute);font-size:.8rem}
+button.link.sm{font-size:.8rem;padding:0;margin-top:2px}
+.badge{position:absolute;right:-3px;bottom:-3px;width:22px;height:22px;border-radius:50%;display:grid;place-items:center;border:2px solid var(--card);background:var(--mute);color:#fff}
+#status .big{font-size:1.2rem;font-weight:700;margin:0;line-height:1.2}
+#status p{margin:2px 0 0;color:var(--ink2);font-size:.92rem}
+#status .sentto{margin-top:10px;font-size:.82rem;opacity:.9}
+#status .row{display:flex;gap:8px;flex-wrap:wrap;margin-top:14px}
+#status.ok .badge{background:var(--safe)}
+#status.waiting{background:var(--watch-bg)}#status.waiting .badge{background:var(--watch);border-color:var(--watch-bg)}
+#status.bad{background:var(--danger);color:#fff}
+#status.bad p{color:#fff}#status.bad .badge{background:#fff;color:var(--danger);border-color:var(--danger)}
+#status.bad .avatar{animation:ring 1.2s ease-in-out infinite}
+@keyframes ring{50%{box-shadow:0 0 0 9px rgba(255,255,255,.28)}}
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:46px;padding:10px 16px;border-radius:14px;border:2px solid var(--ink);
+  background:transparent;font-weight:700;cursor:pointer;text-decoration:none;color:var(--ink)}
+.btn.solid{background:var(--ink);color:var(--card)}
+.btn.quiet{border-color:var(--line)}
+.btn.warn{border-color:var(--danger);color:var(--danger)}
+.btn.sm{min-height:40px;padding:6px 12px;font-size:.88rem;border-radius:12px}
+#status.bad .btn{border-color:#fff;color:#fff}
+#status.bad .btn.call{background:#fff;color:var(--danger)}
+#checkNow{width:100%;min-height:58px;font-size:1.08rem;border-radius:18px}
+#checkNow:disabled{opacity:.45;cursor:not-allowed}
+.modeln{margin:8px 0 0;text-align:center;font-size:.8rem}.modeln a{color:var(--mute);display:block;margin-top:6px}
+.nextline{margin:-4px 0 0;text-align:center;font-size:.88rem;color:var(--mute)}
+.tile{background:var(--card);border-radius:20px;padding:12px 14px;box-shadow:var(--soft)}
+.tile span{display:block;font-size:.78rem;color:var(--mute)}
+.tile b{display:block;font-size:1.45rem;line-height:1.2;font-variant-numeric:tabular-nums}
+.tile b.small{font-size:1rem;line-height:1.5;padding-top:4px}
+
+/* heat forecast card: colours come from heatRGB(), scene drawn by scene() */
+.wx{position:relative;overflow:hidden;border-radius:28px;color:#fff;background:#888}
+.wx.none{background:var(--card);color:var(--ink);box-shadow:var(--soft)}
+.wx.stale{filter:grayscale(.85);opacity:.78}
+.wxhead{position:relative;min-height:196px;padding:18px 18px 0}
+#wxScene svg{position:absolute;inset:0;width:100%;height:100%}
+.wxhead>*:not(svg){position:relative}
+.wx.none .wxhead{min-height:0;padding-bottom:4px}
+.wxtop{display:flex;justify-content:space-between;gap:8px;font-size:.85rem;font-weight:700}
+#hDate{font-weight:400}
+.wxdeg{display:block;font-size:4.6rem;font-weight:700;line-height:1;letter-spacing:-.04em;margin-top:8px;font-variant-numeric:tabular-nums;text-shadow:0 2px 12px rgba(0,0,0,.12)}
+.wxlvl{font-size:1.3rem;font-weight:700;line-height:1.15;margin-top:4px}
+.wxsub{font-size:.9rem;opacity:.95}
+.wxbody{padding:0 18px 14px}
+.wxhint{margin:12px 0 0;display:flex;flex-wrap:wrap;gap:8px}
+.wxhint .chip{display:inline-flex;align-items:center;gap:7px;padding:8px 12px 8px 10px;border-radius:999px;background:rgba(255,255,255,.22);backdrop-filter:blur(6px);-webkit-backdrop-filter:blur(6px);font-size:.92rem;font-weight:700}
+.wxhint .chip svg{flex:none}.wxhint .chip>span{display:inline-block}.wxhint .chip>span::first-letter{text-transform:uppercase}
+.wxhint:empty{display:none}
+.wx.none .wxhint{padding:10px 12px;border-radius:14px;background:var(--surface);font-weight:400;color:var(--mute)}
+.hours{list-style:none;margin:12px 0 0;padding:12px 0 0;border-top:1px solid rgba(255,255,255,.3);display:grid;grid-template-columns:repeat(7,minmax(0,1fr));text-align:center;gap:2px}
+.hours li{display:flex;flex-direction:column;align-items:center;gap:6px;font-size:.78rem}
+.hours .bar{width:10px;height:44px;border-radius:6px;background:rgba(255,255,255,.25);display:flex;align-items:flex-end;overflow:hidden}
+.hours .bar i{display:block;width:100%;border-radius:6px;background:#fff}
+.hours li.bad .bar i{background:#ffe08a}
+.hours b{font-size:.95rem}
+.hours li.now span{font-weight:700;text-decoration:underline;text-underline-offset:3px}
+.age{margin:0;padding:10px 12px;border-radius:14px;background:var(--watch-bg);color:var(--ink);font-size:.85rem}
+.link{border:0;background:none;color:var(--mute);font-size:.82rem;cursor:pointer;padding:4px 0;font-weight:400}
+.note{font-size:.8rem;color:var(--mute);margin:6px 0 0}
+
+#accStats{margin:6px 0 0}
+.replay{margin:8px 0 0;font-size:.9rem}
+.replay b.hit{color:var(--safe)}.replay b.miss{color:var(--danger)}
+details summary{cursor:pointer;font-weight:700;font-size:1rem;list-style:none;display:flex;justify-content:space-between;align-items:center}
+details summary::-webkit-details-marker{display:none}
+details summary::after{content:"";width:9px;height:9px;border-right:2px solid var(--mute);border-bottom:2px solid var(--mute);transform:rotate(45deg);margin-right:4px;transition:transform .2s}
+details[open] summary::after{transform:rotate(-135deg)}
+#log{list-style:none;padding:0;margin:0;font-size:.88rem;max-height:260px;overflow:auto}
+#log li{display:grid;grid-template-columns:24px 3.1em 1fr;gap:8px;align-items:center;padding:7px 0;border-bottom:1px solid var(--line)}
+#log li>i{width:24px;height:24px;border-radius:50%;display:grid;place-items:center;color:#fff;background:var(--mute)}
+#log li>i svg{width:13px;height:13px}
+#log li.ok>i{background:var(--safe)}#log li.bad>i{background:var(--danger)}#log li.rem>i{background:#4f8fd6}#log li.empty>i{visibility:hidden}
+#log li:last-child{border-bottom:0}
+#log time{color:var(--mute);font-variant-numeric:tabular-nums}
+.app footer{font-size:.75rem;color:var(--mute);padding:0 6px}
+
+/* week */
+.wk .wkhead{min-height:178px}
+.wk .wkhead>svg{position:absolute;inset:0;width:100%;height:100%}
+.wkmsg{margin:12px 0 0;padding:11px 12px;border-radius:16px;background:rgba(255,255,255,.2);backdrop-filter:blur(6px);-webkit-backdrop-filter:blur(6px);display:flex;gap:10px;align-items:flex-start;font-size:.92rem;line-height:1.4}
+.wkmsg>i{flex:none;width:24px;height:24px;border-radius:50%;display:grid;place-items:center;background:#fff;color:var(--mute)}
+.wkmsg.good>i{color:var(--safe)}.wkmsg.warn>i{color:var(--watch)}.wkmsg.bad>i{color:var(--danger)}
+.wkrows{list-style:none;margin:10px 0 0;padding:0}
+.wkrows li{display:grid;grid-template-columns:3.4em 26px 1fr 2.4em 24px;gap:10px;align-items:center;padding:9px 0;border-top:1px solid rgba(255,255,255,.25)}
+.wkrows li:first-child{border-top:0}
+.wkrows .d{font-weight:700;font-size:.95rem}.wkrows li.today .d{text-decoration:underline;text-underline-offset:3px}
+.wkrows .w{display:grid;place-items:center}
+.wkrows .bar{height:8px;border-radius:5px;background:rgba(255,255,255,.25);overflow:hidden}
+.wkrows .bar i{display:block;height:100%;border-radius:5px;background:#fff}.wkrows .bar i.hot{background:#ffe08a}
+.wkrows b{text-align:right;font-size:1.02rem;font-variant-numeric:tabular-nums}
+.wkrows .o{width:24px;height:24px;border-radius:50%;display:grid;place-items:center;background:rgba(255,255,255,.22)}
+.wkrows .o.ok{background:#fff;color:var(--safe)}.wkrows .o.miss{background:#fff;color:var(--watch)}.wkrows .o.hp{background:#fff;color:var(--danger)}
+.wkstats{display:flex;flex-wrap:wrap;gap:6px 16px;margin-top:10px;padding-top:10px;border-top:1px solid rgba(255,255,255,.3);font-size:.85rem}
+.wkstats span{display:inline-flex;align-items:center;gap:5px}.wkstats svg{width:14px;height:14px}
+.wk.none .wkmsg{background:var(--surface)}.wk.none .wkrows li,.wk.none .wkstats{border-color:var(--line)}
+.wk.none .wkrows .bar,.wk.none .wkrows .o{background:var(--surface)}
+
+/* settings, family, setup */
+.field{display:grid;gap:4px;margin:12px 0;font-size:.85rem;color:var(--ink2)}
+.field input,.field select{min-height:44px;padding:8px 12px;border:1px solid var(--line);border-radius:12px;background:var(--surface);font-size:1rem;color:var(--ink)}
+.two{display:grid;grid-template-columns:1fr 1fr;gap:0 8px}
+.check{display:flex;gap:10px;align-items:flex-start;margin:12px 0;font-size:.92rem;cursor:pointer}
+.check input{width:22px;height:22px;margin:1px 0 0;flex:none;accent-color:var(--ink)}
+.facts{list-style:none;padding:0;margin:10px 0 0;display:grid;gap:8px}
+.facts li{display:flex;gap:10px;align-items:flex-start;font-size:.88rem}
+.facts li svg{flex:none;margin-top:2px;color:var(--mute)}
+.exposure{margin:10px 0 0;padding:10px 12px;border-radius:14px;background:var(--surface);font-size:.88rem}
+.members{list-style:none;padding:0;margin:0}
+.members li{display:flex;align-items:center;gap:10px;padding:10px 0;border-bottom:1px solid var(--line)}
+.members li:last-child{border-bottom:0}
+.members .nm{flex:1;line-height:1.25}
+.members .nm small{display:block;color:var(--mute);font-size:.8rem}
+.members .x{width:36px;height:36px;border:0;border-radius:10px;background:var(--surface);cursor:pointer;color:var(--mute);font-size:1.1rem}
+/* Family tab: picture on top, then rows that open on tap */
+.famtop{background:linear-gradient(135deg,#fff3e2,#fde6dc);border-radius:24px;padding:16px 16px 18px;box-shadow:var(--soft)}
+html.dark .famtop{background:linear-gradient(135deg,#3a2810,#3d1a14)}
+.ftname{margin:0 0 12px;font-weight:700;font-size:1.05rem}
+.ftpic{display:grid;grid-template-columns:auto 1fr auto;align-items:center;gap:6px}
+.ftcare,.ftmem{display:flex;flex-direction:column;align-items:center;text-align:center;gap:2px;min-width:0}
+.ftcare b,.ftmem b{margin-top:6px;font-size:.95rem;line-height:1.2}
+.ftmem b{max-width:9.5em;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.ftcare small,.ftmem small{color:var(--ink2);font-size:.78rem}
+.avatar.lg{width:68px;height:68px;font-size:1.6rem;box-shadow:0 0 0 4px rgba(255,255,255,.7)}
+.ftline{height:2px;background:repeating-linear-gradient(90deg,var(--mute) 0 5px,transparent 5px 10px);opacity:.8;display:grid;place-items:center;margin-top:-34px}
+.ftline svg{background:var(--card);border-radius:50%;padding:4px;width:30px;height:30px;box-shadow:var(--soft)}
+.stack{display:flex;height:68px;align-items:center}.stack .avatar{margin-left:-10px;box-shadow:0 0 0 3px var(--card)}.stack .avatar:first-child{margin-left:0}
+.stack .more{background:var(--mute)}
+details.row{background:var(--card);border-radius:20px;box-shadow:var(--soft)}
+details.row>summary{padding:12px 14px;gap:12px;justify-content:flex-start}
+details.row>summary::after{margin-left:auto;flex:none}
+.ri{flex:none;width:42px;height:42px;border-radius:14px;display:grid;place-items:center}
+.rt{min-width:0;flex:1}.rt b{display:block;font-size:.98rem}
+.rt small{display:block;font-weight:400;font-size:.82rem;color:var(--mute);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.rt small.warn{color:var(--watch);font-weight:700}
+.rt small.dot::before{content:"";display:inline-block;width:8px;height:8px;border-radius:50%;margin-right:6px;background:var(--safe)}
+.rt small.dot.offline::before,.rt small.dot.busy::before{background:var(--watch)}.rt small.dot.gone::before{background:var(--danger)}
+.rb{padding:0 14px 16px}
+.carefor{display:flex;align-items:center;gap:12px;padding:12px;border-radius:18px;background:linear-gradient(135deg,#fff3e2,#fde6dc)}
+html.dark .carefor{background:linear-gradient(135deg,#3a2810,#3d1a14)}
+.carefor b{display:block}.carefor small{color:var(--ink2)}
+.sub{font-size:.85rem;font-weight:700;color:var(--ink2);margin:16px 0 0}
+.setup{display:flex;flex-direction:column;gap:14px;padding-bottom:20px}
+.setup h1{font-size:1.6rem;line-height:1.15;margin:4px 4px 0}
+.setup .lead{margin:0 4px;color:var(--ink2)}
+.feat{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+.feat div{background:var(--card);border-radius:20px;padding:14px 10px;text-align:center;box-shadow:var(--soft);display:flex;flex-direction:column;align-items:center;gap:8px}
+.feat span{width:52px;height:52px;border-radius:50%;display:grid;place-items:center;color:#fff;background:linear-gradient(135deg,#f6b93b,#e0522a)}
+.feat svg{width:26px;height:26px}
+.feat b{font-size:.85rem;line-height:1.25}
+.pvrow{display:flex;gap:10px;align-items:center}
+.pvrow svg{flex:none;color:var(--safe)}
+.pvmore{margin-top:8px}.pvmore summary{font-weight:400;font-size:.85rem;color:var(--mute)}
+.steps{display:flex;gap:6px;padding:0 4px}
+.steps i{flex:1;height:5px;border-radius:3px;background:var(--line)}
+.steps i.on{background:linear-gradient(90deg,#f6b93b,#e0522a)}
+.setup .actions{display:flex;gap:8px}
+.setup .actions .btn{flex:1}
+.hero{border-radius:28px;overflow:hidden;background:linear-gradient(160deg,#f3a03a,#df4a2a)}
+.hero svg{width:100%;height:auto}
+.err{color:var(--danger);font-size:.85rem;margin:0}
+.fcode{margin:6px 0 10px;padding:12px 14px;border-radius:14px;background:var(--surface);font:700 1.45rem/1.2 ui-monospace,"SF Mono",Menlo,monospace;letter-spacing:.08em;text-align:center}
+.lnst{display:flex;align-items:center;gap:8px;margin:0 0 12px;font-size:.88rem;color:var(--ink2)}
+.lnst i{width:10px;height:10px;border-radius:50%;background:var(--mute);flex:none}
+.lnst.ok i{background:var(--safe)}.lnst.busy i{background:var(--watch)}.lnst.offline i,.lnst.gone i{background:var(--danger)}
+.lnrow{display:flex;flex-wrap:wrap;gap:8px;align-items:end}
+.lnrow .field{flex:1 1 180px;margin:0}
+.lnrow input{text-transform:uppercase;letter-spacing:.06em}
+details.join{margin:14px 0 0;padding:12px 14px;border-radius:14px;background:var(--card);box-shadow:var(--soft)}
+details.join summary{cursor:pointer;font-weight:700}
+.tabs{position:sticky;bottom:0;margin:0 -16px;padding:8px 14px 14px;display:grid;grid-template-columns:repeat(3,1fr);gap:4px;
+  background:color-mix(in srgb,var(--card) 88%,transparent);backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px);border-top:1px solid var(--line);z-index:4}
+.tabs button{display:flex;flex-direction:column;align-items:center;gap:2px;padding:6px 0;border:0;border-radius:12px;background:none;font-size:.75rem;color:var(--mute);cursor:pointer}
+.tabs button[aria-current=page]{color:var(--ink);font-weight:700}
+.tabs button[aria-current=page] svg{color:#e0522a}
+
+/* ---------- home screen: drawn sky on top, a sheet with one message and two big buttons ---------- */
+.elder{min-height:788px;display:flex;flex-direction:column;background:var(--card)}
+body.single .elder{min-height:100vh}
+.ehero{position:relative;overflow:hidden;color:#fff;min-height:320px;gap:20px;padding:26px 26px 44px;display:flex;flex-direction:column;justify-content:space-between;background:#6aa3d8}
+/* the drawing sits along the bottom at its own proportions, so on a tall phone the sun and clouds never grow behind the text */
+.ehero #elScene svg{position:absolute;left:0;right:0;bottom:0;width:100%;height:auto;aspect-ratio:360/200}
+.ehero>*:not(#elScene){position:relative}
+.etop{max-width:64%}
+.clock{font-size:clamp(3.4rem,10vw,5.2rem);font-weight:700;line-height:.9;margin:0;font-variant-numeric:tabular-nums;letter-spacing:-.03em;text-shadow:0 2px 16px rgba(0,0,0,.15)}
+.date{margin:8px 0 0;font-size:1.05rem;text-shadow:0 1px 4px rgba(0,0,0,.3)}
+.eside{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin-top:14px}
+.glass{background:rgba(20,24,32,.26);text-shadow:0 1px 3px rgba(0,0,0,.3);backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);border:1px solid rgba(255,255,255,.3)}
+.indoor{display:flex;align-items:center;gap:10px;padding:6px 14px 6px 10px;border-radius:999px}
+.indoor .zh{font-size:.85rem;line-height:1.1}
+.indoor .t{order:-1;font-size:1.7rem;font-weight:700;line-height:1;font-variant-numeric:tabular-nums}
+.indoor .en{display:block;font-size:.7rem;opacity:.9}
+.voice{display:flex;align-items:center;gap:6px;min-height:40px;padding:6px 12px;border-radius:999px;font-size:.85rem;cursor:pointer;color:#fff}
+.voice[aria-pressed=true]{background:#fff;color:var(--ink)}
+.eday{display:flex;flex-direction:column;gap:4px;text-shadow:0 1px 6px rgba(0,0,0,.35)}
+.eday b{font-size:1.9rem;line-height:1}
+.eday span{font-size:1rem;opacity:.95}
+.ebody{position:relative;flex:1;margin-top:-26px;padding:22px 24px 24px;background:var(--card);border-radius:28px 28px 0 0;display:flex;flex-direction:column;gap:16px}
+.vnote{margin:0;font-size:.8rem;color:var(--mute)}
+.msg{display:grid;grid-template-columns:62px 1fr;gap:4px 16px;align-items:center;border-radius:24px;padding:16px 18px;background:var(--surface);font-size:1.15rem;line-height:1.35}
+.msg .mi{grid-row:span 3;width:62px;height:62px;border-radius:50%;display:grid;place-items:center;background:var(--card);color:var(--ink2)}
+.msg .zh{display:block;font-size:1.45rem;font-weight:700}
+.msg .zh2{display:block;font-size:1.1rem}
+.msg .en{display:block;font-size:.9rem;color:var(--ink2)}
+.msg.hot .mi{color:#fff}
+.msg.ask{background:var(--watch-bg);box-shadow:inset 0 0 0 3px var(--watch)}
+.msg.ask .mi{background:var(--watch);color:#fff}
+.msg.told{background:var(--danger-bg)}.msg.told .mi{background:var(--danger);color:#fff}
+.msg.rem{background:#e6f0fb;color:#14365e}.msg.rem .mi{background:#1f5fa8;color:#fff}
+html.dark .msg.rem{background:#13263b;color:#dbe9fb}
+.msg.done{background:var(--safe-bg)}.msg.done .mi{background:var(--safe);color:#fff}
+.msg .mrow{grid-column:2;display:flex;gap:10px;flex-wrap:wrap;margin-top:8px}
+.msg .mbtn{min-height:54px;padding:8px 22px;border-radius:16px;border:0;background:#1f5fa8;color:#fff;font-size:1.15rem;font-weight:700;cursor:pointer}
+.msg .rep{min-height:54px;padding:8px 14px;border-radius:16px;border:2px solid currentColor;background:none;font-size:.95rem;cursor:pointer;color:inherit;display:inline-flex;align-items:center;gap:6px}
+.chipw{display:inline-block;margin-top:6px;padding:3px 10px;border-radius:999px;font-size:.85rem;font-weight:700;color:#fff}
+.ebtn{display:flex;align-items:center;gap:18px;width:100%;border:none;cursor:pointer;text-align:left;font-weight:700;line-height:1.1}
+.ebtn .bi{flex:none;display:grid;place-items:center;border-radius:50%}
+.ebtn .zh{display:block}
+.ebtn .en{display:block;font-weight:400;font-size:.48em;margin-top:6px;opacity:.92}
+.elder .ok{flex:1;min-height:160px;padding:20px 28px;font-size:2.5rem;border-radius:30px;background:linear-gradient(160deg,#1f8f5f,#136b45);color:#fff;
+  box-shadow:0 14px 28px -14px rgba(19,107,69,.8)}
+.elder .ok .bi{width:84px;height:84px;background:rgba(255,255,255,.2)}
+.help{min-height:92px;padding:14px 24px;font-size:1.55rem;border:3px solid var(--danger)!important;border-radius:26px;background:var(--card);color:var(--danger)}
+.help .bi{width:56px;height:56px;background:var(--danger-bg)}
+.help:active{background:var(--danger);color:#fff}
+.elder.asking .ok{animation:pulse 1.6s ease-in-out infinite}
+@keyframes pulse{50%{box-shadow:0 0 0 14px color-mix(in srgb,var(--safe) 25%,transparent)}}
+.sunr{animation:glow 4s ease-in-out infinite;transform-box:fill-box;transform-origin:center}
+@keyframes glow{50%{transform:scale(1.08);opacity:.75}}
+@media (prefers-reduced-motion:reduce){.elder.asking .ok,#status.bad .avatar,.sunr{animation:none}}
+.thanks{font-size:1.1rem;font-weight:700;color:var(--safe);margin:0;text-align:center}
+</style>
+</head>
+<body>
+<div class="site">
+  <header class="masthead">
+    <div class="brand">
+      <svg width="40" height="40" viewBox="0 0 40 40" aria-hidden="true">
+        <defs><linearGradient id="lg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#f6b93b"/><stop offset=".55" stop-color="#f07b23"/><stop offset="1" stop-color="#d9381e"/></linearGradient></defs>
+        <rect width="40" height="40" rx="11" fill="url(#lg)"/>
+        <path d="M10 21.5 20 13l10 8.5V30a1 1 0 0 1-1 1h-5.5v-6h-7v6H11a1 1 0 0 1-1-1z" fill="#fff"/>
+        <circle cx="29.5" cy="10.5" r="3.2" fill="#fff" opacity=".9"/>
+      </svg>
+      <div><b>Hylas HomeHeat</b><small>Home heat alerts for older people · Prototype</small></div>
+    </div>
+    <button class="demotog" id="demoTog" type="button" aria-expanded="false" aria-controls="demo">Demo tools</button>
+    <div class="demo" id="demo">
+      <span>Demo</span>
+      <button id="dSkip">Sample family</button>
+      <button id="dHot">Make today very hot</button>
+      <button id="dCool">Make today mild</button>
+      <button id="dAuto">Trigger check-in</button>
+      <button id="dRem">Show a reminder</button>
+      <button id="dWeek">Fill a sample week</button>
+      <button id="dModel">Use model forecast</button>
+      <button id="dReset">Reset</button>
+      <a href="bot.html" id="dBot">Message bot →</a>
+    </div>
+  </header>
+
+  <div class="switch" role="group" aria-label="Choose screen">
+    <button id="sFam" aria-pressed="true" data-t="tabFam">Family phone</button>
+    <button id="sEld" aria-pressed="false" data-t="tabHome">Home screen</button>
+    <a href="bot.html" data-t="tabBot">Chats</a>
+  </div>
+
+  <main class="stage">
+    <!-- FAMILY -->
+    <div class="device phone" id="family">
+      <div class="frame"><div class="screen" id="famScreen">
+        <div class="notch" aria-hidden="true"></div>
+        <section class="app" aria-label="Family app">
+
+          <div class="setup" id="setup" hidden></div>
+
+          <div class="main" id="main">
+            <header class="hello">
+              <div><p id="g1"></p><p class="g2" id="g2"></p></div>
+              <div class="prefs"><button id="langBtn" lang="zh-HK">中文</button><button id="bigBtn" aria-pressed="false">A+</button><button id="themeBtn" type="button"></button></div>
+            </header>
+
+            <!-- TODAY -->
+            <div class="pane" data-pane="today">
+              <div id="status" aria-live="assertive"></div>
+              <button class="btn solid" id="checkNow"></button>
+              <p class="nextline" id="nextLine" hidden></p>
+
+              <div class="wx none" id="heatCard">
+                <div class="wxhead"><span id="wxScene"></span>
+                  <div class="wxtop"><span id="wxWhere"></span><span id="hDate"></span></div>
+                  <span class="wxdeg" id="wxDeg">–</span>
+                  <div class="wxlvl" id="wxLvl"></div><div class="wxsub" id="wxSub"></div>
+                </div>
+                <div class="wxbody">
+                  <p class="wxhint" id="wxHint"></p>
+                  <ol class="hours" id="wxHours" hidden></ol>
+                </div>
+              </div>
+              <p id="hAge" class="age" hidden></p>
+
+              <div class="card">
+                <h2><span data-t="hToday">Today</span><button class="link" id="logMore" hidden></button></h2>
+                <ul id="log"></ul>
+              </div>
+
+              <div class="card">
+                <details id="fcInfo">
+                  <summary data-t="fcInfo">About this forecast</summary>
+                  <p id="hPlan" class="note"></p><p id="hSrc" class="note"></p><p id="hAgeCur" class="note"></p>
+                  <div id="accSec" hidden>
+                    <p class="sub" data-t="accTitle">How accurate is the forecast?</p>
+                    <p id="accStats" class="note"></p>
+                    <label class="field"><span data-t="accPick">Replay one of the hottest test days</span> <select id="accPick"></select></label>
+                    <p id="accOut" class="replay"></p>
+                  </div>
+                </details>
+              </div>
+              <footer data-t="footer">Prototype · not an official warning · emergency 999</footer>
+            </div>
+
+            <!-- WEEK -->
+            <div class="pane" data-pane="week" hidden>
+              <div class="wx wk" id="week"></div>
+            </div>
+
+            <!-- SETTINGS: a picture of the family on top, then one short row per topic. Rows open on tap. -->
+            <div class="pane" data-pane="settings" hidden>
+              <div class="famtop" id="famTop"></div>
+              <details class="row" data-row="people"><summary><span class="ri" data-ri="people"></span><span class="rt"><b data-t="acMembers">Family members</b><small id="sumPeople"></small></span></summary>
+                <div class="rb" id="famBox"></div></details>
+              <details class="row" data-row="care"><summary><span class="ri" data-ri="care"></span><span class="rt"><b data-t="sCare">The person we look after</b><small id="sumCare"></small></span></summary>
+                <div class="rb">
+                  <div class="careph" id="carePh"></div>
+                  <div class="two">
+                    <label class="field"><span data-t="role">Role</span> <select id="setRole"></select></label>
+                    <label class="field"><span data-t="setName">Name</span> <input id="setName" autocomplete="off"></label>
+                  </div>
+                  <label class="field"><span data-t="setPhone">Their phone number</span> <input id="setPhone" type="tel" data-tp="phEg"></label>
+                  <label class="field"><span data-t="setBackup">Backup contact, e.g. a neighbour</span> <input id="setBackup" type="tel" data-tp="phOpt"></label>
+                </div></details>
+              <details class="row" data-row="checks"><summary><span class="ri" data-ri="checks"></span><span class="rt"><b data-t="sChecks">Check-ins and reminders</b><small id="sumChecks"></small></span></summary>
+                <div class="rb">
+                  <label class="field"><span data-t="setWindow">Alert me if no reply within</span>
+                    <select id="setWindow">
+                      <option value="1" data-t="min1">1 minute (demo)</option><option value="10" data-t="min10">10 minutes</option>
+                      <option value="15" data-t="min15">15 minutes</option><option value="30" data-t="min30">30 minutes</option></select></label>
+                  <label class="field"><span data-t="setSlots">Automatic check-ins on very hot days</span> <input id="setSlots" placeholder="10:00, 14:00, 18:00"></label>
+                  <label class="check"><input type="checkbox" id="setRem"><span data-t="setRem">Hot-day reminders on the home screen</span></label>
+                </div></details>
+              <details class="row" data-row="home"><summary><span class="ri" data-ri="home"></span><span class="rt"><b data-t="sHome">About the home</b><small id="sumHome"></small></span></summary>
+                <div class="rb" id="pfBox"></div></details>
+              <details class="row" data-row="link"><summary><span class="ri" data-ri="link"></span><span class="rt"><b data-t="lnTitle">Link phones</b><small id="sumLink"></small></span></summary>
+                <div class="rb" id="linkBox"></div></details>
+              <details class="row" data-row="alerts"><summary><span class="ri" data-ri="alerts"></span><span class="rt"><b data-t="sAlerts">Alerts on this phone</b><small id="sumAlerts"></small></span></summary>
+                <div class="rb">
+                  <button class="btn quiet" id="notifBtn" data-t="notifBtn">Allow alerts on this device</button>
+                  <p class="note" id="notifNote"></p>
+                </div></details>
+              <details class="row" data-row="privacy"><summary><span class="ri" data-ri="privacy"></span><span class="rt"><b data-t="sPrivacy">Privacy</b><small id="privState"></small></span></summary>
+                <div class="rb">
+                  <ul class="facts" id="privFacts"></ul>
+                  <p style="margin:14px 0 0"><button class="btn warn" id="delBtn"></button></p>
+                </div></details>
+              <p class="modeln"><a class="modeLink" href="?mode=dev"></a><a class="modeHome" href="?mode=user&amp;view=home"></a></p>
+              <footer data-t="footer2">Prototype. Not an official warning.</footer>
+            </div>
+          </div>
+
+          <nav class="tabs" id="tabs" aria-label="Sections">
+            <button data-tab="today"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 11.5 12 5l8 6.5V19a1 1 0 0 1-1 1h-4v-5h-6v5H5a1 1 0 0 1-1-1z"/></svg><span data-t="tabToday">Today</span></button>
+            <button data-tab="week"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><rect x="4" y="5" width="16" height="15" rx="3"/><path d="M4 10h16M9 3v4M15 3v4"/></svg><span data-t="tabWeek">Week</span></button>
+            <button data-tab="settings"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><circle cx="9" cy="9" r="3.2"/><path d="M3.5 19c.7-3 2.9-4.5 5.5-4.5s4.8 1.5 5.5 4.5"/><circle cx="17" cy="8" r="2.4"/><path d="M16 13.2c2.3-.2 4 1 4.6 3.6"/></svg><span data-t="tabSet">Family</span></button>
+          </nav>
+        </section>
+      </div></div>
+      <p class="cap" data-t="capFam">Family member's phone</p>
+    </div>
+
+    <!-- HOME SCREEN -->
+    <div class="device tablet" id="home">
+      <div class="frame"><div class="screen">
+        <section class="elder" id="elder" aria-label="Home screen">
+          <div class="ehero" id="eHero"><span id="elScene" style="display:contents"></span>
+            <div class="etop"><p class="clock" id="eClock"></p><p class="date" id="eDate"></p>
+              <div class="eside">
+                <div class="indoor glass" id="eIn" hidden></div>
+                <button class="voice glass" id="eVoice" aria-pressed="false"></button>
+              </div>
+            </div>
+            <div class="eday" id="eDay"></div>
+          </div>
+          <div class="ebody">
+            <p class="vnote" id="eVnote" hidden></p>
+            <div class="msg" id="eMsg" aria-live="assertive"></div>
+            <button class="ebtn ok" id="eOk"><span class="bi"><svg width="46" height="46" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="m5 12.5 4.5 4.5L19 7.5"/></svg></span><span><span class="zh" lang="zh-HK">我沒事</span><span class="en">I'm OK</span></span></button>
+            <button class="ebtn help" id="eHelp"><span class="bi"><svg width="28" height="28" viewBox="0 0 24 24" fill="currentColor"><path d="M6.6 10.8a15.1 15.1 0 0 0 6.6 6.6l2.2-2.2a1 1 0 0 1 1-.25 11.4 11.4 0 0 0 3.6.57 1 1 0 0 1 1 1V20a1 1 0 0 1-1 1A17 17 0 0 1 3 4a1 1 0 0 1 1-1h3.5a1 1 0 0 1 1 1c0 1.25.2 2.46.57 3.6a1 1 0 0 1-.25 1z"/></svg></span><span><span class="zh" lang="zh-HK">我需要幫助</span><span class="en">I need help</span></span></button>
+            <p class="thanks" id="eThanks" hidden></p>
+          </div>
+        </section>
+      </div></div>
+      <p class="cap" data-t="capHome">Screen in the older person's home</p>
+    </div>
+  </main>
+</div>
+
+<script src="forecast.js" onerror="window.FORECAST=window.FORECAST||null"></script>
+<script src="sync.js"></script>
+<script>
+(() => {
+const KEY = "hylas-checkin-v1", PREF = "hylas-prefs-v1";
+const $ = id => document.getElementById(id);
+const pad = n => String(n).padStart(2, "0");
+const hm = t => { const d = new Date(t); return pad(d.getHours()) + ":" + pad(d.getMinutes()); };
+const dayKey = (t = Date.now()) => { const d = new Date(t); return d.getFullYear() + "-" + pad(d.getMonth() + 1) + "-" + pad(d.getDate()); };
+const addDays = (k, n) => { const d = new Date(k + "T12:00"); d.setDate(d.getDate() + n); return dayKey(d); };
+const daysBetween = (a, b) => Math.round((new Date(b + "T00:00") - new Date(a + "T00:00")) / 864e5);
+const longDate = (s, lang) => new Date(s + "T00:00").toLocaleDateString(lang || "en-GB", {weekday: "long", day: "numeric", month: "long"});
+const shortDate = (s, lang) => new Date(s + "T00:00").toLocaleDateString(lang || "en-GB", {weekday: "short", day: "numeric", month: "short"});
+
+// Indoor heat levels (provisional, see README B.4): very hot at 32°C or more, hot at 29°C or more.
+const IN_BAD = 32, IN_WATCH = 29;
+
+/* ---------- temperature colour: blue when cool, amber when warm, orange-red when very hot ---------- */
+const HEAT = [[20, [70, 120, 200]], [26, [92, 158, 222]], [28.5, [236, 180, 90]], [31, [242, 132, 44]], [33.5, [222, 66, 32]], [36, [168, 28, 28]]];
+function heatRGB(c) {
+  if (c <= HEAT[0][0]) return HEAT[0][1];
+  for (let i = 1; i < HEAT.length; i++) if (c <= HEAT[i][0]) {
+    const [a, ca] = HEAT[i - 1], [b, cb] = HEAT[i], k = (c - a) / (b - a);
+    return ca.map((x, j) => Math.round(x + (cb[j] - x) * k));
+  }
+  return HEAT[HEAT.length - 1][1];
+}
+const rgb = (c, a) => { const v = heatRGB(c); return a == null ? `rgb(${v})` : `rgba(${v},${a})`; };
+const heatBg = c => `linear-gradient(170deg,${rgb(c - 1.2)},${rgb(c + 0.6)})`;
+
+/* ---------- drawn scene: Lion Rock ridge, tower blocks and a sun that grows and reddens with heat ---------- */
+function scene(c, id) {
+  const hot = c >= 31, warm = c >= 27 && !hot, cool = c < 27;
+  const r = hot ? 40 : warm ? 32 : 26, sun = hot ? "#fff0c2" : warm ? "#ffe9b0" : "#fff6dc";
+  let s = `<svg viewBox="0 0 360 200" preserveAspectRatio="xMaxYMax slice" aria-hidden="true">
+    <defs><linearGradient id="${id}f" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#000" stop-opacity=".10"/><stop offset="1" stop-color="#000" stop-opacity=".26"/></linearGradient></defs>
+    <circle class="sunr" cx="298" cy="${hot ? 104 : 96}" r="${r + 18}" fill="#fff" opacity="${hot ? .16 : .12}"/>
+    <circle cx="298" cy="${hot ? 104 : 96}" r="${r}" fill="${sun}"/>`;
+  if (cool) s += `<g fill="#fff" opacity=".92"><circle cx="258" cy="110" r="15"/><circle cx="278" cy="100" r="20"/><circle cx="300" cy="112" r="14"/><rect x="244" y="110" width="70" height="16" rx="8"/></g>
+    <g fill="#fff" opacity=".55"><circle cx="196" cy="82" r="9"/><circle cx="209" cy="77" r="12"/><circle cx="222" cy="84" r="8"/><rect x="188" y="82" width="42" height="10" rx="5"/></g>`;
+  s += `<path d="M226 66 l6 4 6-4 M244 58 l5 3 5-3" stroke="#fff" stroke-width="1.8" fill="none" stroke-linecap="round" opacity=".8"/>`;
+  // Lion Rock style ridge
+  s += `<path d="M0 158 C30 146 60 140 92 146 C112 132 130 112 152 112 C164 100 176 94 186 98 C196 102 200 112 210 122 C232 132 262 136 300 140 C326 142 344 146 360 144 L360 200 L0 200Z" fill="url(#${id}f)"/>`;
+  // tower blocks with lit windows
+  const B = hot ? [[136, 50, 26], [166, 68, 22], [192, 44, 26], [222, 60, 20]] : [[136, 50, 26], [166, 68, 22], [192, 44, 26], [222, 60, 20], [318, 46, 24], [344, 62, 22]];
+  for (const [x, h, w] of B) {
+    s += `<rect x="${x}" y="${200 - h}" width="${w}" height="${h}" rx="2" fill="#000" fill-opacity=".2"/>`;
+    for (let yy = 200 - h + 7; yy < 194; yy += 9) for (let xx = x + 5; xx < x + w - 4; xx += 7)
+      if ((xx * 7 + yy * 3) % 5 < 2) s += `<rect x="${xx}" y="${yy}" width="3" height="4" fill="#fff" fill-opacity="${hot ? .45 : .35}"/>`;
+  }
+  s += `<path d="M0 182 C80 176 160 186 240 180 C300 176 340 180 360 178 L360 200 L0 200Z" fill="#000" fill-opacity=".14"/>`;
+  // heat haze over the hills under the sun
+  if (hot) for (let i = 0; i < 5; i++) { const y = 156 + i * 8, w = 62 - i * 10;
+    s += `<line x1="${298 - w}" x2="${298 + w}" y1="${y}" y2="${y}" stroke="#fff" stroke-opacity="${.55 - i * .08}" stroke-width="3" stroke-linecap="round"/>`; }
+  return s + `</svg>`;
+}
+
+/* ---------- roles in the family account ---------- */
+const ROLES = ["mum", "dad", "grandma", "grandpa", "daughter", "son", "grandchild", "helper", "other"];
+const AV = ["#f07b23", "#4f8fd6", "#16794f", "#9b5de5", "#d9381e", "#2a9d8f", "#c27c0e"];
+
+/* ---------- language and text size (per device, not shared) ---------- */
+// Family app strings. {n} = the person looked after, {m} = the person using this phone, other {x} = values passed in.
+const T = {
+  en: {
+    tabFam: "Family", tabBot: "Chats", tabHome: "Home screen", capFam: "Family member's phone", capHome: "Screen in the older person's home",
+    langBtn: "中文", langLabel: "切換至中文", bigLabel: "Larger text", thLight: "Light", thDark: "Dark", thAuto: "Auto", thLabel: "Theme: {v}. Tap to change.",
+    gm: "Good morning,", ga: "Good afternoon,", ge: "Good evening,",
+    tabToday: "Today", tabWeek: "Week", tabSet: "Family",
+    r_mum: "Mum", r_dad: "Dad", r_grandma: "Grandma", r_grandpa: "Grandpa", r_daughter: "Daughter", r_son: "Son",
+    r_grandchild: "Grandchild", r_helper: "Helper", r_other: "Family member", role: "Role", you: "You",
+    hHeat: "Home heat forecast", accTitle: "How accurate is the forecast?", fcInfo: "About this forecast", more: "Show all {k}", less: "Show less",
+    accPick: "Replay one of the hottest test days", hToday: "Today",
+    nextAuto: "Hylas will ask again at {t}", notToday: "Not today", slotsOff: "Off",
+    sCare: "The person we look after", sChecks: "Check-ins and reminders", sHome: "About the home", sAlerts: "Alerts on this phone", sPrivacy: "Privacy",
+    setName: "Name", setPhone: "Their phone number", setBackup: "Backup contact, e.g. a neighbour",
+    phEg: "e.g. +852 …", phOpt: "optional", setWindow: "Alert the family if no reply within",
+    min1: "1 minute (demo)", min10: "10 minutes", min15: "15 minutes", min30: "30 minutes",
+    setSlots: "Automatic check-ins on very hot days", notifBtn: "Allow alerts on this device",
+    setRem: "Hot-day reminders on the home screen: water every 2 hours, and cooling when the home is hottest",
+    footer: "Prototype · not an official warning · emergency 999", footerUser: "Not an official warning · in an emergency call 999", modeDev: "Developer mode", modeUser: "Open the clean user version (family phone)", modeHome: "Open the clean user version (older person's screen)",
+    footer2: "Prototype. Not an official warning.",
+    title: "Hylas check-in",
+    stWait: "Waiting for {n} to reply", stWaitP: "Asked {t} · alert in {left} if no reply",
+    cancel: "Cancel request", stMiss: "No reply from {n}", stMissP: "Asked {t} · no reply in {w} min. Call now.",
+    reached: "I've reached them", stHelp: "{n} needs help",
+    stHelpP: "Pressed help at {t}. Call now · emergency 999",
+    sentTo: "Alert sent to: {l}",
+    stOk: "{n} is OK", stOkP: "Checked in at {t}",
+    stNone: "No check-in yet today", stNoneP: "Tap below to ask how {n} is",
+    checkNow: "Check on {n} now", sent: "Request sent",
+    call: "Call {n}", addNum: "Add {n}'s number to call", callBackup: "Call backup contact",
+    lvbad: "Very hot", lvwatch: "Hot", lvok: "No heat risk", noFc: "No forecast",
+    today: "Today", tomorrow: "Tomorrow", past: "Past date",
+    ageOld: "Old forecast: the latest data is {a} days old, so there is no forecast for today. Check the Hong Kong Observatory.",
+    ageCur: "Based on data that is {a} days old.",
+    planOld: "Automatic check-ins need a forecast for today.", planOn: "Automatic check-ins on this day: {s}.",
+    planOff: "Automatic check-ins are off. Add times in Family.",
+    planIdle: "Automatic check-ins start when a very hot day is forecast.",
+    srcSample: "Sample day (demo), including the indoor curve. Not a real forecast.",
+    srcModel: "Model forecast from observations up to {d}.",
+    srcTail: " Outdoor: Hong Kong Observatory station.", srcIn: " Indoor: Hylas home model.",
+    srcNone: "Run pipeline.py to create demo/forecast.js, or use the demo buttons above.",
+    wxIn: "{n}'s home, indoors", wxOut: "Outdoors, Hong Kong", wxOutSub: "Outdoors {c}°", wxNoIn: "Indoor forecast: needs a sensor",
+    wxHot: "Hottest {a}:00–{b}:00 · fan or AC on", wxWarm: "Warm indoors · shade windows, drink water",
+    wxFine: "Comfortable indoors today.", wxHotOut: "Very hot outside · homes can get hotter", wxStrip: "Predicted indoor temperature through the day",
+    logEmpty: "Nothing yet today.",
+    lAskYou: "{m} asked {n} to check in.",
+    lAskBot: "Hylas sent {n} a check-in message.", lOkMsg: "{n} replied OK by message.", lHelpMsg: "{n} asked for help by message.",
+    lBotAck: "{m} is calling {n} (family chat).", lBotStop: "{n} stopped Hylas messages (STOP).", lBotStart: "{n} turned Hylas messages back on.",
+    lBotHeads: "Hylas sent the heat heads-up to {n} and the family chat.", lBotMorn: "Hylas sent {n} the hot-day morning reminder.", lAskAuto: "Hot-day check-in: Hylas asked {n} to check in.",
+    lOk: "{n} pressed I'm OK.", lHelp: "{n} pressed I need help.", lMiss: "No reply from {n} within {w} min.",
+    lCancel: "{m} cancelled the request.", lReached: "{m} reached {n}.", lDemoHot: "Demo: today set to very hot.", lDemoCool: "Demo: today set to mild.",
+    lRemwater: "{n} confirmed the {s} water reminder.", lRemcool: "{n} confirmed the {s} reminder to turn on cooling.",
+    lRemMisswater: "{n} did not confirm the {s} water reminder.", lRemMisscool: "{n} did not confirm the {s} cooling reminder.",
+    lSetup: "Setup finished. {n} agreed to check-ins.", lJoin: "{m} joined the family account.",
+    aHelp: "{n} needs help", aHelpB: "They pressed the help button at {t}.", aMissB: "Asked at {t}. Call them now.",
+    nNo: "This browser can't show alerts. The page will still sound and flash.", nOn: "Alerts are on for this device.",
+    nBlocked: "Alerts are blocked. You can allow them in your browser settings.",
+    nHttps: "Alerts need the page to be served over https or localhost.",
+    accHot: " ({h} days)",
+    accText: "Tested on the last two years of data, which the model never saw in training: it gave an alert before {r} of very hot days{hot}, {f} of its alerts were false alarms, and it was off by {m}°C on average. A very hot day is 33°C or more; the alert fires at a forecast of {at}°C. The model was picked using these same two years, so real results may be a little worse.",
+    rpOut: "Forecast the day before: {p}°C. Actual: {a}°C. ",
+    rpHit: "Alert given. Caught.", rpMiss: "No alert. Missed.", rpFalse: "Alert given, but it was not a very hot day.",
+    rpRight: "No alert, correctly.",
+    wkTitle: "This week", wkSample: "Sample data", wkHottest: "Hottest: {d}", wkHot1: "1 very hot day", wkHotN: "{k} very hot days", wkNoTemp: "No temperatures yet", wkAnsShort: "answered", wkRespShort: "to reply", wkHelpShort: "help", wkReplied: "Check-ins answered", wkResp: "Average reply time",
+    wkHot: "Very hot days", wkHelp: "Help pressed", wkMin: "{m} min", wkNone: "–",
+    wkSumHelp: "{n} pressed the help button {h} times this week. Check how they are doing.",
+    wkSumHelp1: "{n} pressed the help button once this week. Check how they are doing.",
+    wkSumMiss: "{n} missed {m} check-ins this week. Worth a call to see how they're coping with the heat.",
+    wkSumMiss1: "{n} missed a check-in this week. Worth a call to see how they're coping with the heat.",
+    wkSumGood: "{n} answered every check-in this week.",
+    wkSumNone: "No check-ins this week. Automatic ones start on very hot days.",
+    wkSumRem: " Reminders confirmed: {a} of {b}.",
+    wkLegOk: "All answered", wkLegMiss: "Missed a check-in", wkLegHelp: "Pressed help", wkLegNone: "No check-in",
+    wkTemp: "Colour shows the day's highest temperature, indoors where known.",
+    pfFloor: "Which floor?", pfFacing: "Which way do the main windows face?", pfAc: "Cooling at home", pfAlone: "Who lives there?",
+    fl_low: "Low floor (1 to 5)", fl_mid: "Middle floor", fl_high: "High floor", fl_top: "Top floor, under the roof",
+    fc_w: "West", fc_s: "South", fc_e: "East", fc_n: "North", fc_x: "Not sure",
+    ac_yes: "Air conditioning, used on hot days", ac_rare: "Air conditioning, but rarely used", ac_fan: "Fan only", ac_no: "No cooling",
+    al_yes: "Lives alone", al_no: "Lives with someone",
+    pfPick: "Choose…",
+    pfTop: "Top-floor flats heat up most under the roof.", pfWest: "West-facing windows get strong afternoon sun.",
+    pfAcLow: "Little or no cooling: very hot days are riskier.", pfAloneN: "Lives alone: check-ins matter more.",
+    pfHigher: "Heat exposure: higher than usual", pfUsual: "Heat exposure: no extra risk factors entered",
+    pfModel: "These details will help the indoor forecast once it is ready. For now they are saved on this device only.",
+    // family account
+    acTitle: "{f}", acNoName: "Our family", acLead: "One account for the whole family. Everyone gets the alerts.",
+    acMe: "Who is using this phone?", acMembers: "Family members", acAdd: "Add a family member", acAddBtn: "Add",
+    acThis: "This phone", acCare: "Looked after", ftMembers: "{k} in the family app", sumNoPhone: "No phone number yet", sumChecks: "Alert after {w} min · {k} check-ins on hot days", sumChecks0: "Alert after {w} min", sumHomeNone: "Not filled in yet", sumHomeHi: "Higher heat risk · {k} reasons", sumHomeHi1: "Higher heat risk · 1 reason", sumHomeOk: "No extra heat risk", sumLinkOff: "Only on this phone", sumAlertsOn: "On", sumAlertsOff: "Off", pvSum: "Only your family sees it · delete any time", acRemove: "Remove {x}", acFamName: "Family name",
+    acProto: "Prototype: the account is kept on this device. Real sign-in, with a phone number and a code, needs a server.",
+    acNeedName: "Please enter a name.",
+    // setup and privacy
+    suAcct: "Create your family account", suAcctLead: "One login for the whole family. You can add everyone else after.",
+    suYou: "Your name", suYourRole: "Your role in the family", suFam: "Family name", suFamPh: "e.g. Chan family",
+    suWelcome: "How Hylas helps", suLead: "Hylas looks after the person you care for on hot days, and lets the whole family know if something seems wrong.",
+    suF1: "Heat forecast for their home", suF2: "Check-ins and reminders on hot days",
+    suF3: "Alerts the whole family",
+    pvTitle: "Your data", pvWhat: "What is kept: check-in times, button presses, reminders, family members, any photos you add and the home details you enter.", phAdd: "Add a photo", phChange: "Change photo", phRemove: "Remove photo", phFor: "Photo for {x}", phNote: "Optional. Shared only with your family's linked phones.",
+    lnTitle: "Link phones", lnLead: "Share these updates with the rest of the family and with {n}'s screen. Create a family code here, then enter it in Hylas on each other phone or tablet.",
+    lnCreate: "Create family code", lnOr: "Or join a family with its code", lnPh: "12-letter code", lnJoin: "Join", lnCode: "Family code",
+    lnReplace: "Joining replaces what is saved on this phone.", lnLinked: "Linked phones", lnOk: "Up to date · {t}", lnBusy: "Syncing…",
+    lnOff: "Offline. Changes will sync when the connection is back.", lnGone: "This family code no longer exists. Unlink this phone and create a new one.",
+    lnShare: "Share link", lnCopy: "Copy code", lnCopied: "Copied", lnLeave: "Unlink this phone",
+    lnPrivate: "Keep this code private: anyone who has it can see and change your family's Hylas.",
+    lnBad: "No family found with that code. Check it and try again.", lnNet: "Couldn't reach Hylas. Check the internet connection and try again.",
+    lnShareText: "Join our family on Hylas with this code: ", suJoinQ: "Already have a family code? Join instead",
+    pvWhere: "Where: in this browser on this device. If you link phones, also in Hylas's online database, which can only be reached with your family code.",
+    pvWho: "Who sees it: the family members in this account. A telecare provider only with your permission.",
+    pvDelete: "You can delete everything at any time under Family. On linked phones this also deletes the online copy.",
+    suAgree1: "They know about Hylas and agree to check-ins", suAgree2: "I agree to how our data is used", pvShort: "Your data stays on this device unless you link phones. Delete it any time.", pvMore: "What we keep", acProtoS: "Prototype: no real sign-in yet",
+    suNeed: "Please tick both boxes to continue.", next: "Continue", skip: "Skip for now", finish: "Finish", back: "Back",
+    suWho: "Who do you look after?", suWhoLead: "This person has the Hylas screen at home.",
+    suHome: "About their home", suHomeLead: "Helps judge how hot the home gets.",
+    privOn: "{n} agreed to check-ins on {d}.", del: "Delete the family account and all data", delSure: "Tap again to delete everything",
+  },
+  zh: {
+    tabFam: "家人", tabBot: "對話", tabHome: "長者螢幕", capFam: "家人的手機", capHome: "長者家中的螢幕",
+    langBtn: "EN", langLabel: "Switch to English", bigLabel: "放大字體", thLight: "淺色", thDark: "深色", thAuto: "自動", thLabel: "顯示模式：{v}。按一下更改。",
+    gm: "早晨，", ga: "午安，", ge: "晚上好，",
+    tabToday: "今天", tabWeek: "本週", tabSet: "家人",
+    r_mum: "媽媽", r_dad: "爸爸", r_grandma: "婆婆", r_grandpa: "公公", r_daughter: "女兒", r_son: "兒子",
+    r_grandchild: "孫", r_helper: "家傭", r_other: "家人", role: "身份", you: "你",
+    hHeat: "家居高溫預報", accTitle: "預報有多準確？", fcInfo: "關於這個預報", more: "顯示全部 {k} 項", less: "收起",
+    accPick: "重溫測試期內最熱的日子", hToday: "今日記錄",
+    nextAuto: "Hylas 會在 {t} 再問安", notToday: "今天沒有", slotsOff: "已關閉",
+    sCare: "我們照顧的人", sChecks: "問安及提示", sHome: "家居資料", sAlerts: "此手機的提示", sPrivacy: "私隱",
+    setName: "名字", setPhone: "對方電話號碼", setBackup: "後備聯絡人（例如鄰居）",
+    phEg: "例如 +852 …", phOpt: "可不填", setWindow: "如在以下時間內沒有回覆，就通知家人",
+    min1: "1 分鐘（示範用）", min10: "10 分鐘", min15: "15 分鐘", min30: "30 分鐘",
+    setSlots: "酷熱日自動問安時間", notifBtn: "允許此裝置顯示提示",
+    setRem: "酷熱日在家中螢幕顯示提示：每 2 小時提醒喝水，家中最熱時提醒降溫",
+    footer: "原型 · 並非官方警告 · 緊急情況請致電 999", footerUser: "並非官方警告 · 緊急情況請致電 999", modeDev: "開發者模式", modeUser: "開啟用戶版本（家人手機）", modeHome: "開啟用戶版本（長者螢幕）",
+    footer2: "原型，並非官方警告。",
+    title: "Hylas 報平安",
+    stWait: "正在等{n}回覆", stWaitP: "{t} 已發出 · {left} 內未回覆便通知家人",
+    cancel: "取消請求", stMiss: "{n}沒有回覆", stMissP: "{t} 已發出 · {w} 分鐘沒有回覆。請立即致電。",
+    reached: "我已聯絡上", stHelp: "{n}需要幫助",
+    stHelpP: "{t} 按了求助。請立即致電 · 緊急請致電 999",
+    sentTo: "已通知：{l}",
+    stOk: "{n}安好", stOkP: "{t} 報了平安",
+    stNone: "今天還未報平安", stNoneP: "按下面按鈕向{n}問安",
+    checkNow: "立即向{n}問安", sent: "已發出請求",
+    call: "致電{n}", addNum: "加入{n}的電話號碼以便致電", callBackup: "致電後備聯絡人",
+    lvbad: "酷熱", lvwatch: "炎熱", lvok: "沒有高溫風險", noFc: "未有預報",
+    today: "今天", tomorrow: "明天", past: "已過去",
+    ageOld: "預報已過時：最新數據已是 {a} 天前，所以沒有今天的預報。請查閱香港天文台。",
+    ageCur: "根據 {a} 天前的數據。",
+    planOld: "要有今天的預報，才會自動問安。", planOn: "這天的自動問安時間：{s}。",
+    planOff: "自動問安已關閉。請在「家人」中加入時間。",
+    planIdle: "預報有酷熱天氣時，會自動開始問安。",
+    srcSample: "示範用的樣本日子（包括室內曲線），並非真實預報。",
+    srcModel: "模型預報，根據截至{d}的觀測數據。",
+    srcTail: "室外：香港天文台站。", srcIn: "室內：Hylas 家居模型。",
+    srcNone: "執行 pipeline.py 以建立 demo/forecast.js，或使用上方的示範按鈕。",
+    wxIn: "{n}家中室內", wxOut: "室外 · 香港", wxOutSub: "室外 {c}°", wxNoIn: "室內預報需要家居感應器",
+    wxHot: "最熱 {a}:00–{b}:00 · 請開風扇或冷氣", wxWarm: "室內偏熱 · 拉上窗簾，多喝水",
+    wxFine: "今天室內舒適。", wxHotOut: "室外非常炎熱 · 家中可能更熱", wxStrip: "全日室內溫度預測",
+    logEmpty: "今天暫時沒有記錄。",
+    lAskYou: "{m}請{n}報平安。",
+    lAskBot: "Hylas 向{n}發出問安訊息。", lOkMsg: "{n}以訊息回覆沒事。", lHelpMsg: "{n}以訊息求助。",
+    lBotAck: "{m}正在致電{n}（家庭群組）。", lBotStop: "{n}停止接收 Hylas 訊息（STOP）。", lBotStart: "{n}重新接收 Hylas 訊息。",
+    lBotHeads: "Hylas 已向{n}及家庭群組發出炎熱預先通知。", lBotMorn: "Hylas 已向{n}發出酷熱日早上提醒。", lAskAuto: "酷熱日自動問安：Hylas 請{n}報平安。",
+    lOk: "{n}按了「我沒事」。", lHelp: "{n}按了「我需要幫助」。", lMiss: "{n}在 {w} 分鐘內沒有回覆。",
+    lCancel: "{m}取消了請求。", lReached: "{m}已聯絡上{n}。", lDemoHot: "示範：把今天設為酷熱。", lDemoCool: "示範：把今天設為溫和。",
+    lRemwater: "{n}確認了 {s} 的喝水提示。", lRemcool: "{n}確認了 {s} 的降溫提示。",
+    lRemMisswater: "{n}沒有確認 {s} 的喝水提示。", lRemMisscool: "{n}沒有確認 {s} 的降溫提示。",
+    lSetup: "設定完成。{n}同意接受問安。", lJoin: "{m}加入了家庭帳戶。",
+    aHelp: "{n}需要幫助", aHelpB: "{n}在 {t} 按了求助按鈕。", aMissB: "{t} 已發出。請立即致電。",
+    nNo: "此瀏覽器不能顯示提示，但頁面仍會發聲及閃動。", nOn: "此裝置已開啟提示。",
+    nBlocked: "提示已被封鎖。你可以在瀏覽器設定中允許。",
+    nHttps: "要以 https 或 localhost 開啟頁面，才能顯示提示。",
+    accHot: "（共 {h} 天）",
+    accText: "以最近兩年的數據測試（模型訓練時從未見過）：在 {r} 的酷熱日{hot}之前發出了提示；{f} 的提示屬誤報；平均誤差 {m}°C。酷熱日指 33°C 或以上；預報達 {at}°C 便會發出提示。模型是用同樣這兩年挑選出來的，所以實際表現可能稍差。",
+    rpOut: "前一天的預報：{p}°C。實際：{a}°C。",
+    rpHit: "有發出提示，成功預警。", rpMiss: "沒有發出提示，漏報。", rpFalse: "有發出提示，但當天並非酷熱日。",
+    rpRight: "沒有發出提示，正確。",
+    wkTitle: "本週", wkSample: "樣本數據", wkHottest: "最熱：{d}", wkHot1: "1 日酷熱", wkHotN: "{k} 日酷熱", wkNoTemp: "未有溫度資料", wkAnsShort: "已回覆", wkRespShort: "回覆", wkHelpShort: "求助", wkReplied: "已回覆的問安", wkResp: "平均回覆時間",
+    wkHot: "酷熱日", wkHelp: "按了求助", wkMin: "{m} 分鐘", wkNone: "–",
+    wkSumHelp: "{n}本週按了 {h} 次求助按鈕。請了解一下{n}的情況。",
+    wkSumMiss: "{n}本週有 {m} 次問安沒有回覆。不妨致電了解{n}在炎熱天氣下是否安好。",
+    wkSumHelp1: "{n}本週按了 1 次求助按鈕。請了解一下{n}的情況。",
+    wkSumMiss1: "{n}本週有 1 次問安沒有回覆。不妨致電了解{n}在炎熱天氣下是否安好。",
+    wkSumGood: "{n}本週每次問安都有回覆。",
+    wkSumNone: "本週沒有問安。酷熱日會自動開始問安。",
+    wkSumRem: "已確認的提示：{b} 次中 {a} 次。",
+    wkLegOk: "全部回覆", wkLegMiss: "有問安未回覆", wkLegHelp: "按了求助", wkLegNone: "沒有問安",
+    wkTemp: "顏色代表當天最高溫度（如有室內數據則用室內溫度）。",
+    pfFloor: "住在哪一層？", pfFacing: "主要窗戶向哪個方向？", pfAc: "家中降溫設備", pfAlone: "家中有誰同住？",
+    fl_low: "低層（1 至 5 樓）", fl_mid: "中層", fl_high: "高層", fl_top: "頂樓（屋頂之下）",
+    fc_w: "西", fc_s: "南", fc_e: "東", fc_n: "北", fc_x: "不清楚",
+    ac_yes: "有冷氣，熱天會開", ac_rare: "有冷氣，但很少開", ac_fan: "只有風扇", ac_no: "沒有降溫設備",
+    al_yes: "獨居", al_no: "與人同住",
+    pfPick: "請選擇…",
+    pfTop: "頂樓單位在屋頂之下，最容易變熱。", pfWest: "西向窗戶下午日照強烈。",
+    pfAcLow: "很少或沒有降溫設備：酷熱日風險較高。", pfAloneN: "獨居：問安更加重要。",
+    pfHigher: "受熱風險：比一般高", pfUsual: "受熱風險：未有額外風險因素",
+    pfModel: "室內預報推出後會用這些資料。目前只儲存在此裝置上。",
+    acTitle: "{f}", acNoName: "我們的家", acLead: "全家共用一個帳戶，每個人都會收到提示。",
+    acMe: "誰在使用這部手機？", acMembers: "家庭成員", acAdd: "加入家庭成員", acAddBtn: "加入",
+    acThis: "這部手機", acCare: "受照顧者", ftMembers: "{k} 位家人使用", sumNoPhone: "未有電話號碼", sumChecks: "{w} 分鐘無回覆便提示 · 酷熱日問安 {k} 次", sumChecks0: "{w} 分鐘無回覆便提示", sumHomeNone: "未填寫", sumHomeHi: "受熱風險較高 · {k} 項原因", sumHomeHi1: "受熱風險較高 · 1 項原因", sumHomeOk: "沒有額外受熱風險", sumLinkOff: "只在此手機", sumAlertsOn: "已開啟", sumAlertsOff: "未開啟", pvSum: "只有家人看到 · 可隨時刪除", acRemove: "移除{x}", acFamName: "家庭名稱",
+    acProto: "原型：帳戶只儲存在此裝置上。真正的登入（電話號碼加驗證碼）需要伺服器。",
+    acNeedName: "請輸入名字。",
+    suAcct: "建立家庭帳戶", suAcctLead: "全家共用一個登入。之後可以加入其他家人。",
+    suYou: "你的名字", suYourRole: "你在家中的身份", suFam: "家庭名稱", suFamPh: "例如：陳家",
+    suWelcome: "Hylas 如何幫忙", suLead: "Hylas 在炎熱天氣照顧你關心的人，如有異樣會通知全家。",
+    suF1: "家居高溫預報", suF2: "酷熱日問安及提示",
+    suF3: "即時通知全家",
+    pvTitle: "你的資料", pvWhat: "會保存甚麼：報平安時間、按鈕記錄、提示記錄、家庭成員、你加入的相片，以及你輸入的家居資料。", phAdd: "加入相片", phChange: "更換相片", phRemove: "移除相片", phFor: "{x}的相片", phNote: "可選。只會與家人已連結的手機分享。",
+    lnTitle: "連結手機", lnLead: "與其他家人及{n}的螢幕同步。在這裏建立家庭代碼，然後在其他手機或平板的 Hylas 輸入。",
+    lnCreate: "建立家庭代碼", lnOr: "或輸入代碼加入家庭", lnPh: "12 位代碼", lnJoin: "加入", lnCode: "家庭代碼",
+    lnReplace: "加入後會取代此手機上的資料。", lnLinked: "已連結手機", lnOk: "已同步 · {t}", lnBusy: "同步中…",
+    lnOff: "離線中。恢復連線後會自動同步。", lnGone: "此家庭代碼已不存在。請取消連結此手機，再建立新代碼。",
+    lnShare: "分享連結", lnCopy: "複製代碼", lnCopied: "已複製", lnLeave: "取消連結此手機",
+    lnPrivate: "請保密此代碼：任何人取得代碼都可以查看及更改你家庭的 Hylas。",
+    lnBad: "找不到此代碼的家庭，請檢查後再試。", lnNet: "未能連接 Hylas，請檢查網絡連線後再試。",
+    lnShareText: "用這個代碼加入我們在 Hylas 的家庭：", suJoinQ: "已有家庭代碼？按此加入",
+    pvWhere: "儲存在哪裏：此裝置的瀏覽器內。如連結手機，亦會儲存在 Hylas 的網上資料庫，只有持家庭代碼才可存取。",
+    pvWho: "誰可以看到：此帳戶內的家庭成員。只有得到你同意，平安鐘服務機構才可查看。",
+    pvDelete: "你可以隨時在「家人」中刪除所有資料。已連結的手機會一併刪除網上副本。",
+    suAgree1: "對方知道 Hylas，並同意接受問安", suAgree2: "我同意資料的使用方式", pvShort: "資料只儲存在此裝置，連結手機後才會同步到網上。可隨時刪除。", pvMore: "會保存甚麼", acProtoS: "原型：暫未有真正登入",
+    suNeed: "請剔選兩個方格以繼續。", next: "繼續", skip: "暫時略過", finish: "完成", back: "返回",
+    suWho: "你照顧誰？", suWhoLead: "這位家人家中會有 Hylas 螢幕。",
+    suHome: "對方的家居資料", suHomeLead: "有助判斷家中有多熱。",
+    privOn: "{n}在{d}同意接受問安。", del: "刪除家庭帳戶及所有資料", delSure: "再按一次以刪除所有資料",
+  },
+};
+const PROFILE = [["floor", "pfFloor", ["low", "mid", "high", "top"], "fl_"], ["facing", "pfFacing", ["w", "s", "e", "n", "x"], "fc_"],
+                 ["ac", "pfAc", ["yes", "rare", "fan", "no"], "ac_"], ["alone", "pfAlone", ["yes", "no"], "al_"]];
+
+let P;
+try { P = JSON.parse(localStorage.getItem(PREF) || "null"); } catch (e) {}
+P = Object.assign({lang: /^zh/i.test(navigator.language || "") ? "zh" : "en", big: false, voice: false, me: "", theme: "light"}, P || {});
+// User or dev mode (README B.2). The plain link opens the clean user app (no demo tools or prototype notes);
+// ?view=home gives the older person's screen. ?mode=dev, or the link at the bottom of the Family tab, shows
+// everything. Remembered per device, so an installed app keeps its mode.
+{ const q = new URLSearchParams(location.search), m = q.get("mode"), v = q.get("view");
+  if (m === "dev" || m === "user") { P.mode = m; P.view = ""; if (m === "dev") P.demo = true; }
+  if (m && P.mode !== "dev" && (v === "family" || v === "home")) P.view = v;
+  if (m) try { localStorage.setItem(PREF, JSON.stringify(P)); } catch (e) {} }
+const USER = P.mode !== "dev";
+const locale = () => P.lang === "zh" ? "zh-HK" : "en-GB";
+const roleName = r => T[P.lang]["r_" + (r || "mum")] || T.en.r_other;
+const who = () => S.name || roleName(S.careRole);
+const me = () => S.members.find(m => m.id === P.me) || S.members[0] || null;
+const meName = () => me() ? me().name : T[P.lang].you;
+const list = a => a.join(P.lang === "zh" ? "、" : ", ");
+function t(k, v) {
+  v = Object.assign({n: who(), m: meName()}, v);
+  return (T[P.lang][k] ?? T.en[k] ?? k).replace(/\{(\w+)\}/g, (_, x) => v[x] ?? "");
+}
+function savePrefs() { try { localStorage.setItem(PREF, JSON.stringify(P)); } catch (e) {} applyPrefs(); }
+function applyPrefs() {
+  document.documentElement.classList.toggle("big", P.big);
+  $("family").lang = locale();
+  document.querySelectorAll("[data-t]").forEach(el => { el.textContent = t(el.dataset.t); });
+  document.querySelectorAll("[data-tp]").forEach(el => { el.placeholder = t(el.dataset.tp); });
+  $("langBtn").textContent = t("langBtn");
+  document.querySelectorAll(".modeLink").forEach(a => { a.textContent = t(USER ? "modeDev" : "modeUser"); a.href = USER ? "?mode=dev" : "?mode=user&view=family"; });
+  document.querySelectorAll(".modeHome").forEach(a => { a.hidden = USER; a.textContent = t("modeHome"); });
+  if (!titleTimer) document.title = t("title");
+  $("langBtn").lang = P.lang === "zh" ? "en" : "zh-HK";
+  $("langBtn").setAttribute("aria-label", t("langLabel")); $("langBtn").title = t("langLabel");
+  $("bigBtn").setAttribute("aria-label", t("bigLabel")); $("bigBtn").title = t("bigLabel");
+  $("bigBtn").setAttribute("aria-pressed", P.big);
+  applyTheme();
+  $("setRole").innerHTML = ROLES.map(r => `<option value="${r}">${esc(roleName(r))}</option>`).join("");
+  if (S) { $("setRole").value = S.careRole; $("setName").placeholder = roleName(S.careRole); }
+  if (notifKey) $("notifNote").textContent = t(notifKey);
+  if (S) { setupAccuracy(); renderAll(); }
+}
+$("langBtn").addEventListener("click", () => { P.lang = P.lang === "zh" ? "en" : "zh"; savePrefs(); });
+$("bigBtn").addEventListener("click", () => { P.big = !P.big; savePrefs(); });
+// Theme: Light (default) -> Dark -> Auto (follows the phone's setting).
+const TH_ICON = {light: '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><circle cx="12" cy="12" r="4.2" fill="currentColor"/><path d="M12 2.5v2.2M12 19.3v2.2M2.5 12h2.2M19.3 12h2.2M5.3 5.3l1.5 1.5M17.2 17.2l1.5 1.5M5.3 18.7l1.5-1.5M17.2 6.8l1.5-1.5"/></svg>',
+  dark: '<svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor"><path d="M20 14.5A8.5 8.5 0 0 1 9.5 4a8.5 8.5 0 1 0 10.5 10.5z"/></svg>',
+  auto: '<svg width="20" height="20" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5" fill="none" stroke="currentColor" stroke-width="2.2"/><path d="M12 3.5a8.5 8.5 0 0 1 0 17z" fill="currentColor"/></svg>'};
+const sysDark = matchMedia("(prefers-color-scheme: dark)");
+function applyTheme() {
+  const th = TH_ICON[P.theme] ? P.theme : "light", name = t("th" + th[0].toUpperCase() + th.slice(1));
+  document.documentElement.classList.toggle("dark", th === "dark" || (th === "auto" && sysDark.matches));
+  $("themeBtn").innerHTML = TH_ICON[th];
+  $("themeBtn").setAttribute("aria-label", t("thLabel", {v: name})); $("themeBtn").title = t("thLabel", {v: name});
+}
+$("themeBtn").addEventListener("click", () => { P.theme = {light: "dark", dark: "auto", auto: "light"}[P.theme] || "dark"; savePrefs(); });
+try { sysDark.addEventListener("change", applyTheme); } catch (e) {}
+$("bigBtn").textContent = "A+";
+
+const DEFAULTS = {name: "", careRole: "mum", phone: "", backup: "", windowMin: 1, slots: "10:00, 14:00, 18:00",
+                  request: null, lastOk: null, log: [], slotsDone: {}, heatOverride: null,
+                  account: null, members: [], consent: null, profile: {}, remOn: true, reminder: null, remDone: {}, history: {}};
+let S, notifKey = "";
+function fresh() { return JSON.parse(JSON.stringify(DEFAULTS)); }
+function load() {
+  try { S = Object.assign(fresh(), JSON.parse(localStorage.getItem(KEY) || "{}")); }
+  catch (e) { S = fresh(); }
+  if (S.name === "Mum") S.name = "";             // old default; now shown by role and language
+  if (S.heatOverride === true) S.heatOverride = "hot";  // old demo flag
+}
+function save() { try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) {} if (window.HylasSync) HylasSync.changed(); render(); }
+// Log entries are stored as a string key plus values, so they show in the reader's language.
+function log(k, v, kind) {
+  v = Object.assign({m: meName()}, v);
+  S.log.unshift({t: Date.now(), k, v, kind: kind || ""});
+  S.log = S.log.filter(e => dayKey(e.t) === dayKey()).slice(0, 50);
+}
+// Daily totals for the week view, kept for 35 days.
+function H(day = dayKey()) {
+  const h = S.history[day] || (S.history[day] = {asked: 0, ok: 0, missed: 0, help: 0, resp: [], rem: 0, remOk: 0});
+  const cut = addDays(dayKey(), -35);
+  for (const k of Object.keys(S.history)) if (k < cut) delete S.history[k];
+  return h;
+}
+
+/* ---------- forecast ---------- */
+// Sample indoor curves for the demo buttons only.
+const curve = (mid, amp, peak) => Array.from({length: 24}, (_, h) => +(mid + amp * Math.cos((h - peak) / 24 * 2 * Math.PI)).toFixed(1));
+const SAMPLE = {hot: {pred: 34.6, hours: curve(31.2, 1.9, 17)}, mild: {pred: 25.4, hours: curve(24.6, 1.4, 16)}};
+function indoorOf(F) {
+  const I = F && F.indoor;
+  if (!I || !Array.isArray(I.hours) || I.hours.length !== 24 || I.hours.some(x => typeof x !== "number")) return null;
+  return {hours: I.hours, max: I.max_c ?? Math.max(...I.hours)};
+}
+function forecast() {
+  const D = SAMPLE[S.heatOverride];
+  if (D) return {date: dayKey(), asof: null, pred: D.pred, alertAt: 32, sample: true, indoor: {hours: D.hours, max: Math.max(...D.hours)}};
+  const F = window.FORECAST;
+  if (!F) return null;
+  const date = F.target || F.forecast_date, pred = F.pred ?? F.predicted_max_c, alertAt = F.alert_at ?? F.alert_at_c ?? 32;
+  if (!date || pred == null) return null;
+  return {date, asof: F.asof || F.last_data_date || null, pred: Number(pred), alertAt: Number(alertAt), indoor: indoorOf(F)};
+}
+function ageDays(f) { return f && f.asof ? daysBetween(f.asof, dayKey()) : 0; }
+function current(f) { const d = f ? daysBetween(dayKey(), f.date) : -1; return d === 0 || d === 1; }
+function level(f) { return !f ? null : f.pred >= f.alertAt ? "bad" : f.pred >= f.alertAt - 2 ? "watch" : "ok"; }
+function ilevel(c) { return c >= IN_BAD ? "bad" : c >= IN_WATCH ? "watch" : "ok"; }
+// Overall risk for the day: the worse of outdoor and indoor.
+function risk(f) { if (!f) return null; const a = level(f), b = f.indoor ? ilevel(f.indoor.max) : "ok", r = ["ok", "watch", "bad"];
+  return r[Math.max(r.indexOf(a), r.indexOf(b))]; }
+function hotToday() { const f = forecast(); return f && f.date === dayKey() && risk(f) === "bad"; }
+function slotList() { return S.slots.split(",").map(s => s.trim()).filter(s => /^\d{1,2}:\d{2}$/.test(s)); }
+function hotSpan(hrs) {  // first and last hour at or above IN_BAD
+  const hot = hrs.map((c, h) => c >= IN_BAD ? h : -1).filter(h => h >= 0);
+  return hot.length ? [hot[0], hot[hot.length - 1] + 1] : null;
+}
+const at = (s, base = new Date()) => { const [h, m] = s.split(":").map(Number), d = new Date(base); d.setHours(h, m, 0, 0); return d.getTime(); };
+
+/* ---------- hot-day reminders on the home screen ---------- */
+// Water every 2 hours from 10:00 to 20:00; cooling once, when the home starts to be hottest (13:00 without an indoor forecast).
+function remSchedule() {
+  const f = forecast(), sp = f && f.indoor ? hotSpan(f.indoor.hours) : null;
+  const l = ["10:00", "12:00", "14:00", "16:00", "18:00", "20:00"].map(s => ({type: "water", slot: s}));
+  l.push({type: "cool", slot: pad(sp ? Math.max(8, sp[0]) : 13) + ":00"});
+  return l;
+}
+const REM_MIN = 60;  // a reminder stays on screen for up to an hour
+
+/* ---------- check-in logic ---------- */
+function ask(auto) {
+  if (S.request && S.request.status === "waiting") return;
+  const now = Date.now();
+  S.request = {at: now, due: now + S.windowMin * 60000, status: "waiting", auto: !!auto};
+  H().asked++;
+  log(auto ? "lAskAuto" : "lAskYou");
+  save();
+}
+function answer(status) {
+  const now = Date.now(), wasAsked = S.request && S.request.status === "waiting";
+  const r = wasAsked ? S.request : (S.request = {at: now, due: now, status, own: true});
+  r.status = status; r.answeredAt = now;
+  if (status === "ok") { S.lastOk = now; H().ok++; if (wasAsked) H().resp.push(Math.max(0, (now - r.at) / 60000)); log("lOk", null, "ok"); }
+  else { H().help++; log("lHelp", null, "bad"); alertFamily(t("aHelp"), t("aHelpB", {t: hm(now)})); }
+  save();
+}
+function ackReminder() {
+  const R = S.reminder; if (!R) return;
+  const today = dayKey(); S.remDone[today] = (S.remDone[today] || []).concat(R.type + "@" + R.slot);
+  H().remOk++; log("lRem" + R.type, {s: R.slot}, "rem");
+  S.reminder = null; S.remThanks = Date.now(); save();
+}
+function tick() {
+  const now = Date.now();
+  const r = S.request;
+  if (r && r.status === "waiting" && now >= r.due) {
+    r.status = "missed"; H().missed++;
+    log("lMiss", {w: S.windowMin}, "bad");
+    alertFamily(t("stMiss"), t("aMissB", {t: hm(r.at)}));
+    save(); return;
+  }
+  const f = forecast();
+  if (f && !f.sample && f.date === dayKey()) { const h = H(); h.out = f.pred; h.in = f.indoor ? f.indoor.max : null; }  // for the week view
+  // An open help or no-reply alert is never replaced by an automatic check-in.
+  const alertOpen = r && (r.status === "help" || r.status === "missed");
+  if (hotToday() && !alertOpen && S.consent) {
+    const today = dayKey(), done = S.slotsDone[today] || [];
+    for (const s of slotList()) {
+      const late = now - at(s);
+      if (late >= 0 && late < 30 * 60000 && !done.includes(s)) {
+        S.slotsDone = {[today]: done.concat(s)};
+        ask(true);
+        return;
+      }
+    }
+  }
+  // Reminders: expire after an hour, then show the next one that is due.
+  if (S.reminder && now - S.reminder.at > REM_MIN * 60000) {
+    const R = S.reminder, day = dayKey(R.at);
+    S.remDone[day] = (S.remDone[day] || []).concat(R.type + "@" + R.slot);
+    log("lRemMiss" + R.type, {s: R.slot}, "bad"); S.reminder = null; save(); return;
+  }
+  if (!S.reminder && S.remOn && S.consent && hotToday()) {
+    const today = dayKey(), done = S.remDone[today] || [];
+    for (const R of remSchedule()) {
+      const late = now - at(R.slot);
+      if (late >= 0 && late < REM_MIN * 60000 && !done.includes(R.type + "@" + R.slot)) {
+        S.reminder = {type: R.type, slot: R.slot, at: at(R.slot)}; H().rem++; save(); return;
+      }
+    }
+  }
+  render();
+}
+
+/* ---------- family alerts ---------- */
+let titleTimer = null;
+function alertFamily(title, body) {
+  try { if ("Notification" in window && Notification.permission === "granted") new Notification(title, {body}); } catch (e) {}
+  try { navigator.vibrate && navigator.vibrate([300, 150, 300]); } catch (e) {}
+  beep();
+  clearInterval(titleTimer); let on = false;
+  titleTimer = setInterval(() => { document.title = (on = !on) ? "⚠ " + title : t("title"); }, 900);
+}
+let audio;
+function beep() {
+  try {
+    audio = audio || new (window.AudioContext || window.webkitAudioContext)();
+    [0, .35].forEach(d => { const o = audio.createOscillator(), g = audio.createGain();
+      o.frequency.value = 880; g.gain.value = .15; o.connect(g); g.connect(audio.destination);
+      o.start(audio.currentTime + d); o.stop(audio.currentTime + d + .2); });
+  } catch (e) {}
+}
+function stopTitle() { clearInterval(titleTimer); titleTimer = null; document.title = t("title"); }
+
+/* ---------- Cantonese voice on the home screen ---------- */
+// Uses the device's own Cantonese (zh-HK) voice. If there is none, it stays silent rather than speak Mandarin.
+let zhVoice = null, lastSpoken = "", lastSay = "";
+function pickVoice() {
+  try { const vs = speechSynthesis.getVoices();
+    zhVoice = vs.find(v => /^zh[-_]HK/i.test(v.lang)) || vs.find(v => /yue/i.test(v.lang) || /cantonese/i.test(v.name)) || null; } catch (e) {}
+  if (S) renderVoice();
+}
+function speak(text) {
+  if (!P.voice || !zhVoice || !text) return;
+  try { speechSynthesis.cancel(); const u = new SpeechSynthesisUtterance(text); u.voice = zhVoice; u.lang = zhVoice.lang; u.rate = .85; speechSynthesis.speak(u); } catch (e) {}
+}
+// Spoken Cantonese (written colloquially so the voice sounds natural).
+const SAY = {
+  ask: "家人想知道你是否安好。如果你冇事，請按綠色按鈕。",
+  water: "記得飲水呀。飲完請按「好」。",
+  cool: "屋企好熱，請開風扇或者冷氣。開咗請按「好」。",
+  thanks: "多謝，已經通知咗家人。",
+  told: "已經通知咗家人，佢哋會盡快聯絡你。",
+  on: "聲音提示已經開啟。",
+};
+function renderVoice() {
+  const b = $("eVoice");
+  b.setAttribute("aria-pressed", P.voice);
+  b.innerHTML = `<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 10v4h4l5 4V6L8 10z"/>${P.voice ? '<path d="M16.5 8.5a5 5 0 0 1 0 7M19 6a8.5 8.5 0 0 1 0 12"/>' : '<path d="m17 9 5 6M22 9l-5 6"/>'}</svg><span lang="zh-HK">${P.voice ? "聲音 開" : "聲音 關"}</span><span>${P.voice ? "Voice on" : "Voice off"}</span>`;
+  $("eVnote").hidden = !(P.voice && !zhVoice);
+  $("eVnote").innerHTML = `<span lang="zh-HK">此裝置沒有廣東話語音。</span> This device has no Cantonese voice.`;
+}
+$("eVoice").addEventListener("click", () => { P.voice = !P.voice; savePrefs(); if (P.voice) speak(SAY.on); });
+
+/* ---------- render: family ---------- */
+const ICON = {
+  ok: '<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"><path d="m5 12.5 4.5 4.5L19 7.5"/></svg>',
+  wait: '<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3.5" stroke-linecap="round"><path d="M12 6v6l4 2"/></svg>',
+  bad: '<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="4" stroke-linecap="round"><path d="M12 5v9"/><circle cx="12" cy="19" r="1" fill="currentColor"/></svg>',
+  idle: '<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="4" stroke-linecap="round"><path d="M6 12h12"/></svg>',
+  phone: '<svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor"><path d="M6.6 10.8a15.1 15.1 0 0 0 6.6 6.6l2.2-2.2a1 1 0 0 1 1-.25 11.4 11.4 0 0 0 3.6.57 1 1 0 0 1 1 1V20a1 1 0 0 1-1 1A17 17 0 0 1 3 4a1 1 0 0 1 1-1h3.5a1 1 0 0 1 1 1c0 1.25.2 2.46.57 3.6a1 1 0 0 1-.25 1z"/></svg>',
+  drop: '<svg width="30" height="30" viewBox="0 0 24 24" fill="currentColor"><path d="M12 2.5S5.5 10 5.5 14.5a6.5 6.5 0 0 0 13 0C18.5 10 12 2.5 12 2.5z"/></svg>',
+  fan: '<svg width="30" height="30" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="2"/><path d="M12 10c-1-4 0-7 3-7s3 4-1 7M14 12c4-1 7 0 7 3s-4 3-7-1M12 14c1 4 0 7-3 7s-3-4 1-7M10 12c-4 1-7 0-7-3s4-3 7 1"/></svg>',
+  spk: '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 10v4h4l5 4V6L8 10z"/><path d="M16.5 8.5a5 5 0 0 1 0 7"/></svg>',
+  i1: '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M14 4v10.5a4 4 0 1 1-4 0V4a2 2 0 0 1 4 0z"/></svg>',
+  i2: '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="8.5"/><path d="m8 12.5 3 3 5-6"/></svg>',
+  i3: '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M6 16V11a6 6 0 0 1 12 0v5l2 2H4z"/><path d="M10 21h4"/></svg>',
+  lock: '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><rect x="5" y="10.5" width="14" height="10" rx="2"/><path d="M8 10.5V8a4 4 0 0 1 8 0v2.5"/></svg>',
+};
+function tel(n) { return "tel:" + n.replace(/[^\d+]/g, ""); }
+function callButtons() {
+  let h = S.phone ? `<a class="btn call" href="${tel(S.phone)}">${ICON.phone}${esc(t("call"))}</a>` :
+                    `<button class="btn call" data-act="settings">${esc(t("addNum"))}</button>`;
+  if (S.backup) h += `<a class="btn" href="${tel(S.backup)}">${ICON.phone}${esc(t("callBackup"))}</a>`;
+  return h;
+}
+function esc(s) { return String(s).replace(/[&<>"]/g, c => ({"&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;"}[c])); }
+const initial = s => esc([...(s || "?")][0].toUpperCase());
+const okPhoto = u => typeof u === "string" && /^data:image\/(jpeg|png|webp);base64,[A-Za-z0-9+/=]+$/.test(u);
+const face = (name, photo) => okPhoto(photo) ? `<img src="${photo}" alt="">` : initial(name);
+const avatar = (name, i, cls, photo) => `<span class="avatar ${cls || ""}" style="background:${AV[i % AV.length]}">${face(name, photo)}</span>`;
+function statusHead(ico, k, v, p, pv) {
+  return `<div class="who"><div class="avatar">${face(who(), S.photo)}<span class="badge">${ICON[ico]}</span></div>
+    <div><p class="big">${esc(t(k, v))}</p><p>${esc(t(p, pv))}</p></div></div>`;
+}
+const sentTo = () => S.members.length ? `<p class="sentto">${esc(t("sentTo", {l: list(S.members.map(m => m.name))}))}</p>` : "";
+
+let tab = "today", logAll = false;
+const LOGI = {ok: ICON.ok, bad: ICON.bad, rem: ICON.drop, x: ICON.wait};
+function renderFamily() {
+  const setupOn = !S.consent;
+  $("setup").hidden = !setupOn; $("main").hidden = setupOn; $("tabs").hidden = setupOn;
+  if (setupOn) { renderSetup(); return; }
+  const hr = new Date().getHours();
+  $("g1").textContent = t(hr < 12 ? "gm" : hr < 18 ? "ga" : "ge");
+  $("g2").textContent = meName();
+  document.querySelectorAll("[data-pane]").forEach(p => { p.hidden = p.dataset.pane !== tab; });
+  document.querySelectorAll("[data-tab]").forEach(b => { if (b.dataset.tab === tab) b.setAttribute("aria-current", "page"); else b.removeAttribute("aria-current"); });
+
+  const r = S.request, now = Date.now(), st = $("status");
+  let cls = "", h;
+  if (r && r.status === "waiting") {
+    const left = Math.max(0, Math.ceil((r.due - now) / 1000));
+    cls = "waiting";
+    h = statusHead("wait", "stWait", null, "stWaitP", {t: hm(r.at), left: Math.floor(left / 60) + ":" + pad(left % 60)}) +
+        `<div class="row"><button class="btn" data-act="cancel">${esc(t("cancel"))}</button></div>`;
+  } else if (r && r.status === "missed") {
+    cls = "bad";
+    h = statusHead("bad", "stMiss", null, "stMissP", {t: hm(r.at), w: S.windowMin}) + sentTo() +
+        `<div class="row">${callButtons()}<button class="btn" data-act="resolve">${esc(t("reached"))}</button></div>`;
+  } else if (r && r.status === "help") {
+    cls = "bad";
+    h = statusHead("bad", "stHelp", null, "stHelpP", {t: hm(r.answeredAt)}) + sentTo() +
+        `<div class="row">${callButtons()}<button class="btn" data-act="resolve">${esc(t("reached"))}</button></div>`;
+  } else if (S.lastOk && dayKey(S.lastOk) === dayKey()) {
+    cls = "ok"; h = statusHead("ok", "stOk", null, "stOkP", {t: hm(S.lastOk)});
+  } else {
+    h = statusHead("idle", "stNone", null, "stNoneP");
+  }
+  st.className = cls; if (st.dataset.h !== h) { st.innerHTML = h; st.dataset.h = h; }
+  if (!r || r.status === "ok" || r.status === "waiting") { if (titleTimer) stopTitle(); }
+
+  // Only on hot days: when Hylas will next ask by itself. On other days there is nothing to say.
+  const next = hotToday() && slotList().find(s => at(s) > now && !(S.slotsDone[dayKey()] || []).includes(s));
+  $("nextLine").hidden = !next; if (next) $("nextLine").textContent = t("nextAuto", {t: next});
+
+  const waiting = r && r.status === "waiting";
+  $("checkNow").disabled = waiting;
+  $("checkNow").textContent = waiting ? t("sent") : t("checkNow");
+
+  renderHeat();
+
+  const all = S.log.filter(e => dayKey(e.t) === dayKey()), L = logAll ? all : all.slice(0, 3);
+  $("logMore").hidden = all.length <= 3; $("logMore").textContent = logAll ? t("less") : t("more", {k: all.length});
+  const lh = L.length ? L.map(e => `<li class="${esc(e.kind || "")}"><i>${LOGI[e.kind] || LOGI.x}</i><time>${hm(e.t)}</time><span>${esc(e.k ? t(e.k, e.v) : e.text)}</span></li>`).join("")
+                      : `<li class="empty"><i></i><time></time><span>${esc(t("logEmpty"))}</span></li>`;
+  if ($("log").dataset.h !== lh) { $("log").innerHTML = lh; $("log").dataset.h = lh; }
+  if (tab === "week") renderWeek();
+  if (tab === "settings") { renderFamTop(); renderFamilyBox(); renderCarePhoto(); renderProfile(); renderPrivacy(); renderRows(); }
+}
+
+/* ---------- heat card (weather-app style, colour and scene from the temperature) ---------- */
+const STRIP = [6, 9, 12, 15, 18, 21, 23];
+const CI = d => `<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round">${d}</svg>`;
+const CHIP = {
+  clock: CI('<circle cx="12" cy="12" r="8.5"/><path d="M12 7.5V12l3 2"/>'),
+  fan: CI('<circle cx="12" cy="12" r="2"/><path d="M12 10c-1-4 0-7 3-7s3 4-1 7M14 12c4-1 7 0 7 3s-4 3-7-1M12 14c1 4 0 7-3 7s-3-4 1-7M10 12c-4 1-7 0-7-3s4-3 7 1"/>'),
+  therm: CI('<path d="M14 4v10.5a4 4 0 1 1-4 0V4a2 2 0 0 1 4 0z"/>'),
+  drop: CI('<path d="M12 3S6 10 6 14.5a6 6 0 0 0 12 0C18 10 12 3 12 3z"/>'),
+  ok: CI('<path d="m5 12.5 4.5 4.5L19 7.5"/>'),
+  sun: CI('<circle cx="12" cy="12" r="4"/><path d="M12 2.5v2M12 19.5v2M2.5 12h2M19.5 12h2M5.3 5.3l1.4 1.4M17.3 17.3l1.4 1.4M5.3 18.7l1.4-1.4M17.3 6.7l1.4-1.4"/>'),
+  home: CI('<path d="M4 11.5 12 5l8 6.5V19a1 1 0 0 1-1 1h-4v-5h-6v5H5a1 1 0 0 1-1-1z"/>')};
+function renderHeat() {
+  const f = forecast(), card = $("heatCard"), sig = JSON.stringify([f, P.lang, new Date().getHours(), S.slots, S.name, S.careRole]);
+  if (card.dataset.sig === sig) return; card.dataset.sig = sig;
+  if (!f) {
+    card.className = "wx none"; card.style.background = ""; card.style.boxShadow = "";
+    document.documentElement.style.setProperty("--tint", "rgba(150,140,130,.12)");
+    $("wxScene").innerHTML = "";
+    $("wxWhere").textContent = t("hHeat"); $("hDate").textContent = "";
+    $("wxDeg").textContent = "–"; $("wxLvl").textContent = t("noFc"); $("wxSub").textContent = "";
+    $("wxHint").textContent = t("srcNone"); $("wxHours").hidden = true;
+    $("hAge").hidden = true; $("hPlan").textContent = ""; $("hSrc").textContent = ""; $("hAgeCur").textContent = "";
+    return;
+  }
+  const I = f.indoor, main = I ? I.max : f.pred, lv = I ? ilevel(I.max) : level(f), rk = risk(f);
+  card.className = "wx " + rk + (current(f) ? "" : " stale");
+  card.style.background = heatBg(main);
+  card.style.boxShadow = `0 16px 30px -18px ${rgb(main, .8)}`;
+  document.documentElement.style.setProperty("--tint", current(f) ? rgb(main, .24) : "rgba(150,140,130,.12)");
+  $("wxScene").outerHTML = `<span id="wxScene" style="display:contents">${scene(main, "sc")}</span>`;
+  $("wxWhere").textContent = I ? t("wxIn") : t("wxOut");
+  const ahead = daysBetween(dayKey(), f.date);
+  $("hDate").textContent = (ahead === 0 ? t("today") + " · " : ahead === 1 ? t("tomorrow") + " · " : ahead < 0 ? t("past") + " · " : "") + shortDate(f.date, locale());
+  $("wxDeg").textContent = main.toFixed(0) + "°";
+  $("wxLvl").textContent = t("lv" + lv);
+  $("wxSub").textContent = I ? t("wxOutSub", {c: f.pred.toFixed(0)}) : t("wxNoIn");
+  let hint = "";
+  if (I) { const sp = hotSpan(I.hours); hint = sp ? t("wxHot", {a: pad(sp[0]), b: pad(sp[1] % 24)}) : lv === "watch" ? t("wxWarm") : t("wxFine"); }
+  else hint = rk === "bad" ? t("wxHotOut") : "";
+  // "Hottest 13:00–22:00 · fan or AC on" becomes two chips, each with a picture.
+  const hk = I ? (hotSpan(I.hours) ? "hot" : lv === "watch" ? "warm" : "fine") : rk === "bad" ? "out" : "";
+  const ico = {hot: ["clock", "fan"], warm: ["therm", "drop"], fine: ["ok"], out: ["sun", "home"]}[hk] || [];
+  const parts = hint ? hint.split(" · ") : [];
+  $("wxHint").innerHTML = parts.map((x, i) => `<span class="chip">${CHIP[ico[i]] || ""}<span>${esc(x)}</span></span>`).join("");
+  if (I) {
+    const nowH = new Date().getHours(), lo = Math.min(...I.hours) - 1, hi = Math.max(...I.hours, IN_BAD + 1);
+    $("wxHours").innerHTML = STRIP.map(h => { const c = I.hours[h], pc = Math.round(20 + 80 * (c - lo) / (hi - lo));
+      return `<li class="${ilevel(c)}${f.date === dayKey() && nowH >= h && nowH < h + 3 ? " now" : ""}"><span>${pad(h)}:00</span><span class="bar"><i style="height:${pc}%"></i></span><b>${c.toFixed(0)}°</b></li>`; }).join("");
+    $("wxHours").setAttribute("aria-label", t("wxStrip"));
+    $("wxHours").hidden = false;
+  } else $("wxHours").hidden = true;
+  const age = ageDays(f);
+  $("hAge").hidden = current(f) || age < 2;
+  $("hAge").textContent = t("ageOld", {a: age});
+  $("hAgeCur").textContent = current(f) && age >= 2 ? t("ageCur", {a: age}) : "";
+  $("hPlan").textContent = !current(f) ? t("planOld")
+    : rk === "bad" ? (slotList().length ? t("planOn", {s: slotList().join(", ")}) : t("planOff"))
+    : t("planIdle");
+  $("hSrc").textContent = f.sample ? t("srcSample")
+    : t("srcModel", {d: longDate(f.asof || f.date, locale())}) + t("srcTail") + (I ? t("srcIn") : "");
+}
+
+/* ---------- week view ---------- */
+function renderWeek() {
+  const days = Array.from({length: 7}, (_, i) => addDays(dayKey(), i - 6));
+  const sig = JSON.stringify([days.map(d => S.history[d] || null), P.lang, S.name, S.careRole]);
+  const box = $("week"); if (box.dataset.sig === sig) return; box.dataset.sig = sig;
+  const rows = days.map(d => S.history[d] || {asked: 0, ok: 0, missed: 0, help: 0, resp: [], rem: 0, remOk: 0});
+  const sample = days.some(d => S.history[d] && S.history[d].sample);
+  const sum = k => rows.reduce((a, r) => a + (r[k] || 0), 0);
+  const asked = sum("asked"), missed = sum("missed"), help = sum("help"), rem = sum("rem"), remOk = sum("remOk");
+  const resp = rows.flatMap(r => r.resp || []), avg = resp.length ? Math.round(resp.reduce((a, b) => a + b, 0) / resp.length) : null;
+  const temp = r => r.in ?? r.out ?? null, temps = rows.map(temp).filter(c => c != null);
+  const hot = rows.filter(r => r.in != null ? r.in >= IN_BAD : r.out != null && r.out >= 33).length;
+  const wd = d => new Date(d + "T12:00").toLocaleDateString(locale(), {weekday: "short"});
+  const line = help ? t(help === 1 ? "wkSumHelp1" : "wkSumHelp", {h: help}) : missed ? t(missed === 1 ? "wkSumMiss1" : "wkSumMiss", {m: missed}) : asked ? t("wkSumGood") : t("wkSumNone");
+  const remLine = rem ? t("wkSumRem", {a: remOk, b: rem}) : "";
+  const tone = help ? "bad" : missed ? "warn" : asked ? "good" : "none";
+  const range = shortDate(days[0], locale()) + " – " + shortDate(days[6], locale());
+  // Like a weather app's 7-day list: the card takes the colour of the week's hottest day.
+  const top = temps.length ? Math.max(...temps) : null, topDay = top == null ? -1 : rows.findIndex(r => temp(r) === top);
+  const lo = temps.length ? Math.min(...temps) - 1 : 0, hi = temps.length ? top + 0.5 : 1;
+  box.className = "wx wk" + (top == null ? " none" : "");
+  box.style.background = top == null ? "" : heatBg(top);
+  box.style.boxShadow = top == null ? "" : `0 16px 30px -18px ${rgb(top, .8)}`;
+  const dayRows = days.map((d, i) => {
+    const r = rows[i], c = temp(r), o = r.help ? "hp" : r.missed ? "miss" : r.asked ? "ok" : "";
+    const pc = c == null ? 0 : Math.round(12 + 88 * (c - lo) / (hi - lo));
+    const bad = c != null && (r.in != null ? r.in >= IN_BAD : c >= 33);
+    return `<li class="${i === 6 ? "today" : ""}"><span class="d">${esc(i === 6 ? t("today") : wd(d))}</span><span class="w">${c == null ? "" : WXI(c)}</span>
+      <span class="bar">${c == null ? "" : `<i class="${bad ? "hot" : ""}" style="width:${pc}%"></i>`}</span><b>${c == null ? "–" : Math.round(c) + "°"}</b>
+      <span class="o ${o}">${o === "ok" ? ICON.ok : o ? ICON.bad : ""}</span></li>`;
+  }).join("");
+  box.innerHTML = `<div class="wxhead wkhead">${top == null ? "" : scene(top, "wk")}
+      <div class="wxtop"><span>${esc(t("wkTitle"))}${sample ? ` · ${esc(t("wkSample"))}` : ""}</span><span>${esc(range)}</span></div>
+      <span class="wxdeg">${top == null ? "–" : Math.round(top) + "°"}</span>
+      <div class="wxlvl">${esc(top == null ? t("wkNoTemp") : t("wkHottest", {d: topDay === 6 ? t("today") : wd(days[topDay])}))}</div>
+      <div class="wxsub">${esc(t(hot === 1 ? "wkHot1" : "wkHotN", {k: hot}))}</div></div>
+    <div class="wxbody">
+      <p class="wkmsg ${tone}"><i>${tone === "good" ? ICON.ok : tone === "none" ? ICON.idle : ICON.bad}</i><span>${esc(line + remLine)}</span></p>
+      <ol class="wkrows">${dayRows}</ol>
+      <div class="wkstats"><span>${ICON.ok}<b>${asked - missed}/${asked}</b> ${esc(t("wkAnsShort"))}</span>${avg == null ? "" : `<span>${ICON.wait}<b>${esc(t("wkMin", {m: avg}))}</b> ${esc(t("wkRespShort"))}</span>`}<span>${ICON.phone}<b>${help}</b> ${esc(t("wkHelpShort"))}</span></div>
+    </div>`;
+}
+const WXIC = d => `<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">${d}</svg>`;
+// Small weather picture for a day's highest temperature: blazing sun, sun, sun and cloud, cloud.
+function WXI(c) {
+  if (c >= 33) return WXIC('<circle cx="12" cy="12" r="4.5" fill="#ffe08a" stroke="#ffe08a"/><path stroke="#ffe08a" d="M12 2.5v2.5M12 19v2.5M2.5 12H5M19 12h2.5M5.3 5.3l1.8 1.8M16.9 16.9l1.8 1.8M5.3 18.7l1.8-1.8M16.9 7.1l1.8-1.8"/>');
+  if (c >= 29) return WXIC('<circle cx="12" cy="12" r="4" fill="currentColor"/><path d="M12 3.5v2M12 18.5v2M3.5 12h2M18.5 12h2M6 6l1.4 1.4M16.6 16.6 18 18M6 18l1.4-1.4M16.6 7.4 18 6"/>');
+  if (c >= 24) return WXIC('<circle cx="9" cy="9" r="3.2" fill="currentColor"/><path d="M9 2.8v1.4M3.5 9h1.4M5 5l1 1M13 5l-1 1"/><path d="M8 19.5h9a3.5 3.5 0 0 0 .4-7 5 5 0 0 0-9.4 1.6A2.8 2.8 0 0 0 8 19.5z" fill="currentColor" stroke="none" opacity=".95"/>');
+  return WXIC('<path d="M7 18.5h10a4 4 0 0 0 .5-8 5.5 5.5 0 0 0-10.6 1.8A3.2 3.2 0 0 0 7 18.5z" fill="currentColor" stroke="none"/>');
+}
+
+/* ---------- Family tab: a picture of who is in the family, then one short summary line per row ---------- */
+const RI = {
+  people: ['#e8743b', '<circle cx="9" cy="9" r="3.2"/><path d="M3.5 19c.7-3 2.9-4.5 5.5-4.5s4.8 1.5 5.5 4.5"/><circle cx="17" cy="8" r="2.4"/><path d="M16 13.2c2.3-.2 4 1 4.6 3.6"/>'],
+  care: ['#d9506a', '<path d="M12 20.5s-7.5-4.6-7.5-10A4.3 4.3 0 0 1 12 7.6a4.3 4.3 0 0 1 7.5 2.9c0 5.4-7.5 10-7.5 10z"/>'],
+  checks: ['#2f8a5b', '<circle cx="12" cy="12" r="8.5"/><path d="M12 7.5V12l3 2"/>'],
+  home: ['#c77a12', '<path d="M4 11.5 12 5l8 6.5V19a1 1 0 0 1-1 1h-4v-5h-6v5H5a1 1 0 0 1-1-1z"/>'],
+  link: ['#3f7fd0', '<rect x="7" y="2.5" width="10" height="19" rx="2.5"/><path d="M11 18.5h2"/>'],
+  alerts: ['#8a5bd0', '<path d="M6 16V11a6 6 0 0 1 12 0v5l2 2H4z"/><path d="M10 21h4"/>'],
+  privacy: ['#5f6b7a', '<rect x="5" y="10.5" width="14" height="10" rx="2"/><path d="M8 10.5V8a4 4 0 0 1 8 0v2.5"/>']};
+document.querySelectorAll("[data-ri]").forEach(el => { const [c, d] = RI[el.dataset.ri];
+  el.style.background = c; el.innerHTML = `<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">${d}</svg>`; });
+function renderFamTop() {
+  const box = $("famTop"), sig = JSON.stringify([S.account, S.members, S.name, S.careRole, S.photo, P.lang]);
+  if (box.dataset.sig === sig) return; box.dataset.sig = sig;
+  const ms = S.members.slice(0, 4);
+  box.innerHTML = `<p class="ftname">${esc(S.account && S.account.family || t("acNoName"))}</p>
+    <div class="ftpic">
+      <div class="ftcare">${avatar(who(), 0, "lg", S.photo)}<b>${esc(who())}</b><small>${esc(t("acCare"))}</small></div>
+      <div class="ftline" aria-hidden="true"><svg width="22" height="22" viewBox="0 0 24 24" fill="#d9506a"><path d="M12 20.5s-7.5-4.6-7.5-10A4.3 4.3 0 0 1 12 7.6a4.3 4.3 0 0 1 7.5 2.9c0 5.4-7.5 10-7.5 10z"/></svg></div>
+      <div class="ftmem"><div class="stack">${ms.map((m, i) => avatar(m.name, i + 1, "sm", m.photo)).join("")}${S.members.length > 4 ? `<span class="avatar sm more">+${S.members.length - 4}</span>` : ""}</div>
+        <b>${esc(list(S.members.map(m => m.name)))}</b><small>${esc(t("ftMembers", {k: S.members.length}))}</small></div>
+    </div>`;
+}
+function renderRows() {
+  const set = (id, v) => { if ($(id).textContent !== v) $(id).textContent = v; };
+  set("sumPeople", list(S.members.map(m => m.name)));
+  set("sumCare", who() + " · " + (S.phone || t("sumNoPhone")));
+  const k = slotList().length;
+  set("sumChecks", t(k ? "sumChecks" : "sumChecks0", {w: S.windowMin, k}));
+  const filled = Object.values(S.profile).some(v => v), n = profileNotes(S.profile).length;
+  set("sumHome", !filled ? t("sumHomeNone") : n ? t(n === 1 ? "sumHomeHi1" : "sumHomeHi", {k: n}) : t("sumHomeOk"));
+  $("sumHome").className = filled && n ? "warn" : "";
+  const I = window.HylasSync ? HylasSync.info() : {status: "off"};
+  set("sumLink", I.status === "off" ? t("sumLinkOff")
+    : {ok: t("lnOk", {t: I.at ? hm(I.at) : "—"}), busy: t("lnBusy"), offline: t("lnOff"), gone: t("lnGone")}[I.status] || t("lnBusy"));
+  $("sumLink").className = I.status === "off" ? "" : "dot " + I.status;
+  const on = "Notification" in window && Notification.permission === "granted";
+  set("sumAlerts", t(on ? "sumAlertsOn" : "sumAlertsOff"));
+}
+
+/* ---------- profile photos (optional): shrunk to a 160 px square JPEG, about 10 KB, kept in the shared state ---------- */
+const photoPick = (face, id, name) => `<label class="phpick" aria-label="${esc(t("phFor", {x: name}))}">${face}<span class="cam">${CAM}</span>
+  <input type="file" accept="image/*" data-photo="${esc(id)}" hidden></label>`;
+const CAM = '<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M4 8h3l2-3h6l2 3h3v11H4z"/><circle cx="12" cy="13" r="3.5"/></svg>';
+function readPhoto(file) {
+  if (!file || !/^image\//.test(file.type)) return Promise.resolve(null);
+  return new Promise(res => {
+    const img = new Image(), url = URL.createObjectURL(file);
+    img.onload = () => {
+      const n = 160, c = document.createElement("canvas"), k = Math.min(img.width, img.height);
+      c.width = c.height = n;
+      c.getContext("2d").drawImage(img, (img.width - k) / 2, (img.height - k) / 2, k, k, 0, 0, n, n);
+      URL.revokeObjectURL(url); res(c.toDataURL("image/jpeg", 0.8));
+    };
+    img.onerror = () => { URL.revokeObjectURL(url); res(null); };
+    img.src = url;
+  });
+}
+function renderCarePhoto() {
+  const box = $("carePh"), sig = JSON.stringify([S.photo, S.name, S.careRole, P.lang]);
+  if (box.dataset.sig === sig) return; box.dataset.sig = sig;
+  const has = okPhoto(S.photo);
+  box.innerHTML = `${photoPick(avatar(who(), 0, "lg", S.photo), "care", who())}
+    <div><b>${esc(t(has ? "phChange" : "phAdd"))}</b><small>${esc(t("phNote"))}</small>
+    ${has ? `<button class="link sm" id="carePhRm">${esc(t("phRemove"))}</button>` : ""}</div>`;
+}
+$("carePh").addEventListener("change", async e => { if (e.target.dataset.photo !== "care") return; const u = await readPhoto(e.target.files[0]); if (u) { S.photo = u; save(); } });
+$("carePh").addEventListener("click", e => { if (e.target.id === "carePhRm") { e.preventDefault(); delete S.photo; save(); } });
+
+/* ---------- family account: one login, several members with roles ---------- */
+let famErr = false;
+const roleOpts = sel => ROLES.map(r => `<option value="${r}"${r === sel ? " selected" : ""}>${esc(roleName(r))}</option>`).join("");
+function renderFamilyBox() {
+  const box = $("famBox"), sig = JSON.stringify([S.account, S.members, P.me, P.lang, S.name, S.careRole, famErr]);
+  if (box.dataset.sig === sig) return; box.dataset.sig = sig;
+  const m0 = me();
+  box.innerHTML = `<ul class="members">${S.members.map((m, i) => `<li>${photoPick(avatar(m.name, i + 1, "sm", m.photo), m.id, m.name)}<div class="nm">${esc(m.name)} ${m0 && m.id === m0.id ? `<span class="pill me">${esc(t("acThis"))}</span>` : ""}
+      <small>${esc(roleName(m.role))}${m.phone ? " · " + esc(m.phone) : ""}</small>${okPhoto(m.photo) ? `<button class="link sm" data-fam="rmph" data-id="${esc(m.id)}">${esc(t("phRemove"))}</button>` : ""}</div>
+      ${S.members.length > 1 ? `<button class="x" data-fam="rm" data-id="${esc(m.id)}" aria-label="${esc(t("acRemove", {x: m.name}))}">×</button>` : ""}</li>`).join("")}</ul>
+    <label class="field"><span>${esc(t("acMe"))}</span><select data-fam="me">${S.members.map(m => `<option value="${esc(m.id)}"${m0 && m.id === m0.id ? " selected" : ""}>${esc(m.name)} (${esc(roleName(m.role))})</option>`).join("")}</select></label>
+    <p class="sub">${esc(t("acAdd"))}</p>
+    <div class="two"><label class="field"><span>${esc(t("setName"))}</span><input id="famName" autocomplete="off"></label>
+      <label class="field"><span>${esc(t("role"))}</span><select id="famRole">${roleOpts("son")}</select></label></div>
+    <label class="field"><span>${esc(t("setPhone"))}</span><input id="famPhone" type="tel" placeholder="${esc(t("phOpt"))}"></label>
+    ${famErr ? `<p class="err" role="alert">${esc(t("acNeedName"))}</p>` : ""}
+    <button class="btn solid sm" data-fam="add">${esc(t("acAddBtn"))}</button>
+    <label class="field" style="margin-top:16px"><span>${esc(t("acFamName"))}</span><input data-fam="fam" value="${esc(S.account && S.account.family || "")}" placeholder="${esc(t("suFamPh"))}"></label>
+    ${USER ? "" : `<p class="note">${esc(t("acProto"))}</p>`}`;
+}
+$("famBox").addEventListener("click", e => {
+  const b = e.target.closest("[data-fam]"); if (!b || b.tagName === "SELECT" || b.tagName === "INPUT") return;
+  if (b.dataset.fam === "add") {
+    const name = $("famName").value.trim();
+    famErr = !name; if (famErr) { render(); return; }
+    const m = {id: "m" + Date.now(), name, role: $("famRole").value, phone: $("famPhone").value.trim()};
+    S.members.push(m); log("lJoin", {m: name}, "ok"); save();
+  }
+  if (b.dataset.fam === "rm") { S.members = S.members.filter(m => m.id !== b.dataset.id); save(); }
+  if (b.dataset.fam === "rmph") { const m = S.members.find(x => x.id === b.dataset.id); if (m) { delete m.photo; save(); } }
+});
+$("famBox").addEventListener("change", async e => {
+  if (e.target.dataset.photo) {
+    const m = S.members.find(x => x.id === e.target.dataset.photo), u = await readPhoto(e.target.files[0]);
+    if (m && u) { m.photo = u; save(); }
+    return;
+  }
+  const k = e.target.dataset.fam;
+  if (k === "me") { P.me = e.target.value; savePrefs(); }
+  if (k === "fam") { S.account = Object.assign({}, S.account, {family: e.target.value.trim()}); save(); }
+});
+
+/* ---------- home profile ---------- */
+function profileHTML(prefix, vals) {
+  return PROFILE.map(([k, q, opts, p]) => `<label class="field"><span>${esc(t(q))}</span><select data-pf="${k}" id="${prefix}${k}">
+    <option value="">${esc(t("pfPick"))}</option>${opts.map(o => `<option value="${o}"${vals[k] === o ? " selected" : ""}>${esc(t(p + o))}</option>`).join("")}</select></label>`).join("");
+}
+function profileNotes(v) {
+  const n = [];
+  if (v.floor === "top") n.push(t("pfTop"));
+  if (v.facing === "w") n.push(t("pfWest"));
+  if (v.ac === "rare" || v.ac === "fan" || v.ac === "no") n.push(t("pfAcLow"));
+  if (v.alone === "yes") n.push(t("pfAloneN"));
+  return n;
+}
+function renderProfile() {
+  const box = $("pfBox"), sig = JSON.stringify([S.profile, P.lang]);
+  if (box.dataset.sig === sig) return; box.dataset.sig = sig;
+  const n = profileNotes(S.profile);
+  box.innerHTML = profileHTML("pf", S.profile) +
+    `<div class="exposure"><b>${esc(t(n.length >= 2 ? "pfHigher" : "pfUsual"))}</b>${n.map(x => `<br>· ${esc(x)}`).join("")}</div>
+     <p class="note">${esc(t("pfModel"))}</p>`;
+}
+$("pfBox").addEventListener("change", e => { const k = e.target.dataset.pf; if (!k) return; S.profile[k] = e.target.value; save(); });
+
+/* ---------- privacy ---------- */
+const factsHTML = () => [["i2", "pvWhat"], ["lock", "pvWhere"], ["i3", "pvWho"], ["i1", "pvDelete"]]
+  .map(([i, k]) => `<li>${ICON[i]}<span>${esc(t(k))}</span></li>`).join("");
+let delArmed = 0;
+function renderPrivacy() {
+  $("privState").textContent = t("pvSum");
+  const f = factsHTML(); if ($("privFacts").dataset.h !== f) { $("privFacts").innerHTML = f; $("privFacts").dataset.h = f; }
+  $("delBtn").textContent = Date.now() - delArmed < 5000 ? t("delSure") : t("del");
+}
+function wipe() { if (window.HylasSync) HylasSync.leave(true); S = fresh(); P.me = ""; savePrefs(); setupStep = 1; tab = "today"; save(); fillSettings(); stopTitle(); }
+$("delBtn").addEventListener("click", () => {
+  if (Date.now() - delArmed < 5000) { delArmed = 0; wipe(); return; }
+  delArmed = Date.now(); renderPrivacy();
+});
+
+/* ---------- linking phones (demo/sync.js, README B.11) ---------- */
+let joinErr = "", joinBusy = false, lnMsg = "";
+const fmtCode = c => c.replace(/(.{4})(?=.)/g, "$1 ");
+const joinHTML = pre => `<p class="note" style="margin:6px 0 8px">${esc(t("lnReplace"))}</p>
+  <div class="lnrow"><label class="field"><span>${esc(t("lnCode"))}</span><input id="${pre}Code" autocomplete="off" autocapitalize="characters" spellcheck="false" maxlength="16" placeholder="${esc(t("lnPh"))}"></label>
+  <button class="btn sm" data-ln="join" data-pre="${pre}"${joinBusy ? " disabled" : ""}>${esc(t("lnJoin"))}</button></div>
+  ${joinErr ? `<p class="err" role="alert" style="margin-top:8px">${esc(t(joinErr))}</p>` : ""}`;
+function renderLinkBox() {
+  const box = $("linkBox"), I = HylasSync.info();
+  const sig = JSON.stringify([I, P.lang, joinErr, joinBusy, lnMsg, S.name, S.careRole]);
+  if (box.dataset.sig === sig) return; box.dataset.sig = sig;
+  if (!I.code) {
+    box.innerHTML = `<p class="note" style="margin:0 0 12px">${esc(t("lnLead"))}</p>
+      <button class="btn solid sm" data-ln="create"${joinBusy ? " disabled" : ""}>${esc(t("lnCreate"))}</button>
+      <p class="sub" style="margin-top:16px">${esc(t("lnOr"))}</p>${joinHTML("ln")}`;
+    return;
+  }
+  const st = {ok: t("lnOk", {t: I.at ? hm(I.at) : "—"}), busy: t("lnBusy"), offline: t("lnOff"), gone: t("lnGone")}[I.status] || t("lnBusy");
+  box.innerHTML = `<p class="lnst ${I.status}"><i></i><span>${esc(st)}</span></p>
+    <p class="sub" style="margin:0">${esc(t("lnCode"))}</p><div class="fcode" id="lnShow">${esc(fmtCode(I.code))}</div>
+    <div class="lnrow"><button class="btn solid sm" data-ln="share">${esc(t("lnShare"))}</button><button class="btn sm" data-ln="copy">${esc(t(lnMsg || "lnCopy"))}</button>
+      <button class="btn quiet sm" data-ln="leave">${esc(t("lnLeave"))}</button></div>
+    <p class="note">${esc(t("lnPrivate"))}</p>`;
+}
+async function doJoin(pre) {
+  const el = $(pre + "Code"); if (!el) return;
+  joinBusy = true; joinErr = ""; render();
+  try { await HylasSync.join(el.value); joinErr = ""; }
+  catch (e) { joinErr = e.bad ? "lnBad" : "lnNet"; }
+  joinBusy = false; $("setup").dataset.sig = ""; $("linkBox").dataset.sig = ""; render();
+}
+document.addEventListener("click", async e => {
+  const b = e.target.closest("[data-ln]"); if (!b || !window.HylasSync) return;
+  const a = b.dataset.ln;
+  if (a === "join") doJoin(b.dataset.pre);
+  if (a === "create") { joinBusy = true; render(); try { await HylasSync.create(); joinErr = ""; } catch (x) { joinErr = "lnNet"; } joinBusy = false; render(); }
+  if (a === "leave") { HylasSync.leave(false); }
+  if (a === "copy" || a === "share") {
+    const url = HylasSync.shareUrl(), code = fmtCode(HylasSync.info().code);
+    if (a === "share" && navigator.share) { try { await navigator.share({title: "Hylas", text: t("lnShareText") + code, url}); } catch (x) {} return; }
+    try { await navigator.clipboard.writeText(a === "copy" ? code : t("lnShareText") + code + "\n" + url); lnMsg = "lnCopied"; }
+    catch (x) { lnMsg = ""; const r = document.createRange(); r.selectNodeContents($("lnShow")); getSelection().removeAllRanges(); getSelection().addRange(r); }
+    render(); setTimeout(() => { lnMsg = ""; render(); }, 2000);
+  }
+});
+document.addEventListener("keydown", e => { if (e.key === "Enter" && /^(su|ln)Code$/.test(e.target.id)) doJoin(e.target.id.slice(0, 2)); });
+
+/* ---------- first-run setup: account, how it works and consent, who you look after, their home ---------- */
+let setupStep = 1, setupErr = false;
+const HERO = () => `<div class="hero">${scene(33.5, "hero").replace('preserveAspectRatio="xMaxYMax slice"', 'preserveAspectRatio="xMidYMax slice" style="aspect-ratio:2.4"')}</div>`;
+function renderSetup() {
+  const box = $("setup"), sig = JSON.stringify([setupStep, setupErr, joinErr, joinBusy, P.lang, S.account, S.members, S.name, S.careRole, S.phone, S.profile]);
+  if (box.dataset.sig === sig) return; box.dataset.sig = sig;
+  const steps = `<div class="steps">${[1, 2, 3, 4].map(i => `<i class="${i <= setupStep ? "on" : ""}"></i>`).join("")}</div>`;
+  const err = k => setupErr ? `<p class="err" role="alert">${esc(t(k))}</p>` : "";
+  const m0 = S.members[0] || {};
+  let h = "";
+  if (setupStep === 1) {
+    h = `${HERO()}${steps}<h1>${esc(t("suAcct"))}</h1>
+      <div class="card">
+        <label class="field"><span>${esc(t("suFam"))}</span><input id="suFam" autocomplete="off" placeholder="${esc(t("suFamPh"))}" value="${esc(S.account && S.account.family || "")}"></label>
+        <div class="two"><label class="field"><span>${esc(t("suYou"))}</span><input id="suYou" autocomplete="off" value="${esc(m0.name || "")}"></label>
+          <label class="field"><span>${esc(t("suYourRole"))}</span><select id="suYourRole">${roleOpts(m0.role || "daughter")}</select></label></div>
+        ${err("acNeedName")}</div>
+      <div class="actions"><button class="btn solid" data-su="next1">${esc(t("next"))}</button></div>
+      ${USER ? "" : `<p class="note" style="text-align:center;margin:0">${esc(t("acProtoS"))}</p>`}
+      ${window.HylasSync ? `<details class="join"${joinErr ? " open" : ""}><summary>${esc(t("suJoinQ"))}</summary>${joinHTML("su")}</details>` : ""}`;
+  } else if (setupStep === 2) {
+    h = `${steps}<h1>${esc(t("suWelcome"))}</h1>
+      <div class="feat">${[["sun", "suF1"], ["i2", "suF2"], ["i3", "suF3"]].map(([i, k]) => `<div><span>${i === "sun" ? EI.sun : ICON[i]}</span><b>${esc(t(k))}</b></div>`).join("")}</div>
+      <div class="card"><div class="pvrow">${ICON.lock}<b>${esc(t("pvShort"))}</b></div>
+        <details class="pvmore"><summary>${esc(t("pvMore"))}</summary><ul class="facts">${factsHTML()}</ul></details>
+        <label class="check"><input type="checkbox" id="suA1"><span>${esc(t("suAgree1"))}</span></label>
+        <label class="check"><input type="checkbox" id="suA2"><span>${esc(t("suAgree2"))}</span></label>
+        ${err("suNeed")}</div>
+      <div class="actions"><button class="btn quiet" data-su="back">${esc(t("back"))}</button><button class="btn solid" data-su="next2">${esc(t("next"))}</button></div>`;
+  } else if (setupStep === 3) {
+    h = `${steps}<h1>${esc(t("suWho"))}</h1>
+      <div class="card">
+        <div class="two"><label class="field"><span>${esc(t("role"))}</span><select id="suRole">${roleOpts(S.careRole)}</select></label>
+          <label class="field"><span>${esc(t("setName"))}</span><input id="suName" autocomplete="off" placeholder="${esc(roleName(S.careRole))}" value="${esc(S.name)}"></label></div>
+        <label class="field"><span>${esc(t("setPhone"))}</span><input id="suPhone" type="tel" placeholder="${esc(t("phEg"))}" value="${esc(S.phone)}"></label></div>
+      <div class="actions"><button class="btn quiet" data-su="back">${esc(t("back"))}</button><button class="btn solid" data-su="next3">${esc(t("next"))}</button></div>`;
+  } else {
+    h = `${steps}<h1>${esc(t("suHome"))}</h1><p class="lead">${esc(t("suHomeLead"))}</p>
+      <div class="card">${profileHTML("su", S.profile)}</div>
+      <div class="actions"><button class="btn quiet" data-su="skip4">${esc(t("skip"))}</button><button class="btn solid" data-su="done">${esc(t("finish"))}</button></div>`;
+  }
+  box.innerHTML = h;
+}
+function finishSetup() {
+  S.consent = {at: Date.now()};
+  if (!S.members.length) S.members = [{id: "m" + Date.now(), name: T[P.lang].you, role: "daughter", phone: ""}];
+  if (!S.account) S.account = {family: "", created: Date.now()};
+  P.me = S.members[0].id; savePrefs();
+  log("lSetup", null, "ok"); setupStep = 1; setupErr = false; tab = "today"; save(); fillSettings(); $("famScreen").scrollTop = 0;
+}
+$("setup").addEventListener("click", e => {
+  const b = e.target.closest("[data-su]"); if (!b) return;
+  const a = b.dataset.su;
+  if (a === "next1") {
+    const name = $("suYou").value.trim(); setupErr = !name;
+    if (!setupErr) {
+      S.account = {family: $("suFam").value.trim(), created: Date.now()};
+      const m = S.members[0] || {id: "m" + Date.now()}; Object.assign(m, {name, role: $("suYourRole").value, phone: m.phone || ""});
+      S.members[0] = m; P.me = m.id; try { localStorage.setItem(PREF, JSON.stringify(P)); } catch (x) {}
+      setupStep = 2;
+    }
+    save();
+  }
+  if (a === "back") { setupErr = false; setupStep--; render(); }
+  if (a === "next2") { setupErr = !($("suA1").checked && $("suA2").checked); if (!setupErr) setupStep = 3; render(); }
+  if (a === "next3") { S.careRole = $("suRole").value; S.name = $("suName").value.trim(); S.phone = $("suPhone").value.trim(); setupStep = 4; save(); }
+  if (a === "done") { $("setup").querySelectorAll("[data-pf]").forEach(s => { S.profile[s.dataset.pf] = s.value; }); finishSetup(); }
+  if (a === "skip4") finishSetup();
+  $("famScreen").scrollTop = 0;
+});
+$("setup").addEventListener("change", e => { if (e.target.id === "suRole") $("suName").placeholder = roleName(e.target.value); });
+
+/* ---------- render: home screen ---------- */
+const EI = {  // big icons for the home-screen message
+  home: '<svg width="30" height="30" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 11.5 12 5l8 6.5V19a1 1 0 0 1-1 1h-4v-5h-6v5H5a1 1 0 0 1-1-1z"/></svg>',
+  bell: '<svg width="30" height="30" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M6 16V11a6 6 0 0 1 12 0v5l2 2H4z"/><path d="M10 21h4"/></svg>',
+  sun: '<svg width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><circle cx="12" cy="12" r="4.5" fill="currentColor"/><path d="M12 2.5v2M12 19.5v2M2.5 12h2M19.5 12h2M5.3 5.3l1.4 1.4M17.3 17.3l1.4 1.4M5.3 18.7l1.4-1.4M17.3 6.7l1.4-1.4"/></svg>',
+  heart: '<svg width="30" height="30" viewBox="0 0 24 24" fill="currentColor"><path d="M12 20.5s-7.5-4.6-7.5-10A4.3 4.3 0 0 1 12 7.6a4.3 4.3 0 0 1 7.5 2.9c0 5.4-7.5 10-7.5 10z"/></svg>',
+};
+const ELV = {bad: ["酷熱", "Very hot"], watch: ["炎熱", "Hot"], ok: ["舒適", "Comfortable"]};
+function renderElder() {
+  const now = new Date(), r = S.request, f = forecast(), rk = risk(f), live = f && current(f);
+  $("eClock").textContent = hm(now);
+  $("eDate").textContent = longDate(dayKey(), "zh-HK") + " · " + longDate(dayKey());
+  // sky: colour and scene follow today's (or tomorrow's) temperature; calm blue when there is no forecast
+  const c = live ? (f.indoor ? f.indoor.max : f.pred) : 24.5, hs = JSON.stringify([c, live]);
+  if ($("eHero").dataset.h !== hs) { $("eHero").dataset.h = hs; $("eHero").style.background = heatBg(c); $("elScene").innerHTML = scene(c, "el").replace("xMaxYMax slice", "xMaxYMax meet"); }
+  const dh = live ? `<b lang="zh-HK">${f.date === dayKey() ? "今天" : "明天"}${ELV[rk][0]}</b><span>${f.date === dayKey() ? "Today" : "Tomorrow"}: ${ELV[rk][1]} · 室外 Outdoors ${f.pred.toFixed(0)}°</span>` : "";
+  if ($("eDay").dataset.h !== dh) { $("eDay").innerHTML = dh; $("eDay").dataset.h = dh; }
+  const ein = $("eIn");
+  if (f && f.indoor && f.date === dayKey()) {
+    const ci = f.indoor.hours[now.getHours()];
+    ein.hidden = false;
+    const h = `<span class="t">${ci.toFixed(0)}°</span><span><span class="zh" lang="zh-HK">家中現在</span><span class="en">Indoors now</span></span>`;
+    if (ein.dataset.h !== h) { ein.innerHTML = h; ein.dataset.h = h; }
+  } else ein.hidden = true;
+  const asking = r && r.status === "waiting", R = S.reminder;
+  $("elder").classList.toggle("asking", !!asking);
+  const m = $("eMsg"), rep = `<button class="rep" data-act="repeat">${ICON.spk}<span lang="zh-HK">再聽一次</span></button>`;
+  const voiceRow = P.voice && zhVoice ? `<div class="mrow">${rep}</div>` : "";
+  const mk = (icon, zh, en, zh2) => `<span class="mi">${icon}</span><span class="zh" lang="zh-HK">${zh}</span>${zh2 ? `<span class="zh2" lang="zh-HK">${zh2}</span>` : ""}<span class="en">${en}</span>`;
+  let cls = "msg", h, say = "", sayKey = "", iconBg = "";
+  if (asking) {
+    cls += " ask"; say = SAY.ask; sayKey = "ask" + r.at;
+    h = mk(EI.bell, "家人想知道你是否安好", "Your family is checking on you", "請按綠色按鈕") + voiceRow;
+  } else if (r && r.status === "help") {
+    cls += " told"; say = SAY.told; sayKey = "told" + r.answeredAt;
+    h = mk(ICON.phone.replace(/18/g, "30"), "已通知家人", "Your family has been told. Emergency: 999", "如有緊急情況，請致電 999");
+  } else if (R) {
+    cls += " rem"; say = SAY[R.type]; sayKey = "rem" + R.type + R.slot + R.at;
+    h = R.type === "water" ? mk(ICON.drop, "記得喝水", "Time for a glass of water") : mk(ICON.fan, "請開風扇或冷氣", "It's hot indoors. Turn on cooling", "家中很熱");
+    h += `<div class="mrow"><button class="mbtn" data-act="ack"><span lang="zh-HK">好</span> · Done</button>${P.voice && zhVoice ? rep : ""}</div>`;
+  } else if (live && rk === "bad") {
+    cls += " hot"; iconBg = rgb(c);
+    const sp = f.indoor ? hotSpan(f.indoor.hours) : null;
+    h = mk(EI.sun, (f.date === dayKey() ? "今天" : "明天") + "非常炎熱", "Very hot. Drink water and keep cool", "多喝水，開風扇或冷氣") +
+        (sp ? `<span class="chipw" style="background:${rgb(c)};grid-column:2;justify-self:start">最熱 Hottest ${pad(sp[0])}:00–${pad(sp[1] % 24)}:00</span>` : "");
+  } else if (!S.consent) {
+    h = mk(EI.home, "家人正在設定 Hylas", "Your family is setting up Hylas");
+  } else if (S.lastOk && dayKey(S.lastOk) === dayKey()) {
+    cls += " done"; h = mk(EI.heart, "今天已報平安", "You checked in today at " + hm(S.lastOk), "家人知道你安好");
+  } else { h = mk(EI.heart, "按綠色按鈕報平安", "Press green to tell your family you're OK"); }
+  m.className = cls;
+  if (m.dataset.h !== h) { m.innerHTML = h; m.dataset.h = h; }
+  const mi = m.querySelector(".mi"); if (mi) mi.style.background = iconBg;
+  const recentOk = r && r.answeredAt && r.status === "ok" && Date.now() - r.answeredAt < 8000;
+  const recentRem = S.remThanks && Date.now() - S.remThanks < 6000;
+  $("eThanks").hidden = !(recentOk || recentRem);
+  $("eThanks").textContent = "謝謝！已通知家人。 Thank you, your family has been told.";
+  if (recentOk && !sayKey) { say = SAY.thanks; sayKey = "thx" + r.answeredAt; }
+  if (sayKey && sayKey !== lastSpoken) { lastSpoken = sayKey; speak(say); }
+  if (say) lastSay = say;
+}
+$("eMsg").addEventListener("click", e => {
+  const a = e.target.closest("[data-act]"); if (!a) return;
+  if (a.dataset.act === "ack") ackReminder();
+  if (a.dataset.act === "repeat") speak(lastSay);
+});
+
+function render() { renderFamily(); renderElder(); if (S.consent) renderLinkBox(); }
+function renderAll() { ["heatCard", "week", "pfBox", "setup", "famBox", "linkBox"].forEach(id => { $(id).dataset.sig = ""; }); render(); renderVoice(); }
+
+/* ---------- accuracy (test-set results from pipeline.py) ---------- */
+function setupAccuracy() {
+  const F = window.FORECAST;
+  if (!F || F.mae == null) return;
+  const pct = x => Math.round(Number(x) * 100) + "%", atC = F.alert_at ?? 32;
+  $("accStats").textContent = t("accText", {r: pct(F.recall), f: pct(F.false), m: Number(F.mae).toFixed(1), at: atC,
+                                            hot: F.hot_days != null ? t("accHot", {h: F.hot_days}) : ""});
+  const days = (F.replay || []).filter(r => r && r.a != null).slice().sort((x, y) => y.a - x.a).slice(0, 40)
+                .sort((x, y) => x.d < y.d ? -1 : 1);
+  $("accSec").hidden = false;
+  if (!days.length) { $("accPick").closest("label").hidden = true; return; }
+  const yr = d => new Date(d + "T00:00").toLocaleDateString(locale(), {day: "numeric", month: "short", year: "numeric"});
+  const sel = $("accPick").value || "0";
+  $("accPick").innerHTML = days.map((r, i) => `<option value="${i}">${yr(r.d)} (${Number(r.a).toFixed(1)}°C)</option>`).join("");
+  $("accPick").value = sel;
+  const show = () => {
+    const r = days[$("accPick").value], alerted = r.al != null ? r.al === 1 : r.p >= atC, wasHot = r.a >= 33;
+    const verdict = alerted && wasHot ? `<b class="hit">${t("rpHit")}</b>`
+      : !alerted && wasHot ? `<b class="miss">${t("rpMiss")}</b>`
+      : alerted ? `<b class="miss">${t("rpFalse")}</b>` : `<b class="hit">${t("rpRight")}</b>`;
+    $("accOut").innerHTML = esc(t("rpOut", {p: Number(r.p).toFixed(1), a: Number(r.a).toFixed(1)})) + verdict;
+  };
+  $("accPick").onchange = show; show();
+}
+
+/* ---------- settings ---------- */
+function fillSettings() {
+  $("setName").value = S.name; $("setPhone").value = S.phone; $("setBackup").value = S.backup; $("setRole").value = S.careRole;
+  $("setName").placeholder = roleName(S.careRole);
+  $("setWindow").value = String(S.windowMin); $("setSlots").value = S.slots; $("setRem").checked = S.remOn;
+}
+["setName", "setPhone", "setBackup", "setSlots", "setRole"].forEach(id => $(id).addEventListener("change", () => {
+  S.name = $("setName").value.trim(); S.phone = $("setPhone").value.trim(); S.careRole = $("setRole").value;
+  S.backup = $("setBackup").value.trim(); S.slots = $("setSlots").value; $("setName").placeholder = roleName(S.careRole); save();
+}));
+$("setWindow").addEventListener("change", () => { S.windowMin = Number($("setWindow").value); save(); });
+$("setRem").addEventListener("change", () => { S.remOn = $("setRem").checked; if (!S.remOn) S.reminder = null; save(); });
+$("notifBtn").addEventListener("click", async () => {
+  if (!("Notification" in window)) notifKey = "nNo";
+  else try { notifKey = (await Notification.requestPermission()) === "granted" ? "nOn" : "nBlocked"; }
+  catch (e) { notifKey = "nHttps"; }
+  $("notifNote").textContent = t(notifKey);
+});
+$("logMore").addEventListener("click", () => { logAll = !logAll; render(); });
+$("tabs").addEventListener("click", e => { const b = e.target.closest("[data-tab]"); if (!b) return; tab = b.dataset.tab; render(); $("famScreen").scrollTop = 0; });
+
+/* ---------- actions ---------- */
+$("checkNow").addEventListener("click", () => { beepPrime(); ask(false); });
+$("eOk").addEventListener("click", () => answer("ok"));
+$("eHelp").addEventListener("click", () => answer("help"));
+$("status").addEventListener("click", e => {
+  const a = e.target.closest("[data-act]"); if (!a) return;
+  if (a.dataset.act === "cancel") { S.request.status = "cancelled"; H().asked = Math.max(0, H().asked - 1); log("lCancel"); }
+  if (a.dataset.act === "resolve") { S.request.status = "resolved"; log("lReached"); stopTitle(); }
+  if (a.dataset.act === "settings") { tab = "settings"; render(); $("setPhone").focus(); return; }
+  save();
+});
+function beepPrime() { try { audio = audio || new (window.AudioContext || window.webkitAudioContext)(); audio.resume(); } catch (e) {} }
+// Demo helpers. The sample family is made-up demo data.
+function sampleFamily() {
+  if (S.consent) return;
+  S.account = {family: P.lang === "zh" ? "陳家（示範）" : "Chan family (demo)", created: Date.now()};
+  S.members = [{id: "m1", name: "Ka Yan", role: "daughter", phone: ""}, {id: "m2", name: "Ming", role: "son", phone: ""}, {id: "m3", name: "Maria", role: "helper", phone: ""}];
+  S.careRole = "mum"; S.profile = {floor: "top", facing: "w", ac: "rare", alone: "yes"};
+  S.consent = {at: Date.now()}; P.me = "m1"; savePrefs(); log("lSetup", null, "ok"); tab = "today"; save(); fillSettings();
+}
+function applyDemo() {
+  const on = P.demo ?? innerWidth > 560;
+  document.body.classList.toggle("demoon", on); $("demoTog").setAttribute("aria-expanded", on);
+}
+$("demoTog").addEventListener("click", () => { P.demo = !(P.demo ?? innerWidth > 560); savePrefs(); applyDemo(); });
+applyDemo();
+$("dSkip").addEventListener("click", sampleFamily);
+$("dHot").addEventListener("click", () => { S.heatOverride = "hot"; S.slotsDone = {}; log("lDemoHot"); save(); });
+$("dCool").addEventListener("click", () => { S.heatOverride = "mild"; S.reminder = null; log("lDemoCool"); save(); });
+$("dAuto").addEventListener("click", () => { beepPrime(); ask(true); });
+$("dRem").addEventListener("click", () => {
+  const type = S.reminder && S.reminder.type === "water" ? "cool" : "water";
+  S.reminder = {type, slot: hm(Date.now()), at: Date.now()}; H().rem++; save();
+});
+// Sample week: the six days before today, labelled "Sample data" in the week view.
+$("dWeek").addEventListener("click", () => {
+  const demo = [[30.1, 31.0, 0, 0, 0, [], 0, 0], [31.4, 32.2, 0, 0, 0, [], 0, 0], [32.6, 33.5, 3, 0, 0, [2, 4, 1], 6, 5],
+                [33.2, 34.2, 3, 1, 0, [6, 3], 6, 4], [31.8, 32.5, 1, 0, 0, [2], 0, 0], [26.9, 28.4, 0, 0, 0, [], 0, 0]];
+  demo.forEach(([i, o, asked, missed, help, resp, rem, remOk], k) => {
+    S.history[addDays(dayKey(), k - 6)] = {in: i, out: o, asked, ok: asked - missed, missed, help, resp, rem, remOk, sample: true};
+  });
+  sampleFamily(); tab = "week"; save();
+});
+$("dModel").addEventListener("click", () => { S.heatOverride = null; save(); });
+$("dReset").addEventListener("click", wipe);
+
+/* ---------- views ---------- */
+const view = new URLSearchParams(location.search).get("view") || (USER ? P.view || "family" : null);
+if (USER) { document.body.classList.add("usermode"); document.querySelector("footer[data-t]").dataset.t = "footerUser"; }
+function show(which) {
+  $("family").toggleAttribute("hidden-mobile", which === "home");
+  $("home").toggleAttribute("hidden-mobile", which !== "home");
+  $("sFam").setAttribute("aria-pressed", which !== "home"); $("sEld").setAttribute("aria-pressed", which === "home");
+}
+if (view === "family" || view === "home") {
+  document.body.classList.add("single");
+  $(view === "home" ? "family" : "home").style.display = "none";
+}
+$("sFam").addEventListener("click", () => { show("family"); sessionStorage.setItem("hylas-screen", "family"); });
+$("sEld").addEventListener("click", () => { show("home"); sessionStorage.setItem("hylas-screen", "home"); });
+{ const h = location.hash.slice(1), last = h === "home" || h === "family" ? h : sessionStorage.getItem("hylas-screen");
+  show(view === "home" || (!view && last === "home") ? "home" : "family"); }
+
+window.addEventListener("storage", e => {
+  if (e.key === KEY) { load(); fillSettings(); render(); if (window.HylasSync) HylasSync.changed(); }
+  if (e.key === PREF) { try { P = Object.assign(P, JSON.parse(e.newValue)); } catch (x) {} applyPrefs(); }
+});
+load(); fillSettings(); applyPrefs(); stopTitle(); renderVoice(); setInterval(tick, 1000);
+if (window.HylasSync) HylasSync.init({
+  onRemote() { const had = !!S.consent; load(); fillSettings(); if (!had && S.consent) tab = "settings"; renderAll(); },
+  onStatus() { $("linkBox").dataset.sig = ""; render(); },
+});
+// ?sample=hot or ?sample=mild (used by the landing page): start with the sample family and a sample day, once.
+const sp = new URLSearchParams(location.search).get("sample");
+if ((sp === "hot" || sp === "mild") && !S.consent) { S.heatOverride = sp; sampleFamily(); }
+if ("speechSynthesis" in window) { pickVoice(); speechSynthesis.onvoiceschanged = pickVoice; }
+})();
+</script>
+<script>if ("serviceWorker" in navigator && location.protocol === "https:") navigator.serviceWorker.register("sw.js").catch(() => {});</script>
+</body>
+</html>
