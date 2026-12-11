@@ -23,6 +23,7 @@ Hylas HomeHeat: a home heat-risk alert service for older people in Hong Kong, so
   - State lives in `localStorage`, so the screens only sync within one browser.
 
 ## How to work
+- Keep answers to the user short: the key facts and any decision needed, in a few lines. No long explanations unless asked. The user's instruction.
 - Every commit on `ai` or `ui` adds an entry at the top of that branch's `CHANGELOG.md`, in the same commit (the user's instruction): under the date, the commit title in bold, then one or two plain sentences on what changed and what improved or was tried compared with the previous version, with numbers for model changes. A commit can't contain its own hash, so new entries carry the title only.
 
 - Test UI changes in a browser (Playwright is available) before committing, with and without `demo/forecast.js`.

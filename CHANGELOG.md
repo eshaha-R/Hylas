@@ -4,6 +4,7 @@ One entry per commit, newest first: what changed and what improved on the previo
 
 ## 2026-12-11
 
+- **CLAUDE.md: keep answers short.** Records the user's request for short replies with only the key facts.
 - **Changelog added.** This file, filled in for every commit not yet in `main`, and a CLAUDE.md rule that each commit adds its own entry; CLAUDE.md now uses the private noreply commit address, like `ui`.
 - **60c6dec Indoor model (`indoor.py`).** New: predicts the hour-by-hour temperature inside one flat from the outdoor forecast, sun on each wall and the home details, and refits per home from sensor readings. On 300 simulated flats, the next-day indoor peak error fell from 1.57 °C (outdoor forecast only) to 0.71 °C with home details and 0.65 °C after 3 days of sensor data; simulated homes only, not yet in the app.
 
