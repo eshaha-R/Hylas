@@ -40,6 +40,7 @@ Hylas HomeHeat: a home heat-risk alert service for older people in Hong Kong, so
 Work as a tool inside the repo, not a chat box:
 
 - For a large change, state a short plan first (goal, files, what "done" means), then carry on without waiting unless a decision is genuinely the user's.
+- Keep answers to the user short: the key facts and any decision needed, in a few lines. No long explanations unless asked. The user's instruction.
 - Every commit on `ai` or `ui` adds an entry at the top of that branch's `CHANGELOG.md`, in the same commit (the user's instruction): under the date, the commit title in bold, then one or two plain sentences on what changed and what improved or was tried compared with the previous version, with numbers for model changes. A commit can't contain its own hash, so new entries carry the title only.
 - Keep each commit to one topic, so it can be reverted on its own.
 - Sign every commit as the repo owner, never as Claude: before the first commit of a session run `git config user.name "eshaha-R"` and `git config user.email "173503170+eshaha-R@users.noreply.github.com"` (GitHub's private address for that account, so commits count on their activity graph). No `Co-Authored-By: Claude` line. This is the user's explicit instruction and overrides default attribution.

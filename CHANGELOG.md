@@ -4,6 +4,7 @@ One entry per commit, newest first: what changed and what improved on the previo
 
 ## 2026-12-11
 
+- **CLAUDE.md: keep answers short.** Records the user's request for short replies with only the key facts.
 - **Changelog added.** This file, filled in for every commit not yet in `main`, and a CLAUDE.md rule that each commit adds its own entry.
 - **88ec093 Optional profile photos.** Family members and the person looked after can add a photo; it shows in the family picture, member list and Today status, and is shrunk to a few KB so syncing stays fast. Without a photo, each person keeps a coloured initial.
 - **0471ce4 Week tab as a weather-style 7-day card.** The previous version's grey number boxes looked like a form, so the week now uses the same coloured sky card as Today, with one row per day (weather icon, temperature bar, Mum's check-in mark).
