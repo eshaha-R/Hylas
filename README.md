@@ -459,17 +459,17 @@ The older person can also press **I'm OK** without being asked. That counts as a
 
 ## B.2 Running the demo
 
-**Two modes, chosen by link and remembered per device** (an installed app keeps its mode):
+**One link for now:** https://eshaha-r.github.io/Hylas/demo/ opens the clean user app (family phone, no demo tools or prototype notes). Dev mode is separate and shows everything. The mode is remembered per device, so an installed app keeps it.
 
 | Mode | Link | Shows |
 |---|---|---|
-| Dev | `demo/?mode=dev` | Everything: header, **Demo tools**, Family / Home screen / Chats tabs, prototype notes |
-| User, family phone | `demo/?mode=user` | Only the family app, no demo tools or prototype notes |
+| User (default) | `demo/` | Only the family app, no demo tools or prototype notes |
 | User, older person's screen | `demo/?mode=user&view=home` | Only the home screen |
+| Dev | `demo/?mode=dev` | Everything: header, **Demo tools**, Family / Home screen / Chats tabs, prototype notes |
 
-In user mode, the bottom of the **Family** tab has a small **Developer mode** link to switch back. With no `mode` in the link, the page uses the last mode saved on that device; a device that has never had one opens in dev mode.
+The bottom of the **Family** tab has a small link to switch: **Developer mode** in user mode; in dev mode, links back to the clean family phone or the clean older person's screen. A `?view=` in the link without `?mode=` (as the landing page uses) is not remembered.
 
-Open `demo/index.html` in a browser. Both screens appear side by side (on a phone, switch between them with the tabs at the top). The demo tools (sample-data buttons, and the **Chats** tab for the message bot on phones) fold away behind the **Demo tools** button. They start open on wide screens and closed on phones, and the choice is saved per device. They are for presenting and testing only; a real release removes them. The demo strip has:
+In dev mode both screens appear side by side (on a phone, switch between them with the tabs at the top). The demo tools (sample-data buttons, and the **Chats** tab for the message bot on phones) fold away behind the **Demo tools** button. They start open on wide screens and closed on phones, and the choice is saved per device. They are for presenting and testing only; a real release removes them. The demo strip has:
 
 - **Make today very hot**: uses a sample 34.6°C day so the heat advice and automatic check-ins show in winter.
 - **Trigger automatic check-in**: runs a hot-day check-in now instead of waiting for 10:00.
@@ -681,3 +681,5 @@ Still to do: live push instead of 3-second polling, real sign-in instead of a sh
 - Linked phones through Supabase with a family code: `supabase/setup.sql`, `demo/sync.js`, a Link phones card in Family and a join option in setup (B.11). Privacy text updated to say what is stored online.
 - Demo tools fold away behind one button (closed by default on phones); the Today tab now starts with the check-in and goes straight to the forecast, with the two small tiles replaced by one line on hot days. The home screen drawing no longer grows behind the text on tall phones.
 - Dev and user modes (`?mode=dev`, `?mode=user`, `?mode=user&view=home`), remembered per device (B.2).
+- The plain link now opens the clean user app; dev mode is reached by its link or from the bottom of the Family tab (B.2).
+- Family app made more visual: Family tab as a family picture plus tap-to-open rows, icon chips on the heat card, icons in the log, picture tiles on the Week tab (B.4–B.6).

@@ -810,14 +810,14 @@ const PROFILE = [["floor", "pfFloor", ["low", "mid", "high", "top"], "fl_"], ["f
 let P;
 try { P = JSON.parse(localStorage.getItem(PREF) || "null"); } catch (e) {}
 P = Object.assign({lang: /^zh/i.test(navigator.language || "") ? "zh" : "en", big: false, voice: false, me: "", theme: "light"}, P || {});
-// Dev or user mode (README B.2): ?mode=dev shows everything; ?mode=user (plus ?view=home for the older
-// person's screen) is the clean app with no demo tools or prototype notes. Remembered per device, so an
-// installed app keeps its mode.
+// User or dev mode (README B.2). The plain link opens the clean user app (no demo tools or prototype notes);
+// ?view=home gives the older person's screen. ?mode=dev, or the link at the bottom of the Family tab, shows
+// everything. Remembered per device, so an installed app keeps its mode.
 { const q = new URLSearchParams(location.search), m = q.get("mode"), v = q.get("view");
   if (m === "dev" || m === "user") { P.mode = m; P.view = ""; if (m === "dev") P.demo = true; }
-  if (P.mode === "user" && (v === "family" || v === "home")) P.view = v;
+  if (m && P.mode !== "dev" && (v === "family" || v === "home")) P.view = v;
   if (m) try { localStorage.setItem(PREF, JSON.stringify(P)); } catch (e) {} }
-const USER = P.mode === "user";
+const USER = P.mode !== "dev";
 const locale = () => P.lang === "zh" ? "zh-HK" : "en-GB";
 const roleName = r => T[P.lang]["r_" + (r || "mum")] || T.en.r_other;
 const who = () => S.name || roleName(S.careRole);
