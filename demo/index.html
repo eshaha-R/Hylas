@@ -114,6 +114,12 @@ body.single .notch,body.single .cap{display:none}
 .avatar{position:relative;flex:none;width:50px;height:50px;border-radius:50%;display:grid;place-items:center;font-weight:700;font-size:1.15rem;color:#fff;
   background:linear-gradient(135deg,#f6b93b,#e0522a)}
 .avatar.sm{width:38px;height:38px;font-size:.95rem}
+.avatar img{width:100%;height:100%;border-radius:50%;object-fit:cover;display:block}
+.phpick{position:relative;cursor:pointer;flex:none;display:inline-block}
+.phpick .cam{position:absolute;right:-3px;bottom:-3px;width:20px;height:20px;border-radius:50%;display:grid;place-items:center;background:var(--ink);color:var(--card);box-shadow:0 0 0 2px var(--card)}
+.careph{display:flex;align-items:center;gap:14px;margin-bottom:14px}
+.careph b{display:block}.careph small{display:block;color:var(--mute);font-size:.8rem}
+button.link.sm{font-size:.8rem;padding:0;margin-top:2px}
 .badge{position:absolute;right:-3px;bottom:-3px;width:22px;height:22px;border-radius:50%;display:grid;place-items:center;border:2px solid var(--card);background:var(--mute);color:#fff}
 #status .big{font-size:1.2rem;font-weight:700;margin:0;line-height:1.2}
 #status p{margin:2px 0 0;color:var(--ink2);font-size:.92rem}
@@ -443,6 +449,7 @@ html.dark .msg.rem{background:#13263b;color:#dbe9fb}
                 <div class="rb" id="famBox"></div></details>
               <details class="row" data-row="care"><summary><span class="ri" data-ri="care"></span><span class="rt"><b data-t="sCare">The person we look after</b><small id="sumCare"></small></span></summary>
                 <div class="rb">
+                  <div class="careph" id="carePh"></div>
                   <div class="two">
                     <label class="field"><span data-t="role">Role</span> <select id="setRole"></select></label>
                     <label class="field"><span data-t="setName">Name</span> <input id="setName" autocomplete="off"></label>
@@ -673,7 +680,7 @@ const T = {
     suWelcome: "How Hylas helps", suLead: "Hylas looks after the person you care for on hot days, and lets the whole family know if something seems wrong.",
     suF1: "Heat forecast for their home", suF2: "Check-ins and reminders on hot days",
     suF3: "Alerts the whole family",
-    pvTitle: "Your data", pvWhat: "What is kept: check-in times, button presses, reminders, family members and the home details you enter.",
+    pvTitle: "Your data", pvWhat: "What is kept: check-in times, button presses, reminders, family members, any photos you add and the home details you enter.", phAdd: "Add a photo", phChange: "Change photo", phRemove: "Remove photo", phFor: "Photo for {x}", phNote: "Optional. Shared only with your family's linked phones.",
     lnTitle: "Link phones", lnLead: "Share these updates with the rest of the family and with {n}'s screen. Create a family code here, then enter it in Hylas on each other phone or tablet.",
     lnCreate: "Create family code", lnOr: "Or join a family with its code", lnPh: "12-letter code", lnJoin: "Join", lnCode: "Family code",
     lnReplace: "Joining replaces what is saved on this phone.", lnLinked: "Linked phones", lnOk: "Up to date · {t}", lnBusy: "Syncing…",
@@ -783,7 +790,7 @@ const T = {
     suWelcome: "Hylas 如何幫忙", suLead: "Hylas 在炎熱天氣照顧你關心的人，如有異樣會通知全家。",
     suF1: "家居高溫預報", suF2: "酷熱日問安及提示",
     suF3: "即時通知全家",
-    pvTitle: "你的資料", pvWhat: "會保存甚麼：報平安時間、按鈕記錄、提示記錄、家庭成員，以及你輸入的家居資料。",
+    pvTitle: "你的資料", pvWhat: "會保存甚麼：報平安時間、按鈕記錄、提示記錄、家庭成員、你加入的相片，以及你輸入的家居資料。", phAdd: "加入相片", phChange: "更換相片", phRemove: "移除相片", phFor: "{x}的相片", phNote: "可選。只會與家人已連結的手機分享。",
     lnTitle: "連結手機", lnLead: "與其他家人及{n}的螢幕同步。在這裏建立家庭代碼，然後在其他手機或平板的 Hylas 輸入。",
     lnCreate: "建立家庭代碼", lnOr: "或輸入代碼加入家庭", lnPh: "12 位代碼", lnJoin: "加入", lnCode: "家庭代碼",
     lnReplace: "加入後會取代此手機上的資料。", lnLinked: "已連結手機", lnOk: "已同步 · {t}", lnBusy: "同步中…",
@@ -1071,9 +1078,11 @@ function callButtons() {
 }
 function esc(s) { return String(s).replace(/[&<>"]/g, c => ({"&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;"}[c])); }
 const initial = s => esc([...(s || "?")][0].toUpperCase());
-const avatar = (name, i, cls) => `<span class="avatar ${cls || ""}" style="background:${AV[i % AV.length]}">${initial(name)}</span>`;
+const okPhoto = u => typeof u === "string" && /^data:image\/(jpeg|png|webp);base64,[A-Za-z0-9+/=]+$/.test(u);
+const face = (name, photo) => okPhoto(photo) ? `<img src="${photo}" alt="">` : initial(name);
+const avatar = (name, i, cls, photo) => `<span class="avatar ${cls || ""}" style="background:${AV[i % AV.length]}">${face(name, photo)}</span>`;
 function statusHead(ico, k, v, p, pv) {
-  return `<div class="who"><div class="avatar">${initial(who())}<span class="badge">${ICON[ico]}</span></div>
+  return `<div class="who"><div class="avatar">${face(who(), S.photo)}<span class="badge">${ICON[ico]}</span></div>
     <div><p class="big">${esc(t(k, v))}</p><p>${esc(t(p, pv))}</p></div></div>`;
 }
 const sentTo = () => S.members.length ? `<p class="sentto">${esc(t("sentTo", {l: list(S.members.map(m => m.name))}))}</p>` : "";
@@ -1129,7 +1138,7 @@ function renderFamily() {
                       : `<li class="empty"><i></i><time></time><span>${esc(t("logEmpty"))}</span></li>`;
   if ($("log").dataset.h !== lh) { $("log").innerHTML = lh; $("log").dataset.h = lh; }
   if (tab === "week") renderWeek();
-  if (tab === "settings") { renderFamTop(); renderFamilyBox(); renderProfile(); renderPrivacy(); renderRows(); }
+  if (tab === "settings") { renderFamTop(); renderFamilyBox(); renderCarePhoto(); renderProfile(); renderPrivacy(); renderRows(); }
 }
 
 /* ---------- heat card (weather-app style, colour and scene from the temperature) ---------- */
@@ -1257,14 +1266,14 @@ const RI = {
 document.querySelectorAll("[data-ri]").forEach(el => { const [c, d] = RI[el.dataset.ri];
   el.style.background = c; el.innerHTML = `<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">${d}</svg>`; });
 function renderFamTop() {
-  const box = $("famTop"), sig = JSON.stringify([S.account, S.members, S.name, S.careRole, P.lang]);
+  const box = $("famTop"), sig = JSON.stringify([S.account, S.members, S.name, S.careRole, S.photo, P.lang]);
   if (box.dataset.sig === sig) return; box.dataset.sig = sig;
   const ms = S.members.slice(0, 4);
   box.innerHTML = `<p class="ftname">${esc(S.account && S.account.family || t("acNoName"))}</p>
     <div class="ftpic">
-      <div class="ftcare">${avatar(who(), 0, "lg")}<b>${esc(who())}</b><small>${esc(t("acCare"))}</small></div>
+      <div class="ftcare">${avatar(who(), 0, "lg", S.photo)}<b>${esc(who())}</b><small>${esc(t("acCare"))}</small></div>
       <div class="ftline" aria-hidden="true"><svg width="22" height="22" viewBox="0 0 24 24" fill="#d9506a"><path d="M12 20.5s-7.5-4.6-7.5-10A4.3 4.3 0 0 1 12 7.6a4.3 4.3 0 0 1 7.5 2.9c0 5.4-7.5 10-7.5 10z"/></svg></div>
-      <div class="ftmem"><div class="stack">${ms.map((m, i) => avatar(m.name, i + 1, "sm")).join("")}${S.members.length > 4 ? `<span class="avatar sm more">+${S.members.length - 4}</span>` : ""}</div>
+      <div class="ftmem"><div class="stack">${ms.map((m, i) => avatar(m.name, i + 1, "sm", m.photo)).join("")}${S.members.length > 4 ? `<span class="avatar sm more">+${S.members.length - 4}</span>` : ""}</div>
         <b>${esc(list(S.members.map(m => m.name)))}</b><small>${esc(t("ftMembers", {k: S.members.length}))}</small></div>
     </div>`;
 }
@@ -1285,6 +1294,35 @@ function renderRows() {
   set("sumAlerts", t(on ? "sumAlertsOn" : "sumAlertsOff"));
 }
 
+/* ---------- profile photos (optional): shrunk to a 160 px square JPEG, about 10 KB, kept in the shared state ---------- */
+const photoPick = (face, id, name) => `<label class="phpick" aria-label="${esc(t("phFor", {x: name}))}">${face}<span class="cam">${CAM}</span>
+  <input type="file" accept="image/*" data-photo="${esc(id)}" hidden></label>`;
+const CAM = '<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M4 8h3l2-3h6l2 3h3v11H4z"/><circle cx="12" cy="13" r="3.5"/></svg>';
+function readPhoto(file) {
+  if (!file || !/^image\//.test(file.type)) return Promise.resolve(null);
+  return new Promise(res => {
+    const img = new Image(), url = URL.createObjectURL(file);
+    img.onload = () => {
+      const n = 160, c = document.createElement("canvas"), k = Math.min(img.width, img.height);
+      c.width = c.height = n;
+      c.getContext("2d").drawImage(img, (img.width - k) / 2, (img.height - k) / 2, k, k, 0, 0, n, n);
+      URL.revokeObjectURL(url); res(c.toDataURL("image/jpeg", 0.8));
+    };
+    img.onerror = () => { URL.revokeObjectURL(url); res(null); };
+    img.src = url;
+  });
+}
+function renderCarePhoto() {
+  const box = $("carePh"), sig = JSON.stringify([S.photo, S.name, S.careRole, P.lang]);
+  if (box.dataset.sig === sig) return; box.dataset.sig = sig;
+  const has = okPhoto(S.photo);
+  box.innerHTML = `${photoPick(avatar(who(), 0, "lg", S.photo), "care", who())}
+    <div><b>${esc(t(has ? "phChange" : "phAdd"))}</b><small>${esc(t("phNote"))}</small>
+    ${has ? `<button class="link sm" id="carePhRm">${esc(t("phRemove"))}</button>` : ""}</div>`;
+}
+$("carePh").addEventListener("change", async e => { if (e.target.dataset.photo !== "care") return; const u = await readPhoto(e.target.files[0]); if (u) { S.photo = u; save(); } });
+$("carePh").addEventListener("click", e => { if (e.target.id === "carePhRm") { e.preventDefault(); delete S.photo; save(); } });
+
 /* ---------- family account: one login, several members with roles ---------- */
 let famErr = false;
 const roleOpts = sel => ROLES.map(r => `<option value="${r}"${r === sel ? " selected" : ""}>${esc(roleName(r))}</option>`).join("");
@@ -1292,8 +1330,8 @@ function renderFamilyBox() {
   const box = $("famBox"), sig = JSON.stringify([S.account, S.members, P.me, P.lang, S.name, S.careRole, famErr]);
   if (box.dataset.sig === sig) return; box.dataset.sig = sig;
   const m0 = me();
-  box.innerHTML = `<ul class="members">${S.members.map((m, i) => `<li>${avatar(m.name, i + 1, "sm")}<div class="nm">${esc(m.name)} ${m0 && m.id === m0.id ? `<span class="pill me">${esc(t("acThis"))}</span>` : ""}
-      <small>${esc(roleName(m.role))}${m.phone ? " · " + esc(m.phone) : ""}</small></div>
+  box.innerHTML = `<ul class="members">${S.members.map((m, i) => `<li>${photoPick(avatar(m.name, i + 1, "sm", m.photo), m.id, m.name)}<div class="nm">${esc(m.name)} ${m0 && m.id === m0.id ? `<span class="pill me">${esc(t("acThis"))}</span>` : ""}
+      <small>${esc(roleName(m.role))}${m.phone ? " · " + esc(m.phone) : ""}</small>${okPhoto(m.photo) ? `<button class="link sm" data-fam="rmph" data-id="${esc(m.id)}">${esc(t("phRemove"))}</button>` : ""}</div>
       ${S.members.length > 1 ? `<button class="x" data-fam="rm" data-id="${esc(m.id)}" aria-label="${esc(t("acRemove", {x: m.name}))}">×</button>` : ""}</li>`).join("")}</ul>
     <label class="field"><span>${esc(t("acMe"))}</span><select data-fam="me">${S.members.map(m => `<option value="${esc(m.id)}"${m0 && m.id === m0.id ? " selected" : ""}>${esc(m.name)} (${esc(roleName(m.role))})</option>`).join("")}</select></label>
     <p class="sub">${esc(t("acAdd"))}</p>
@@ -1314,8 +1352,14 @@ $("famBox").addEventListener("click", e => {
     S.members.push(m); log("lJoin", {m: name}, "ok"); save();
   }
   if (b.dataset.fam === "rm") { S.members = S.members.filter(m => m.id !== b.dataset.id); save(); }
+  if (b.dataset.fam === "rmph") { const m = S.members.find(x => x.id === b.dataset.id); if (m) { delete m.photo; save(); } }
 });
-$("famBox").addEventListener("change", e => {
+$("famBox").addEventListener("change", async e => {
+  if (e.target.dataset.photo) {
+    const m = S.members.find(x => x.id === e.target.dataset.photo), u = await readPhoto(e.target.files[0]);
+    if (m && u) { m.photo = u; save(); }
+    return;
+  }
   const k = e.target.dataset.fam;
   if (k === "me") { P.me = e.target.value; savePrefs(); }
   if (k === "fam") { S.account = Object.assign({}, S.account, {family: e.target.value.trim()}); save(); }
