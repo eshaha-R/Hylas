@@ -1,0 +1,48 @@
+# Changelog: `ai` branch (forecast and indoor models)
+
+One entry per commit, newest first: what changed and what improved on the previous version, in one or two sentences. Each commit adds its own entry. Error figures are test-year mean absolute error (2024 to October 2026) unless stated; details in README Part A, Section 7.
+
+## 2026-12-11
+
+- **Merged `main` (with the `ui` work) into `ai`.** README Part A from `ai` and Part B from `ui` combined into one file, and one CLAUDE.md for both, so `ai` can merge into `main`.
+- **Changelog renamed to `CHANGELOG-ai.md`.** So the `ai` and `ui` changelogs can both live in `main` without clashing.
+- **CLAUDE.md: keep answers short.** Records the user's request for short replies with only the key facts.
+- **Changelog added.** This file, filled in for every commit not yet in `main`, and a CLAUDE.md rule that each commit adds its own entry; CLAUDE.md now uses the private noreply commit address, like `ui`.
+- **60c6dec Indoor model (`indoor.py`).** New: predicts the hour-by-hour temperature inside one flat from the outdoor forecast, sun on each wall and the home details, and refits per home from sensor readings. On 300 simulated flats, the next-day indoor peak error fell from 1.57 °C (outdoor forecast only) to 0.71 °C with home details and 0.65 °C after 3 days of sensor data; simulated homes only, not yet in the app.
+
+## 2026-12-04
+
+- **ef6c353 Why there are many false alarms (README 8.2).** Analysis only: most false alarms were 32–33 °C days or hot spells, and on most of them another HKO station did reach 33 °C.
+- **9e1e939 Alert thresholds written down (README 8).** States the alert level for each live model, the outlook and the app's watch band.
+- **0926707 HKO + NOAA GFS combined.** Error 0.914 → 0.884 °C, and at the same number of missed very hot days there are fewer false alarms; alert level now chosen by counting a miss as 3 false alarms.
+- **a5e416c fetch_gfs.py fix.** Skips a day whose GFS file can't be read instead of stopping the whole download.
+- **86dcd2b fetch_gfs.py.** Downloads NOAA GFS's next-day maximum for HKO from the open AWS archive (2021 onwards).
+- **22ce22e Daily forecast and 9-day outlook from HKO's newest bulletin.** The live forecast no longer waits for HKO's monthly observation files; days 4–9 are shown as a heads-up, not an alert.
+
+## 2026-12-03
+
+- **e7214f5 Combined with HKO's own forecast.** Error 1.273 → 0.905 °C (our network alone vs ours + HKO); the biggest single improvement so far.
+- **c7a7dca fetch_forecasts.py.** Downloads HKO's past 9-day forecasts from data.gov.hk, needed for the step above.
+- **3080014 Station data switched off again.** The extra stations helped on validation years but caught 13 fewer very hot days on test years, so they are off by default.
+- **93c2b94 TimesFM and AlphaEarth tried, not adopted.** Google's pretrained time-series model beat "tomorrow = today" but not our network (1.48 vs 1.28 °C), and mixing it in added nothing.
+- **9219557 HKO minimum and Ta Kwu Ling / Waglan stations as inputs.** Validation error 1.292 → 1.268 °C (switched off later, see 3080014).
+- **3055418 Chance of a very hot day.** New output, for example "about a 1 in 2 chance of 33 °C"; the stated chances matched how often it happened on test years.
+- **5ec1c99 CLAUDE.md.** Send the visual report on every model update; commit as the repo owner.
+- **743ec0b Network averaged over 5 starts; blend added; random forest off.** Error 1.352 → 1.273 °C, our best model alone.
+
+## 2026-12-02
+
+- **3de28ce Alert level chosen on validation years.** Instead of a fixed 32 °C, set to catch 85% of very hot days: 123 of 142 caught instead of 115.
+- **ee74dbc Warming trend, dew point and wet bulb.** Error 1.424 → 1.352 °C; very hot days caught 100 → 115 of 142.
+
+## 2026-12-01
+
+- **db29be0 Random forest added for comparison.** Did not beat boosting.
+- **7beb120 Neural network (MLP) added for comparison.**
+- **79fa8af Hyperparameters tuned on validation years; visual model report.** Tuning no longer touches the test years; `reports/model_report.html` shows the results.
+- **e7f1f8b Train / validate / test split by year.** Train before 2021, choose on 2021–2023, test from 2024, so the reported scores are honest.
+
+## 2026-11-30
+
+- **aac2dd9 CLAUDE.md** with project context for AI coding sessions.
+- **982664e README split** into Part A (AI) and Part B (UI).

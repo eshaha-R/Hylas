@@ -1,5 +1,7 @@
+data/raw/
+data/stations/
+data/forecasts/
 __pycache__/
 *.pyc
 .DS_Store
-data/raw/
 .ipynb_checkpoints/

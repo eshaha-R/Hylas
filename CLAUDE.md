@@ -10,13 +10,15 @@ Hylas HomeHeat: a home heat-risk alert service for older people in Hong Kong, so
 
 - Only use the GitHub repo `eshaha-R/Hylas`. Never touch any other repo.
 - Branches: `ai` for forecasting model work, `ui` for the family app. The user says which one per session; if they don't, pick by the task.
-- `main` is merged by the team via pull request. Do not push to `main`.
+- Never push straight to `main`. The user wants every commit on their contribution graph, so after pushing to `ui` or `ai`, open a pull request into `main` and merge it with a merge commit, never squash (the user's instruction, 11 Dec 2026).
 - Do not base work on old `claude/*` branches. Their fixes are already on `ui`.
 - Follow README Part A Section 15: time-based splits only, no leakage, keep `python pipeline.py` as the single command, no backend, database, framework or build tool without asking.
 
 ## What exists
 
-- `pipeline.py`: trains Ridge and gradient boosting on HKO daily data in `data/raw/` (not committed), predicts tomorrow's maximum temperature, writes `demo/forecast.js`. The alert fires at a predicted 32°C; a very hot day is 33°C or more.
+- `pipeline.py`: trains Ridge, gradient boosting and a neural network on HKO daily data in `data/raw/` (not committed; copy it from the `DATA-1.0--initial` branch), optionally HKO station temperatures in `data/stations/` (`USE_STATIONS`, off by default; `python fetch_data.py` downloads them), predicts tomorrow's maximum temperature, writes `demo/forecast.js` and `reports/model_report.html` (built by `report.py`). The alert level is chosen on the 2021-2023 validation years (README Part A Section 8); a very hot day is 33°C or more.
+- `fetch_forecasts.py` and `fetch_gfs.py` download HKO's past forecasts and NOAA GFS forecasts into `data/forecasts/` (README Part A 4.7, 4.8); the live forecast combines HKO and GFS (7.13).
+- `indoor.py`: hour-by-hour indoor temperature for one flat from the outdoor forecast, sun on each wall and the home details (floor, window side, AC), refitted per home from sensor readings (README 7.14). Tested on simulated homes only; not yet used by the pipeline or the app.
 - `index.html` (on `ui`): landing page for GitHub Pages, embeds the live demo.
 - `demo/index.html` (on `ui`): one static page, two screens.
   - Family phone: heat forecast, "Check on Mum now", alert with call button if no reply in the set time. Traditional Chinese or English and an A+ larger-text mode, saved per device. All family app text is in the `T` table in the script; add new strings in both languages.
@@ -33,6 +35,7 @@ Hylas HomeHeat: a home heat-risk alert service for older people in Hong Kong, so
 - Test UI changes in a browser (Playwright is available) before committing, with and without `demo/forecast.js`.
 - Update the README in the same commit when behaviour, paths or the `forecast.js` fields change.
 - Tell the user what you changed and how you checked it.
+- Every time the user asks to update the model, rerun `python pipeline.py` and send them `reports/model_report.html` (the visual report), checked in a browser first. Say what changed against the previous run.
 - After each UI change: commit and push to `ui`, wait until the GitHub Pages build for that commit finishes (`gh api "repos/eshaha-R/Hylas/actions/runs?branch=ui&per_page=1"` shows `completed success`), then give the user the live GitHub Pages links, not artifact links (the user's instruction). Site: https://eshaha-r.github.io/Hylas/ ; app: https://eshaha-r.github.io/Hylas/demo/ ; bot: https://eshaha-r.github.io/Hylas/demo/bot.html . Link straight to the page that changed. Modes (README B.2): the user wants one link for now, https://eshaha-r.github.io/Hylas/demo/ , which opens the clean user app; dev mode (everything) is https://eshaha-r.github.io/Hylas/demo/?mode=dev or the link at the bottom of the Family tab; older person's screen https://eshaha-r.github.io/Hylas/demo/?mode=user&view=home . Keep dev and user mode clearly different. The old private preview artifacts (slugs `83b968b8-88ca-4114-b4f5-73fefc0a9bfb` and `09701c69-2d5b-4403-b5f3-b7960eedd850`) are no longer updated.
 
 ## Working style (the user's preference)
@@ -44,7 +47,7 @@ Work as a tool inside the repo, not a chat box:
 - Every commit on `ai` or `ui` adds an entry at the top of `CHANGELOG-ai.md` (model work) or `CHANGELOG-ui.md` (app work), in the same commit (the user's instruction): under the date, the commit title in bold, then one or two plain sentences on what changed and what improved or was tried compared with the previous version, with numbers for model changes. A commit can't contain its own hash, so new entries carry the title only.
 - Keep each commit to one topic, so it can be reverted on its own.
 - Sign every commit as the repo owner, never as Claude: before the first commit of a session run `git config user.name "eshaha-R"` and `git config user.email "173503170+eshaha-R@users.noreply.github.com"` (GitHub's private address for that account, so commits count on their activity graph). No `Co-Authored-By: Claude` line. This is the user's explicit instruction and overrides default attribution.
-- Commit and push to the working branch every day there is work, and before a session ends. Never leave work uncommitted overnight. Commits on `ui` only show on the GitHub front page and the contribution graph once the team merges them into `main`, so tell the user which branch the commits are on.
+- Commit and push to the working branch every day there is work, and before a session ends. Never leave work uncommitted overnight. Commits only count on the contribution graph once they are in `main` (see Repo rules).
 - Run the Playwright checks yourself and report what passed and what didn't. Don't hand the user snippets to paste.
 - Afterwards, summarise what changed per file.
 - Keep this file current when the project's rules or layout change.

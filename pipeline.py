@@ -1,28 +1,83 @@
 """Hylas: predict tomorrow's max temperature (HKO) and flag very hot days.
-Put the HKO daily CSVs from data.gov.hk in data/raw/, then run: python pipeline.py"""
-import json, re
+Put the HKO daily CSVs in data/raw/ (they are on the repo's DATA-1.0--initial branch), then run: python pipeline.py
+
+Split is by calendar year, never random:
+  train       first common date .. VAL_START - 1 day   (fit models, seasonal average)
+  validation  VAL_START .. TEST_START - 1 day          (pick the model)
+  test        TEST_START .. last date                  (reported once, after refitting on train + validation)
+The forecast written to demo/forecast.js uses the chosen model refitted on all data."""
+import itertools, json, re, warnings
 from pathlib import Path
+from joblib import Parallel, delayed
 import numpy as np, pandas as pd
-from sklearn.ensemble import HistGradientBoostingRegressor
+from scipy.stats import norm
+from sklearn.ensemble import HistGradientBoostingRegressor, RandomForestRegressor
 from sklearn.impute import SimpleImputer
-from sklearn.linear_model import Ridge
-from sklearn.metrics import mean_absolute_error
+from sklearn.exceptions import ConvergenceWarning
+from sklearn.linear_model import LinearRegression, Ridge
+from sklearn.neural_network import MLPRegressor
 from sklearn.pipeline import make_pipeline
 from sklearn.preprocessing import StandardScaler
+import report
 
 HERE = Path(__file__).parent
 RAW, OUT = HERE / "data" / "raw", HERE / "demo" / "forecast.js"
-HOT, ALERT_AT, TEST_DAYS = 33.0, 32.0, 730  # very-hot threshold, alert trigger, test window
-# Column is chosen by keywords in the file name (letters only, lowercase). Edit if yours differ.
-RULES = [("tmax", ["maxt", "maximum"]), ("tmin", ["mint", "minimum"]),
-         ("humi", ["humid", "rhum"]), ("cloud", ["cloud", "cld"]), ("pres", ["pres"]),
-         ("solar", ["solar"]), ("sun", ["sunshine"]), ("wind", ["wind"]),
-         ("rain", ["rain"]), ("tmean", ["temp"])]
-EXCLUDE = ["heat", "uv", "dew", "wet", "sea", "grass", "spatial", "direction", "prevailing"]
+REPORT = HERE / "reports" / "model_report.html"
+STATIONS_DIR = HERE / "data" / "stations"  # filled by fetch_data.py
+USE_STATIONS = False                   # add HKO minimum and Ta Kwu Ling / Waglan temperatures (README 7.10); False = without
+STATIONS = ["TKL", "WGL"]              # Ta Kwu Ling (inland, north), Waglan Island (sea, south-east)
+FORECASTS = HERE / "data" / "forecasts" / "HKO_9DAY_FORECAST_ARCHIVE.csv"  # filled by fetch_forecasts.py
+USE_HKO_FORECAST = True                # combine our forecast with HKO's own, if the file above exists (README 7.11)
+GFS_FILE = HERE / "data" / "forecasts" / "GFS_DAY1_TMAX.csv"  # filled by fetch_gfs.py
+USE_GFS = True                         # add NOAA GFS's forecast to HKO's, if the file above exists (README 7.13)
+HOT = 33.0                             # very-hot-day threshold (HKO climatological definition)
+# Alert level: chosen per model on the validation years as the level with the lowest
+# MISS_COST x (very hot days missed) + (false alarms) there (searched over ALERT_RANGE in 0.1 °C steps).
+# Both errors hurt the app; a missed hot day hurts more (README 8).
+MISS_COST = 3
+ALERT_RANGE = (30.0, 34.0)
+ALERT_AT = 32.0                        # the previous fixed level, still printed for comparison
+VAL_START, TEST_START = "2021-01-01", "2024-01-01"  # train < 2021, validate 2021-2023, test 2024 onwards
+LAGS = (0, 1, 2)                       # today, yesterday, the day before
+FILL_DAYS = 3                          # carry a value forward over gaps of up to this many days
+SEED = 0
+WARMING_TREND = True                   # add a linear warming trend (fitted on the training years) to the seasonal average
+# Hyperparameter grids, searched on the validation years only (train < VAL_START, score VAL_START..TEST_START).
+DEFAULTS = {"ridge": dict(alpha=10.0),
+            "boost": dict(learning_rate=0.05, max_iter=300, max_leaf_nodes=31, min_samples_leaf=20, l2_regularization=0.0),
+            "ann": dict(hidden_layer_sizes=(64,), alpha=0.0001, max_iter=200),
+            "rf": dict(n_estimators=200, max_features=1.0, min_samples_leaf=1)}
+GRID = {"ridge": dict(alpha=[0.1, 1.0, 10.0, 100.0, 1000.0]),
+        "boost": dict(learning_rate=[0.02, 0.05, 0.1], max_iter=[200, 500], max_leaf_nodes=[15, 31],
+                      min_samples_leaf=[20, 80], l2_regularization=[0.0, 1.0]),
+        # neural network: hidden layer sizes, L2 penalty, training epochs (a fixed epoch count replaces early stopping)
+        "ann": dict(hidden_layer_sizes=[(32,), (64,), (64, 32)], alpha=[0.1, 1.0, 3.0], max_iter=[50, 200]),
+        # random forest: share of features tried per split, minimum days per leaf (small grid: each fit takes 10-40 s)
+        "rf": dict(n_estimators=[200], max_features=[0.33, 0.6], min_samples_leaf=[2, 5, 10])}
+INCLUDE_RF = False                     # random forest: weakest model and the slowest; set True to compare it (README 7.8)
+if not INCLUDE_RF:
+    GRID.pop("rf"), DEFAULTS.pop("rf")
+ANN_SEEDS = 5                          # random starts averaged in "ann5" (and shown as the single network's spread)
+# Combined models, built from the tuned settings above (not tuned themselves):
+#   ann5   the network trained from ANN_SEEDS random starts, predictions averaged
+#   blend  the average of boosting and ann5
+# Models that may be chosen for the live forecast, on validation MAE. The single network ("ann") is left out because
+# its result depends on its random start; ann5 is the stable version of it.
+LIVE_CANDIDATES = ("ridge", "boost", "ann5", "blend")
+# Column is chosen by keywords in the file name (letters only, lowercase), checked in order.
+# HKO file codes: MAXT max temp, MSLP mean pressure, RF rainfall, RH humidity, CLD cloud, DEW dew point,
+# WET wet-bulb temperature, GSR global solar radiation, SUN sunshine, WSPD wind speed. Edit if your files differ.
+RULES = [("dew", ["dew"]), ("wet", ["wetbulb", "hkowet"]), ("tmax", ["maxt", "maximum"]), ("tmin", ["mint", "minimum"]),
+         ("humi", ["humid", "rhum", "hkorh"]), ("cloud", ["cloud", "cld"]), ("pres", ["pres", "mslp"]),
+         ("solar", ["solar", "gsr"]), ("sun", ["sunshine", "kpsun"]), ("wind", ["wind", "wspd"]),
+         ("rain", ["rain", "hkorf"]), ("tmean", ["temp"])]
+# Wind direction is left out: it did not help on the validation years (README 4.3).
+EXCLUDE = ["heat", "uv", "sea", "grass", "spatial", "direction", "prevailing", "pdir"]
 
 
 def read_csv(path):
-    """Read HKO rows 'year,month,day,value,completeness'; skips headers/footers."""
+    """Read HKO rows 'year,month,day,value,completeness'; skips headers/footers.
+    '***' (unavailable) becomes NaN, 'Trace' rain (< 0.05 mm) becomes 0. Incomplete days ('#') are kept."""
     rows = []
     for line in open(path, encoding="utf-8-sig", errors="ignore"):
         m = re.match(r"\s*(\d{4}),(\d{1,2}),(\d{1,2}),([^,]*)", line.replace('"', ""))
@@ -31,10 +86,13 @@ def read_csv(path):
             v = v.strip().lower()
             rows.append((int(y), int(mo), int(d), 0.0 if v.startswith("trace") else pd.to_numeric(v, errors="coerce")))
     t = pd.DataFrame(rows, columns=["year", "month", "day", "v"])
-    return pd.Series(t.v.values, index=pd.to_datetime(t[["year", "month", "day"]], errors="coerce")).dropna(axis=0, how="all")
+    return pd.Series(t.v.values, index=pd.to_datetime(t[["year", "month", "day"]], errors="coerce")).dropna()
 
 
 def load():
+    if not RAW.is_dir() or not any(RAW.glob("*.csv")):
+        raise SystemExit(f"No CSV files in {RAW}. Copy the HKO daily files there "
+                         "(e.g. from the DATA-1.0--initial branch), at least the daily maximum temperature.")
     parts = {}
     for p in sorted(RAW.glob("*.csv")):
         name = re.sub(r"[^a-z]", "", p.stem.lower())
@@ -44,68 +102,407 @@ def load():
             parts.setdefault(col, []).append(read_csv(p))
     if "tmax" not in parts:
         raise SystemExit("No daily max temperature file found in data/raw/")
+    if USE_STATIONS:
+        files = {"tmin": "CLMMINT_HKO_.csv", **{f"{k}_{s}": f"CLM{k[1:].upper()}T_{s}.csv" for s in STATIONS for k in ("tmax", "tmin")}}
+        missing = [f for f in files.values() if not (STATIONS_DIR / f).is_file()]
+        if missing:
+            raise SystemExit(f"Missing in {STATIONS_DIR}: {', '.join(missing)}. Run python fetch_data.py, or set USE_STATIONS = False.")
+        for col, f in files.items():
+            print(f"{'stations/' + f:60} -> {col}")
+            parts[col] = [read_csv(STATIONS_DIR / f)]  # replaces any minimum file in data/raw, so tmin has one source
     df = pd.DataFrame({c: pd.concat(s)[lambda x: ~x.index.duplicated(keep="last")].sort_index() for c, s in parts.items()})
-    df = df[df.index.notna()].asfreq("D").interpolate(limit=3)  # fill gaps up to 3 days
+    df = df[df.index.notna()].asfreq("D")
+    df = df.loc[:df.tmax.last_valid_index()]  # files can run past the last maximum; the forecast starts from it
     first = {c: df[c].first_valid_index() for c in df}
     print("first date per variable:", {c: str(d.date()) for c, d in first.items()})
     return df.loc[max(first.values()):]  # keep only the period where every variable exists
 
 
 def climatology(tmax):
+    """Smoothed average max temperature per day of year (1..366), from the series given."""
     m = tmax.groupby(tmax.index.dayofyear).mean().reindex(range(1, 367)).interpolate(limit_direction="both")
     ext = pd.concat([m.iloc[-15:], m, m.iloc[:15]])
-    return ext.rolling(31, center=True).mean().iloc[15:-15]  # smooth seasonal average per day of year
+    return ext.rolling(31, center=True).mean().iloc[15:-15]
 
 
-def features(df, clim):
-    X = pd.DataFrame(index=df.index)
-    for c in df:
-        for k in (0, 1, 2):
-            X[f"{c}_{k}"] = df[c].shift(k)
-    if "pres" in df:
-        X["dpres"] = df.pres - df.pres.shift(1)  # falling pressure often precedes weather change
-    doy = df.index.dayofyear
+def features(obs, norm):
+    """Features known at the end of day t. obs is already gap-filled forward only (no future values).
+    norm is the normal maximum for each day (seasonal average, plus warming trend if on)."""
+    X = pd.DataFrame(index=obs.index)
+    for c in [c for c in obs if "_" in c]:  # other stations: today's difference from HKO headquarters only (README 7.10)
+        X[f"d{c}"] = obs[c] - obs[c.split("_")[0]]
+    for c in [c for c in obs if "_" not in c]:
+        for k in LAGS:
+            X[f"{c}_{k}"] = obs[c].shift(k)
+    if "pres" in obs:
+        X["dpres"] = obs.pres - obs.pres.shift(1)  # falling pressure often precedes weather change
+    doy = obs.index.dayofyear
     X["sin"], X["cos"] = np.sin(2 * np.pi * doy / 365.25), np.cos(2 * np.pi * doy / 365.25)
-    X["anom0"] = df.tmax.values - clim.reindex(doy).values
+    anom = obs.tmax - norm
+    X["anom0"], X["anom7"] = anom, anom.rolling(7).mean()  # today's and last week's departure from normal
     return X
 
 
-def main():
-    df = load()
-    last, cut = df.index[-1], df.index[-1] - pd.Timedelta(days=TEST_DAYS)
-    clim = climatology(df.tmax[:cut])  # climatology from training years only (no leakage)
-    X = features(df, clim)
-    base = pd.Series(clim.reindex((df.index + pd.Timedelta(days=1)).dayofyear).values, index=df.index)
-    truth = df.tmax.shift(-1)
-    y = truth - base  # model predicts the anomaly vs the seasonal average
-    ok = y.notna()
-    tr, te = ok & (df.index < cut), ok & (df.index >= cut)
-    models = {"ridge": make_pipeline(SimpleImputer(strategy="median"), StandardScaler(), Ridge(alpha=10)),
-              "boost": HistGradientBoostingRegressor(max_iter=300, learning_rate=0.05)}
-    preds = {"persistence": df.tmax[te]}  # baseline: tomorrow = today
+class Average:
+    """Fits several models on the same data and predicts the mean of their predictions."""
+    def __init__(self, models):
+        self.models = models
 
-    def score(p):
-        t = truth[te]
-        alert, hot = p >= ALERT_AT, t >= HOT
-        return dict(mae=mean_absolute_error(t, p), recall=(alert & hot).sum() / max(hot.sum(), 1),
-                    false=(alert & ~hot).sum() / max(alert.sum(), 1), hot_days=int(hot.sum()))
-    for n, m in models.items():
-        m.fit(X[tr], y[tr])
-        preds[n] = base[te] + m.predict(X[te])
-    res = {n: score(p) for n, p in preds.items()}
-    print(pd.DataFrame(res).T.round(3))
-    best = min(models, key=lambda n: res[n]["mae"])
-    for a in (31, 31.5, 32, 32.5, 33):
-        r = (preds[best] >= a) & (truth[te] >= HOT)
-        print(f"alert at {a}: recall {r.sum() / max((truth[te] >= HOT).sum(), 1):.2f}, "
-              f"false alarms {((preds[best] >= a) & (truth[te] < HOT)).sum() / max((preds[best] >= a).sum(), 1):.2f}")
-    latest = float(base.iloc[-1] + models[best].predict(X.iloc[[-1]])[0])
-    out = dict(asof=str(last.date()), target=str((last + pd.Timedelta(days=1)).date()), pred=round(latest, 1),
-               alert_at=ALERT_AT, model=best, **{k: round(float(v), 3) for k, v in res[best].items()},
-               replay=[dict(d=str((i + pd.Timedelta(days=1)).date()), p=round(float(preds[best][i]), 1), a=round(float(truth[i]), 1))
-                       for i in preds[best].index])
-    OUT.write_text("window.FORECAST = " + json.dumps(out) + ";")
-    print(f"best model: {best}. wrote {OUT}")
+    def fit(self, X, y):
+        with warnings.catch_warnings():
+            warnings.simplefilter("ignore", ConvergenceWarning)
+            # separate processes: threads would fight over the CPU with numpy's own threads
+            self.models = Parallel(n_jobs=min(len(self.models), 4))(delayed(fit)(m, X, y) for m in self.models)
+        return self
+
+    def predict(self, X):
+        return np.mean([m.predict(X) for m in self.models], axis=0)
+
+
+def make_model(name, params, seed=SEED, jobs=-1):
+    if name == "ann5":
+        return Average([make_model("ann", params, s) for s in range(seed, seed + ANN_SEEDS)])
+    if name == "blend":
+        return Average([make_model("boost", params["boost"], seed, jobs), make_model("ann5", params["ann"], seed)])
+    if name == "ridge":
+        return make_pipeline(SimpleImputer(strategy="median"), StandardScaler(), Ridge(**params))
+    if name == "rf":  # averages many deep trees, each grown on a bootstrap resample of the training days
+        return make_pipeline(SimpleImputer(strategy="median"), RandomForestRegressor(**params, n_jobs=jobs, random_state=seed))
+    if name == "ann":  # multilayer perceptron (ReLU, Adam). early_stopping off for the same reason as boosting
+        return make_pipeline(SimpleImputer(strategy="median"), StandardScaler(),
+                             MLPRegressor(**params, early_stopping=False, random_state=seed))
+    # early_stopping off: scikit-learn's default would hold out a *random* 10% of days, which mixes time
+    return HistGradientBoostingRegressor(**params, early_stopping=False, random_state=seed)
+
+
+def fit(model, X, y):
+    with warnings.catch_warnings():  # the network stops at a set epoch count on purpose, so "not converged" is expected
+        warnings.simplefilter("ignore", ConvergenceWarning)
+        return model.fit(X, y)
+
+
+def tune(df):
+    """Grid search per model: fit before VAL_START, score MAE on VAL_START..TEST_START. Never sees the test years."""
+    val, test = pd.Timestamp(VAL_START), pd.Timestamp(TEST_START)
+    X, base, truth = design(df, val)
+    y, ok = truth - base, truth.notna()
+    tr, ev = ok & (df.index < val), ok & (df.index >= val) & (df.index < test)
+
+    def one(name, params):
+        p = base[ev] + fit(make_model(name, params, jobs=1), X[tr], y[tr]).predict(X[ev])
+        return dict(model=name, **params, val_mae=float((truth[ev] - p).abs().mean()))
+    jobs = [(n, dict(zip(g, v))) for n, g in GRID.items() for v in itertools.product(*g.values())]
+    rows = pd.DataFrame(Parallel(n_jobs=-1)(delayed(one)(n, p) for n, p in jobs)).sort_values("val_mae")
+    best = {n: {k: v for k, v in rows[rows.model == n].iloc[0].items() if k in GRID[n]} for n in GRID}
+    for n in best:  # back to plain Python types (pandas gives floats for int columns)
+        best[n] = {k: (int(v) if k in ("max_iter", "max_leaf_nodes", "min_samples_leaf", "n_estimators") else
+                       tuple(v) if k == "hidden_layer_sizes" else float(v)) for k, v in best[n].items()}
+        r = rows[rows.model == n]
+        print(f"  {n}: {len(r)} settings, validation MAE {r.val_mae.max():.3f} .. {r.val_mae.min():.3f}, best {best[n]}")
+    return best, rows
+
+
+def warming(tmax, clim):
+    """Linear trend (°C per year) of the yearly mean departure from the seasonal average. Returns slope, intercept."""
+    a = tmax - clim.reindex(tmax.index.dayofyear).values
+    yr = a.groupby(a.index.year).agg(["mean", "count"])
+    yr = yr[yr["count"] >= 300]  # whole years only
+    return np.polyfit(yr.index.values.astype(float), yr["mean"].values, 1)
+
+
+def normal(dates, clim, k):
+    """Normal maximum for each date: seasonal average plus the warming trend at that date."""
+    trend = np.polyval(k, dates.year + (dates.dayofyear - 0.5) / 365.25) if k is not None else 0.0
+    return pd.Series(clim.reindex(dates.dayofyear).values + trend, index=dates)
+
+
+def design(df, fit_end):
+    """Features, normal and target. Seasonal average and warming trend come from data before fit_end only."""
+    fit_tmax = df.tmax[df.index < fit_end].dropna()
+    clim = climatology(fit_tmax)
+    k = warming(fit_tmax, clim) if WARMING_TREND else None
+    obs = df.ffill(limit=FILL_DAYS)
+    X = features(obs, normal(df.index, clim, k).values)
+    base = pd.Series(normal(df.index + pd.Timedelta(days=1), clim, k).values, index=df.index)
+    truth = df.tmax.shift(-1)  # observed max tomorrow (NaN if missing, so never filled)
+    return X, base, truth
+
+
+def run(df, fit_end, params, eval_end=None):
+    """Fit on days before fit_end, predict days from fit_end up to eval_end. Returns truth and predictions."""
+    X, base, truth = design(df, fit_end)
+    y, ok = truth - base, truth.notna()
+    tr = ok & (df.index < fit_end)
+    ev = ok & (df.index >= fit_end) & (df.index < (eval_end or df.index[-1] + pd.Timedelta(days=1)))
+    preds = {"persistence": df.tmax.ffill()[ev]}  # baseline: tomorrow = today
+    for n, prm in params.items():
+        if n == "blend" and {"boost", "ann5"} <= set(params):  # same as fitting it, without training the networks twice
+            continue
+        preds[n] = base[ev] + fit(make_model(n, prm), X[tr], y[tr]).predict(X[ev])
+    if "blend" in params and {"boost", "ann5"} <= set(params):
+        preds["blend"] = (preds["boost"] + preds["ann5"]) / 2
+    print(f"  fit {df.index[tr][0].date()} .. {df.index[tr][-1].date()} ({tr.sum()} days), "
+          f"evaluate {df.index[ev][0].date()} .. {df.index[ev][-1].date()} ({ev.sum()} days)")
+    return truth[ev], preds
+
+
+def seed_spread(df, fit_end, params, t):
+    """Test MAE of the network for several random initialisations (boosting and Ridge do not vary)."""
+    X, base, truth = design(df, fit_end)
+    y, ok = truth - base, truth.notna()
+    tr = ok & (df.index < fit_end)
+    def one(seed):
+        return float((t - (base[t.index] + fit(make_model("ann", params, seed), X[tr], y[tr]).predict(X.loc[t.index]))).abs().mean())
+    return Parallel(n_jobs=-1)(delayed(one)(s) for s in range(SEED, SEED + ANN_SEEDS))
+
+
+def score(t, p, ref_mae=None, alert_at=ALERT_AT):
+    alert, hot = p >= alert_at, t >= HOT
+    a, b, c, d = (int(x.sum()) for x in (alert & hot, alert & ~hot, ~alert & hot, ~alert & ~hot))
+    summer = t.index.month.isin(range(5, 11)) | (t.index + pd.Timedelta(days=1)).month.isin(range(5, 11))
+    mae = float((t - p).abs().mean())
+    return dict(mae=mae, rmse=float(np.sqrt(((t - p) ** 2).mean())),
+                skill=(1 - mae / ref_mae) if ref_mae else 0.0,
+                mae_may_oct=float((t - p)[summer].abs().mean()),
+                recall=a / max(a + c, 1), false=b / max(a + b, 1), csi=a / max(a + b + c, 1),
+                hits=a, false_alarms=b, misses=c, correct_neg=d, hot_days=a + c)
+
+
+def choose_alert(t, p):
+    """Alert level (0.1 °C steps) with the lowest MISS_COST x missed + false alarms on these days (ties: the lower level)."""
+    levels = np.round(np.arange(ALERT_RANGE[0], ALERT_RANGE[1] + 1e-9, 0.1), 1)
+    def cost(a):
+        r = score(t, p, alert_at=a)
+        return MISS_COST * r["misses"] + r["false_alarms"]
+    return float(min(levels, key=cost))
+
+
+def chance_model(t, p):
+    """Margin of error from one model's validation errors: mean (bias) and spread of actual minus predicted."""
+    r = t - p
+    return float(r.mean()), float(r.std())
+
+
+def chance(pred, margin):
+    """Chance that the maximum reaches HOT, assuming errors are normal with the validation bias and spread.
+    Tested on 2021-2023: as good as the alert level at catching hot days, and the stated chances come true
+    about as often as they say (README 8.1). Smarter margins (by month, by weather) did not do better."""
+    b, s = margin
+    return 1 - norm.cdf((HOT - np.asarray(pred) - b) / s)
+
+
+def read_forecasts():
+    """The archive plus today's bulletin from HKO's live API, if fetch_forecasts.py saved one; sorted by issue time."""
+    files = [FORECASTS] + [f for f in [FORECASTS.with_name("HKO_9DAY_FORECAST_LATEST.csv")] if f.is_file()]
+    fc = pd.concat([pd.read_csv(f, parse_dates=["issue_time", "forecast_date"]) for f in files])
+    return fc.drop_duplicates(["issue_time", "forecast_date"]).sort_values("issue_time", kind="stable").reset_index(drop=True)
+
+
+def hko_forecast(index):
+    """HKO's forecast maximum for tomorrow as issued on each day of index (its last bulletin that day, normally
+    16:30), or NaN where none was archived. None if the archive is missing or USE_HKO_FORECAST is off."""
+    if not (USE_HKO_FORECAST and FORECASTS.is_file()):
+        return None
+    fc = read_forecasts()
+    issued = fc.issue_time.dt.normalize()
+    fc = fc[fc.forecast_date == issued + pd.Timedelta(days=1)]
+    return fc.groupby(issued[fc.index]).max_temp.last().astype(float).reindex(index)
+
+
+def combine(t_val, X, fallback=None):
+    """A straight line through the forecasts in the columns of X (e.g. ours and HKO's), fitted on the validation
+    years, where every forecast is out of sample. Also returns honest validation predictions: each year predicted
+    by the line fitted on the other validation years. Days missing any input take fallback (NaN if None)."""
+    ok, yr = X.notna().all(axis=1).values, t_val.index.year
+    Xv = X.values
+    cv = pd.Series(np.nan, index=t_val.index) if fallback is None else fallback.copy()
+    for y in np.unique(yr):
+        m = LinearRegression().fit(Xv[ok & (yr != y)], t_val[ok & (yr != y)])
+        cv[ok & (yr == y)] = m.predict(Xv[ok & (yr == y)])
+    return LinearRegression().fit(Xv[ok], t_val[ok]), cv
+
+
+def apply_combine(comb, X, fallback):
+    out = fallback.copy()
+    ok = X.notna().all(axis=1).values
+    out[ok] = comb.predict(X.values[ok])
+    return out
+
+
+def gfs_forecast(index):
+    """NOAA GFS's forecast maximum for tomorrow from the 00 UTC run of each day of index (README 4.8), or NaN.
+    None if the file is missing or USE_GFS is off."""
+    if not (USE_GFS and GFS_FILE.is_file()):
+        return None
+    g = pd.read_csv(GFS_FILE, parse_dates=["issue_date"]).drop_duplicates("issue_date", keep="last")
+    return g.set_index("issue_date").gfs_tmax.astype(float).reindex(index)
+
+
+def outlook(tmax, val, test):
+    """HKO's latest 9-day forecast, each day corrected by a straight line fitted on the validation years for that
+    lead time (forecasts issued 1 to 9 days before). Alert level and chance margin per lead also from the
+    validation years (each year predicted from the other two), test scores per lead for information."""
+    fc = read_forecasts()
+    fc["issued"] = fc.issue_time.dt.normalize()
+    fc["lead"] = (fc.forecast_date - fc.issued).dt.days
+    fc = fc.groupby(["issued", "lead"]).last().reset_index()  # last bulletin of each day
+    fc["truth"], fc["max_temp"] = tmax.reindex(fc.forecast_date).values, fc.max_temp.astype(float)
+    newest = fc.issued.max()
+    days = []
+    for lead, d in fc.groupby("lead"):
+        if lead < 1:
+            continue
+        d = d.set_index("forecast_date")
+        v = d[(d.index >= val) & (d.index < test)].dropna(subset=["truth"])
+        t = d[d.index >= test].dropna(subset=["truth"])
+        comb, cv = combine(v.truth, v[["max_temp"]])
+        lv, (bias, spread) = choose_alert(v.truth, cv), chance_model(v.truth, cv)
+        pt = pd.Series(comb.predict(np.c_[t.max_temp]), index=t.index)
+        now = d[d.issued == newest]
+        if now.empty:
+            continue
+        pred = float(comb.predict(np.c_[now.max_temp])[0])
+        r = score(t.truth, pt, alert_at=lv)
+        days.append(dict(d=str(now.index[0].date()), lead=int(lead), hko=float(now.max_temp.iloc[0]), p=round(pred, 1),
+                         c=round(float(chance(pred, (bias, spread))), 2), al=int(pred >= lv), alert_at=lv,
+                         mae=round(r["mae"], 3), hits=r["hits"], misses=r["misses"], false_alarms=r["false_alarms"]))
+    return str(newest.date()), days
+
+
+def table(t, preds, levels):
+    ref = float((t - preds["persistence"]).abs().mean())
+    res = {n: dict(score(t, p, ref, alert_at=levels[n]), alert_at=levels[n]) for n, p in preds.items()}
+    print(pd.DataFrame(res).T.round(3).to_string())
+    return res
+
+
+def main():
+    np.random.seed(SEED)
+    df = load()
+    val, test = pd.Timestamp(VAL_START), pd.Timestamp(TEST_START)
+    print(f"\n1) Tuning: train before {VAL_START}, score on {VAL_START} .. {test - pd.Timedelta(days=1):%Y-%m-%d} (validation)")
+    params, tuning = tune(df)
+    params["ann5"], params["blend"] = params["ann"], {"boost": params["boost"], "ann": params["ann"]}
+
+    print(f"\n2) Model selection on validation (tuned settings; these scores are slightly optimistic because tuning used them)")
+    t_val, p_val = run(df, val, params, test)
+    core = min(LIVE_CANDIDATES, key=lambda n: float((t_val - p_val[n]).abs().mean()))  # our best model on its own
+    # Second step (README 7.11 to 7.13): straight lines through our forecast and other published forecasts, fitted on
+    # the validation years. lines[name] = (fitted line, input names); inputs(part) gives the inputs on those days.
+    ext = pd.date_range(df.index[0], max(df.index[-1], pd.Timestamp.now(tz="Asia/Hong_Kong").tz_localize(None).normalize()))
+    hko, gfs = hko_forecast(ext), gfs_forecast(ext)
+    lines = {}
+    def inputs(idx, ours):
+        return pd.DataFrame({"ours": ours, "hko": hko.reindex(idx) if hko is not None else np.nan,
+                             "gfs": gfs.reindex(idx) if gfs is not None else np.nan}, index=idx)
+    I = inputs(t_val.index, p_val[core])
+    if hko is not None and I.hko.notna().mean() > 0.9:
+        p_val["hko"] = I.hko.fillna(p_val[core])
+        lines["hko_cal"], cv = combine(t_val, I[["hko"]])  # HKO alone, corrected
+        p_val["hko_cal"] = cv.fillna(p_val[core])
+        lines["combo"], p_val["combo"] = combine(t_val, I[["ours", "hko"]], p_val[core])
+        if gfs is not None and I.gfs.notna().mean() > 0.9:
+            lines["gfs_cal"], gv = combine(t_val, I[["gfs"]])
+            p_val["gfs_cal"] = gv.fillna(p_val[core])
+            lines["hko_gfs"], p_val["hko_gfs"] = combine(t_val, I[["hko", "gfs"]], p_val["hko_cal"])
+        lines = {n: (m, {"hko_cal": ["hko"], "gfs_cal": ["gfs"], "combo": ["ours", "hko"], "hko_gfs": ["hko", "gfs"]}[n])
+                 for n, m in lines.items()}
+        print(f"HKO's forecast for {I.hko.notna().sum()}, GFS's for {I.gfs.notna().sum()} of {len(I)} validation days. Lines "
+              f"(validation scores below are from lines fitted on the other two years):")
+        for n, (m, cols) in lines.items():
+            print(f"  {n} = " + " + ".join(f"{w:.2f} x {c}" for c, w in zip(cols, m.coef_)) + f" {m.intercept_:+.2f}°C")
+    else:
+        print("no HKO forecast archive (run python fetch_forecasts.py) or USE_HKO_FORECAST off: our model alone")
+    levels = {n: choose_alert(t_val, p) for n, p in p_val.items()}
+    margins = {n: chance_model(t_val, p) for n, p in p_val.items()}
+    print(f"alert levels chosen on validation (lowest {MISS_COST} x missed + false alarms): "
+          + ", ".join(f"{n} {a}" for n, a in levels.items()))
+    res_val = table(t_val, p_val, levels)
+    cands = LIVE_CANDIDATES + tuple(n for n in ("combo", "hko_cal", "hko_gfs") if n in lines)
+    best = min(cands, key=lambda n: res_val[n]["mae"])
+    print(f"chosen on validation MAE among {', '.join(cands)}: {best}")
+
+    print(f"\n3) Test (reported once): refit on everything before {TEST_START}, test on {TEST_START} onwards")
+    t_test, p_test = run(df, test, params)
+    if lines:
+        I = inputs(t_test.index, p_test[core])
+        p_test["hko"] = I.hko.fillna(p_test[core])
+        p_test["hko_cal"] = apply_combine(lines["hko_cal"][0], I[["hko"]], p_test[core])
+        p_test["combo"] = apply_combine(lines["combo"][0], I[["ours", "hko"]], p_test[core])
+        if "hko_gfs" in lines:
+            p_test["gfs_cal"] = apply_combine(lines["gfs_cal"][0], I[["gfs"]], p_test[core])
+            p_test["hko_gfs"] = apply_combine(lines["hko_gfs"][0], I[["hko", "gfs"]], p_test["hko_cal"])
+        print(f"  HKO's forecast found for {I.hko.notna().sum()}, GFS's for {I.gfs.notna().sum()} of {len(I)} test days; "
+              f"days without them fall back (HKO + GFS -> HKO alone -> {core})")
+    res_test = table(t_test, p_test, levels)
+    fixed = score(t_test, p_test[best], alert_at=ALERT_AT)
+    print(f"  {best} at the old fixed level {ALERT_AT}: caught {fixed['hits']}/{fixed['hot_days']}, false alarms {fixed['false_alarms']}, "
+          f"CSI {fixed['csi']:.3f}; at the chosen {levels[best]}: caught {res_test[best]['hits']}, false alarms {res_test[best]['false_alarms']}, "
+          f"CSI {res_test[best]['csi']:.3f}")
+    t_def, p_def = run(df, test, DEFAULTS)
+    res_def = {n: score(t_def, p_def[n], res_test["persistence"]["mae"], alert_at=levels[n]) for n in DEFAULTS}
+    print("  before tuning (default settings), test MAE: " + ", ".join(f"{n} {r['mae']:.3f}" for n, r in res_def.items()))
+    spread = seed_spread(df, test, params["ann"], t_test)
+    print(f"  neural network over {ANN_SEEDS} random starts, test MAE: {min(spread):.3f} .. {max(spread):.3f} (mean {np.mean(spread):.3f})")
+    print(f"\nalert level sweep for {best} on the TEST years (for information; the level is chosen on validation):")
+    for a in sorted({31, 31.5, 32, 32.5, 33, levels[best]}):
+        r = score(t_test, p_test[best], alert_at=a)
+        print(f"  alert at {a}: recall {r['recall']:.2f}, false alarm ratio {r['false']:.2f}, "
+              f"hits {r['hits']}, false alarms {r['false_alarms']}, misses {r['misses']}")
+
+    print("\n4) Forecast: refit on all data")
+    last = df.index[-1]
+    X, base, truth = design(df, last + pd.Timedelta(days=1))
+    ok = truth.notna()
+    model = fit(make_model(core, params[core]), X[ok], (truth - base)[ok])
+    ours = float(base.iloc[-1] + model.predict(X.iloc[[-1]])[0])
+    issued, days = outlook(df.tmax, val, test) if lines else (None, [])
+    # The forecast is made from the newest day with a forecast to work from: HKO's newest bulletin (the daily
+    # observation files arrive about monthly, so it is usually weeks after our last observation), else our last day.
+    asof = max(pd.Timestamp(issued), last) if issued else last
+    target = asof + pd.Timedelta(days=1)
+    now = inputs(pd.DatetimeIndex([asof]), ours if asof == last else np.nan).iloc[0]
+    usable = [n for n in cands if (n in lines and now[lines[n][1]].notna().all()) or (n == core and asof == last)]
+    live = min(usable, key=lambda n: res_val[n]["mae"]) if usable else core  # best on validation among those with inputs today
+    latest = float(lines[live][0].predict([now[lines[live][1]].values])[0]) if live in lines else ours
+    h_now, g_now = (None if pd.isna(now.hko) else float(now.hko)), (None if pd.isna(now.gfs) else round(float(now.gfs), 1))
+    print(f"  {core}: {ours:.1f}°C for {last + pd.Timedelta(days=1):%Y-%m-%d} (observations end {last:%Y-%m-%d}); "
+          f"HKO's newest bulletin {issued}; for {target:%Y-%m-%d}: HKO {h_now}, GFS {g_now}; live ({live}): {latest:.1f}°C")
+    for r in days:
+        print(f"    outlook {r['d']} (+{r['lead']}): HKO {r['hko']:.0f}, corrected {r['p']}, chance {r['c']:.0%}, alert at {r['alert_at']}, "
+              f"test MAE {r['mae']:.2f}, caught {r['hits']}, missed {r['misses']}, false alarms {r['false_alarms']}")
+    p_hot = float(chance(latest, margins[live]))
+    hot = (t_test >= HOT).values
+    brier_clim = float(np.mean((hot.mean() - hot) ** 2))
+    c_best = chance(p_test[best], margins[best])  # the report describes the model chosen on validation
+    brier_best = float(np.mean((c_best - hot) ** 2))
+    c_test = chance(p_test[live], margins[live])  # forecast.js describes the model that made today's forecast
+    brier = float(np.mean((c_test - hot) ** 2))
+    print(f"  chance of a very hot day ({live}, margin from validation: bias {margins[live][0]:+.2f}, spread {margins[live][1]:.2f} °C): "
+          f"test Brier {brier:.3f}, skill {1 - brier / brier_clim:+.2f} vs always saying {hot.mean():.0%}")
+    rb = res_test[live]  # metrics and replay describe the model that made today's forecast
+    out = dict(asof=str(asof.date()), target=str(target.date()), pred=round(latest, 1), obs_to=str(last.date()),
+               hko_issued=issued, outlook=days,
+               alert_at=levels[live], very_hot_at=HOT, alert=latest >= levels[live], model=live, params=params[core],
+               ours=round(ours, 1) if asof == last else None, hko_forecast=h_now, gfs_forecast=g_now, core=core,
+               weights=({**{c: round(float(w), 3) for c, w in zip(lines[live][1], lines[live][0].coef_)},
+                         "intercept": round(float(lines[live][0].intercept_), 3)} if live in lines else None),
+               miss_cost=MISS_COST, chance_very_hot=round(p_hot, 2),
+               chance_brier=round(brier, 3), chance_skill=round(1 - brier / brier_clim, 3),
+               test_from=str(test.date()), test_to=str(t_test.index[-1].date()),
+               persistence_mae=round(res_test["persistence"]["mae"], 3),
+               **{k: (round(v, 3) if isinstance(v, float) else v) for k, v in rb.items() if k != "alert_at"},
+               replay=[dict(d=str((i + pd.Timedelta(days=1)).date()), p=round(float(p_test[live][i]), 1), a=round(float(t_test[i]), 1),
+                            c=round(float(c), 2), al=int(p_test[live][i] >= levels[live]))  # al from the unrounded forecast
+                       for i, c in zip(t_test.index, c_test)])
+    OUT.parent.mkdir(parents=True, exist_ok=True)
+    OUT.write_text("// Generated by pipeline.py. Do not edit by hand.\nwindow.FORECAST = " + json.dumps(out) + ";\n")
+    report.write(REPORT, report.build(t_test, p_test, best, res_test, res_def, tuning, params, spread, dict(core=core,
+        hot=HOT, n_vars=df.shape[1], chance=[round(float(c), 3) for c in c_best], brier=brier_best, brier_clim=brier_clim,
+        margin=margins[best], alert_at=levels[best], levels=levels, miss_cost=MISS_COST, test_from=out["test_from"], test_to=out["test_to"],
+        train=f"{df.index[0]:%b %Y} to {val - pd.Timedelta(days=1):%Y}", val=f"{val:%Y} to {test - pd.Timedelta(days=1):%Y}")))
+    print(f"wrote {REPORT}")
+    print(f"forecast for {out['target']}: {out['pred']}°C, chance of {HOT:.0f}°C or more {p_hot:.0%} (alert {'ON' if out['alert'] else 'off'}). model: {live}. wrote {OUT}")
 
 
 if __name__ == "__main__":
