@@ -310,14 +310,15 @@ body.single .elder{min-height:100vh}
 .ehero>*:not(#elScene){position:relative}
 .etop{max-width:64%}
 .clock{font-size:clamp(3.4rem,10vw,5.2rem);font-weight:700;line-height:.9;margin:0;font-variant-numeric:tabular-nums;letter-spacing:-.03em;text-shadow:0 2px 16px rgba(0,0,0,.15)}
-.date{margin:8px 0 0;font-size:1.05rem;text-shadow:0 1px 4px rgba(0,0,0,.3)}
+.date{margin:8px 0 0;font-size:1.15rem;text-shadow:0 1px 4px rgba(0,0,0,.3)}.date small{font-size:.8rem;opacity:.9}
 .eside{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin-top:14px}
 .glass{background:rgba(20,24,32,.26);text-shadow:0 1px 3px rgba(0,0,0,.3);backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);border:1px solid rgba(255,255,255,.3)}
 .indoor{display:flex;align-items:center;gap:10px;padding:6px 14px 6px 10px;border-radius:999px}
 .indoor .zh{font-size:.85rem;line-height:1.1}
 .indoor .t{order:-1;font-size:1.7rem;font-weight:700;line-height:1;font-variant-numeric:tabular-nums}
 .indoor .en{display:block;font-size:.7rem;opacity:.9}
-.voice{display:flex;align-items:center;gap:6px;min-height:40px;padding:6px 12px;border-radius:999px;font-size:.85rem;cursor:pointer;color:#fff}
+.voice{display:grid;place-items:center;width:46px;height:46px;padding:0;border-radius:50%;cursor:pointer;color:#fff}
+.voice svg{width:22px;height:22px}
 .voice[aria-pressed=true]{background:#fff;color:var(--ink)}
 .eday{display:flex;flex-direction:column;gap:4px;text-shadow:0 1px 6px rgba(0,0,0,.35)}
 .eday b{font-size:1.9rem;line-height:1}
@@ -325,7 +326,7 @@ body.single .elder{min-height:100vh}
 .ebody{position:relative;flex:1;margin-top:-26px;padding:22px 24px 24px;background:var(--card);border-radius:28px 28px 0 0;display:flex;flex-direction:column;gap:16px}
 .vnote{margin:0;font-size:.8rem;color:var(--mute)}
 .msg{display:grid;grid-template-columns:62px 1fr;gap:4px 16px;align-items:center;border-radius:24px;padding:16px 18px;background:var(--surface);font-size:1.15rem;line-height:1.35}
-.msg .mi{grid-row:span 3;width:62px;height:62px;border-radius:50%;display:grid;place-items:center;background:var(--card);color:var(--ink2)}
+.msg .mi{grid-row:span 2;width:62px;height:62px;border-radius:50%;display:grid;place-items:center;background:var(--card);color:var(--ink2)}
 .msg .zh{display:block;font-size:1.45rem;font-weight:700}
 .msg .zh2{display:block;font-size:1.1rem}
 .msg .en{display:block;font-size:.9rem;color:var(--ink2)}
@@ -339,7 +340,12 @@ html.dark .msg.rem{background:#13263b;color:#dbe9fb}
 .msg .mrow{grid-column:2;display:flex;gap:10px;flex-wrap:wrap;margin-top:8px}
 .msg .mbtn{min-height:54px;padding:8px 22px;border-radius:16px;border:0;background:#1f5fa8;color:#fff;font-size:1.15rem;font-weight:700;cursor:pointer}
 .msg .rep{min-height:54px;padding:8px 14px;border-radius:16px;border:2px solid currentColor;background:none;font-size:.95rem;cursor:pointer;color:inherit;display:inline-flex;align-items:center;gap:6px}
-.chipw{display:inline-block;margin-top:6px;padding:3px 10px;border-radius:999px;font-size:.85rem;font-weight:700;color:#fff}
+.chipw{display:inline-block;grid-column:2;justify-self:start;margin-top:6px;padding:3px 10px;border-radius:999px;font-size:.85rem;font-weight:700;color:#fff}
+.chipw.sos{background:var(--danger)}
+.msg .pics{grid-column:1/-1;display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:10px}
+.msg .pics span{display:grid;grid-template-columns:auto 1fr;grid-template-rows:auto auto;column-gap:8px;align-items:center;padding:8px 10px;border-radius:16px;background:var(--card);color:var(--ink)}
+.msg .pics svg{grid-row:span 2;width:36px;height:36px;color:#1f5fa8}.msg .pics span:last-child svg{color:#e0522a}
+.msg .pics b{font-size:1.2rem;line-height:1.1}.msg .pics small{font-size:.8rem;color:var(--ink2);line-height:1.1}
 .ebtn{display:flex;align-items:center;gap:18px;width:100%;border:none;cursor:pointer;text-align:left;font-weight:700;line-height:1.1}
 .ebtn .bi{flex:none;display:grid;place-items:center;border-radius:50%}
 .ebtn .zh{display:block}
@@ -1129,7 +1135,8 @@ const SAY = {
 function renderVoice() {
   const b = $("eVoice");
   b.setAttribute("aria-pressed", P.voice);
-  b.innerHTML = `<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 10v4h4l5 4V6L8 10z"/>${P.voice ? '<path d="M16.5 8.5a5 5 0 0 1 0 7M19 6a8.5 8.5 0 0 1 0 12"/>' : '<path d="m17 9 5 6M22 9l-5 6"/>'}</svg><span lang="zh-HK">${P.voice ? "聲音 開" : "聲音 關"}</span><span>${P.voice ? "Voice on" : "Voice off"}</span>`;
+  b.innerHTML = `<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 10v4h4l5 4V6L8 10z"/>${P.voice ? '<path d="M16.5 8.5a5 5 0 0 1 0 7M19 6a8.5 8.5 0 0 1 0 12"/>' : '<path d="m17 9 5 6M22 9l-5 6"/>'}</svg>`;
+  b.setAttribute("aria-label", P.voice ? "聲音 開 Voice on" : "聲音 關 Voice off"); b.title = P.voice ? "聲音 開 Voice on" : "聲音 關 Voice off";
   $("eVnote").hidden = !(P.voice && !zhVoice);
   $("eVnote").innerHTML = `<span lang="zh-HK">此裝置沒有廣東話語音。</span> This device has no Cantonese voice.`;
 }
@@ -1623,53 +1630,55 @@ const ELV = {bad: ["酷熱", "Very hot"], watch: ["炎熱", "Hot"], ok: ["舒適
 function renderElder() {
   const now = new Date(), r = S.request, f = forecast(), rk = risk(f), live = f && current(f);
   $("eClock").textContent = hm(now);
-  $("eDate").textContent = longDate(dayKey(), "zh-HK") + " · " + longDate(dayKey());
+  $("eDate").innerHTML = `<span lang="zh-HK">${now.toLocaleDateString("zh-HK", {month: "long", day: "numeric", weekday: "long"})}</span> <small>${now.toLocaleDateString("en-GB", {weekday: "short", day: "numeric", month: "short"})}</small>`;
   // sky: colour and scene follow today's (or tomorrow's) temperature; calm blue when there is no forecast
   const c = live ? (f.indoor ? f.indoor.max : f.pred) : 24.5, hs = JSON.stringify([c, live]);
   if ($("eHero").dataset.h !== hs) { $("eHero").dataset.h = hs; $("eHero").style.background = heatBg(c); $("elScene").innerHTML = scene(c, "el").replace("xMaxYMax slice", "xMaxYMax meet"); }
-  const dh = live ? `<b lang="zh-HK">${f.date === dayKey() ? "今天" : "明天"}${ELV[rk][0]}</b><span>${f.date === dayKey() ? "Today" : "Tomorrow"}: ${ELV[rk][1]} · 室外 Outdoors ${f.pred.toFixed(0)}°</span>` : "";
+  const dh = "";   // the sky is a picture only; the message card below says how hot it is
   if ($("eDay").dataset.h !== dh) { $("eDay").innerHTML = dh; $("eDay").dataset.h = dh; }
   const ein = $("eIn");
   if (f && f.indoor && f.date === dayKey()) {
     const ci = f.indoor.hours[now.getHours()];
     ein.hidden = false;
-    const h = `<span class="t">${ci.toFixed(0)}°</span><span><span class="zh" lang="zh-HK">家中現在</span><span class="en">Indoors now</span></span>`;
+    const h = `${EI.home.replace(/30/g, "20")}<span class="t">${ci.toFixed(0)}°</span><span class="zh" lang="zh-HK">家中</span>`;
     if (ein.dataset.h !== h) { ein.innerHTML = h; ein.dataset.h = h; }
   } else ein.hidden = true;
   const asking = r && r.status === "waiting", R = S.reminder;
   $("elder").classList.toggle("asking", !!asking);
   const m = $("eMsg"), rep = `<button class="rep" data-act="repeat">${ICON.spk}<span lang="zh-HK">再聽一次</span></button>`;
   const voiceRow = P.voice && zhVoice ? `<div class="mrow">${rep}</div>` : "";
-  const mk = (icon, zh, en, zh2) => `<span class="mi">${icon}</span><span class="zh" lang="zh-HK">${zh}</span>${zh2 ? `<span class="zh2" lang="zh-HK">${zh2}</span>` : ""}<span class="en">${en}</span>`;
+  const mk = (icon, zh, en) => `<span class="mi">${icon}</span><span class="zh" lang="zh-HK">${zh}</span><span class="en">${en}</span>`;
+  const pics = l => `<div class="pics">${l.map(([i, zh, en]) => `<span>${i}<b lang="zh-HK">${zh}</b><small>${en}</small></span>`).join("")}</div>`;
   let cls = "msg", h, say = "", sayKey = "", iconBg = "";
   if (asking) {
     cls += " ask"; say = SAY.ask; sayKey = "ask" + r.at;
-    h = mk(EI.bell, "家人想知道你是否安好", "Your family is checking on you", "請按綠色按鈕") + voiceRow;
+    h = mk(EI.bell, "家人想問你好嗎？", "Are you OK? Press green") + voiceRow;
   } else if (r && r.status === "help") {
     cls += " told"; say = SAY.told; sayKey = "told" + r.answeredAt + (r.ack ? "a" : "");
-    h = r.ack ? mk(EI.heart, "家人收到，正在聯絡你", "Your family is on it") + `<span class="en">${esc(r.ack.by)}</span>`
-              : mk(ICON.phone.replace(/18/g, "30"), "已通知家人", "Your family has been told. Emergency: 999", "如有緊急情況，請致電 999");
+    h = r.ack ? mk(EI.heart, "家人正在聯絡你", esc(r.ack.by) + " is on it")
+              : mk(ICON.phone.replace(/18/g, "30"), "已通知家人", "Family told") + `<span class="chipw sos">緊急 Emergency 999</span>`;
   } else if (R) {
     cls += " rem"; say = SAY[R.type]; sayKey = "rem" + R.type + R.slot + R.at;
-    h = R.type === "water" ? mk(ICON.drop, "記得喝水", "Time for a glass of water") : mk(ICON.fan, "請開風扇或冷氣", "It's hot indoors. Turn on cooling", "家中很熱");
+    h = R.type === "water" ? mk(ICON.drop, "記得喝水", "Drink water") : mk(ICON.fan, "開風扇或冷氣", "Turn on cooling");
     h += `<div class="mrow"><button class="mbtn" data-act="ack"><span lang="zh-HK">好</span> · Done</button>${P.voice && zhVoice ? rep : ""}</div>`;
   } else if (live && rk === "bad") {
     cls += " hot"; iconBg = rgb(c);
     const sp = f.indoor ? hotSpan(f.indoor.hours) : null;
-    h = mk(EI.sun, (f.date === dayKey() ? "今天" : "明天") + "非常炎熱", "Very hot. Drink water and keep cool", "多喝水，開風扇或冷氣") +
-        (sp ? `<span class="chipw" style="background:${rgb(c)};grid-column:2;justify-self:start">最熱 Hottest ${pad(sp[0])}:00–${pad(sp[1] % 24)}:00</span>` : "");
+    h = mk(EI.sun, (f.date === dayKey() ? "今天" : "明天") + "非常炎熱", f.date === dayKey() ? "Very hot today" : "Very hot tomorrow") +
+        (sp ? `<span class="chipw" style="background:${rgb(c)}">最熱 ${pad(sp[0])}:00–${pad(sp[1] % 24)}:00</span>` : "") +
+        pics([[ICON.drop, "飲水", "Water"], [ICON.fan, "開冷氣", "Cool"]]);
   } else if (!S.consent) {
-    h = mk(EI.home, "家人正在設定 Hylas", "Your family is setting up Hylas");
+    h = mk(EI.home, "家人正在設定", "Setting up");
   } else if (S.lastOk && dayKey(S.lastOk) === dayKey()) {
-    cls += " done"; h = mk(EI.heart, "今天已報平安", "You checked in today at " + hm(S.lastOk), "家人知道你安好");
-  } else { h = mk(EI.heart, "按綠色按鈕報平安", "Press green to tell your family you're OK"); }
+    cls += " done"; h = mk(EI.heart, "今天已報平安", "Checked in " + hm(S.lastOk));
+  } else { h = mk(EI.heart, "沒事就按綠色", "Press green if you're OK"); }
   m.className = cls;
   if (m.dataset.h !== h) { m.innerHTML = h; m.dataset.h = h; }
   const mi = m.querySelector(".mi"); if (mi) mi.style.background = iconBg;
   const recentOk = r && r.answeredAt && r.status === "ok" && Date.now() - r.answeredAt < 8000;
   const recentRem = S.remThanks && Date.now() - S.remThanks < 6000;
   $("eThanks").hidden = !(recentOk || recentRem);
-  $("eThanks").textContent = "謝謝！已通知家人。 Thank you, your family has been told.";
+  $("eThanks").textContent = "謝謝！ Thank you";
   if (recentOk && !sayKey) { say = SAY.thanks; sayKey = "thx" + r.answeredAt; }
   if (sayKey && sayKey !== lastSpoken) { lastSpoken = sayKey; speak(say); }
   if (say) lastSay = say;

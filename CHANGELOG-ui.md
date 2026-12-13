@@ -4,6 +4,7 @@ One entry per commit, newest first: what changed and what improved on the previo
 
 ## 2026-12-13
 
+- **Mum's screen: fewer words, bigger pictures.** Each message is now one Chinese line and one short English line (before: up to three lines plus a long English sentence); hot-day advice is two picture tiles (water, cooling), the date is shorter and the voice button is an icon.
 - **Indoor estimate on Today.** Before, the heat card showed only the outdoor forecast unless a sensor existed; now the app estimates Mum's flat hour by hour from the home details (same model as `indoor.py`, labelled "estimate"), and the warning uses it. Also fixed the hottest-hours chip for heat that lasts past midnight.
 - **"I need help" escalation, test mode.** Before, a help press alerted the family once; now the alarm repeats every minute, everyone plus the backup contact is alerted again at 3 minutes, and an emergency step is shown at 8 minutes (test only: no call is ever made). "I'm on it" stops it and tells Mum's screen.
 
