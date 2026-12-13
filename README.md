@@ -64,9 +64,9 @@ Hylas/
 ├── README.md          this file
 ├── pipeline.py        data loading, feature building, training, evaluation, export
 ├── requirements.txt   Python dependencies
-├── fetch_data.py      optional: downloads HKO station files into data/stations/, used only with USE_STATIONS = True (4.2)
+├── fetch_data.py      downloads HKO station files into data/stations/: district forecasts (7.16), hot nights (7.17), USE_STATIONS (4.2)
 ├── fetch_forecasts.py downloads HKO's past 9-day forecasts into data/forecasts/ (4.7); used by default when present
-├── fetch_gfs.py       downloads NOAA GFS forecasts of tomorrow's maximum at HKO into data/forecasts/ (4.8); used by default when present
+├── fetch_gfs.py       downloads NOAA GFS forecasts for tomorrow at HKO (maximum, sunshine, minimum) into data/forecasts/ (4.8); used by default when present
 ├── indoor.py          indoor temperature of one flat from the outdoor forecast, sun and home details; `python indoor.py` tests it on simulated homes (7.14)
 ├── index.html         demo page (see Section 12 on its location)
 └── Demo/              demo folder (capital D; see Section 12)
@@ -86,8 +86,8 @@ Created locally and **not** committed (listed in `.gitignore`):
 ```
 data/
 ├── raw/               HKO daily CSV files (copy them from the DATA-1.0--initial branch, see Quick start)
-├── stations/          optional HKO station temperature files, from `python fetch_data.py` (4.2)
-└── forecasts/         HKO's past forecasts, from `python fetch_forecasts.py` (4.7)
+├── stations/          HKO station temperature files, from `python fetch_data.py` (4.2, 7.16, 7.17)
+└── forecasts/         HKO's past forecasts and NOAA GFS forecasts, from `python fetch_forecasts.py` (4.7) and `python fetch_gfs.py` (4.8)
 ```
 
 ---
@@ -111,11 +111,11 @@ data/
    ```
    python fetch_forecasts.py
    ```
-   and NOAA's GFS forecasts (about 25 minutes the first time, seconds after that; without it the pipeline uses HKO's forecast alone, 7.13):
+   and NOAA's GFS forecasts (about 30 minutes the first time, seconds after that; without it the pipeline uses HKO's forecast alone, 7.13):
    ```
    python fetch_gfs.py
    ```
-   Only if you set `USE_STATIONS = True` in `pipeline.py` (off by default, see 7.10), also download the station files:
+   and HKO's station temperature files (about 2 minutes; rerun about monthly). Without them the pipeline still runs, without district forecasts (7.16) and hot nights (7.17):
    ```
    python fetch_data.py
    ```
@@ -180,7 +180,7 @@ From other stations, downloaded by `fetch_data.py` into `data/stations/` (HKO Op
 | Daily maximum and minimum (`tmax_TKL`, `tmin_TKL`) | `CLMMAXT_TKL.csv`, `CLMMINT_TKL.csv` | Ta Kwu Ling (inland, north) | 1988-06 | Today's difference from HKO headquarters (`dtmax_TKL`, `dtmin_TKL`) |
 | Daily maximum and minimum (`tmax_WGL`, `tmin_WGL`) | `CLMMAXT_WGL.csv`, `CLMMINT_WGL.csv` | Waglan Island (sea, south-east) | 1989-09 | Today's difference from HKO headquarters (`dtmax_WGL`, `dtmin_WGL`) |
 
-`STATIONS` in `pipeline.py` lists the stations. `fetch_data.py` also downloads 5 more stations (Sha Tin, Lau Fau Shan, Sai Kung, Tseung Kwan O, Cheung Chau) that the pipeline does not use. Any minimum temperature file in `data/raw/` is replaced by the one in `data/stations/`, so `tmin` has one source. No daily mean temperature file yet; the code would pick one up as `tmean`.
+`STATIONS` in `pipeline.py` lists the stations used as inputs. `fetch_data.py` also downloads 5 more stations' maximum and minimum (Sha Tin, Lau Fau Shan, Wong Chuk Hang, Tseung Kwan O, Cheung Chau) and the daily maximum of every district station (7.16); the HKO minimum is also the truth for hot nights (7.17). These are not model inputs. Any minimum temperature file in `data/raw/` is replaced by the one in `data/stations/`, so `tmin` has one source. No daily mean temperature file yet; the code would pick one up as `tmean`.
 
 ### 4.3 Files deliberately ignored
 
@@ -216,7 +216,16 @@ Downloaded on 3 December 2026: 2,725 issue days from 2018-12-07, 24,525 rows. 20
 
 ### 4.8 NOAA GFS forecasts (archive)
 
-`python fetch_gfs.py` downloads, for each day from 2021-01-01, the US weather service's global model (GFS, 0.25°) forecast of tomorrow's maximum at HKO headquarters, from NOAA's open archive on AWS (`noaa-gfs-bdp-pds`, public domain, no key). It reads the 00 UTC run (08:00 HKT, published around 12:00 HKT, before HKO's 16:30 bulletin) and the 2 m maximum temperature over 08:00 to 20:00 HKT the next day, fetching only those two fields and interpolating between the 4 surrounding grid points. Output: `data/forecasts/GFS_DAY1_TMAX.csv` (`issue_date`, `forecast_date`, `gfs_tmax`), not committed. About 25 minutes the first time; reruns add new days only. `pipeline.py` reads it when the file exists and `USE_GFS = True` (the default) and combines it with HKO's forecast (7.13). One day (2022-11-30) has a damaged file in the archive and is skipped; on such days the pipeline falls back to HKO alone.
+`python fetch_gfs.py` downloads, for each day from 2021-01-01, the US weather service's global model (GFS, 0.25°) forecast for tomorrow at HKO headquarters, from NOAA's open archive on AWS (`noaa-gfs-bdp-pds`, public domain, no key). It reads the 00 UTC run (08:00 HKT, published around 12:00 HKT, before HKO's 16:30 bulletin), fetches only the fields below (byte ranges from the `.idx` inventory) and interpolates between the 4 surrounding grid points:
+
+| Column | GFS field | Hours (HKT, tomorrow) | Used for |
+|---|---|---|---|
+| `gfs_tmax` | 2 m maximum temperature, °C | 08:00 to 20:00 | Tomorrow's maximum (7.13) |
+| `gfs_sun` | Downward solar radiation at the surface (sunshine reaching the ground), mean of two 6-hour averages, W/m² | 08:00 to 20:00 | Tomorrow's maximum (7.15) |
+| `gfs_tmin` | 2 m minimum temperature, °C | 02:00 to 14:00 | Tonight's minimum, hot nights (7.17) |
+
+Output: `data/forecasts/GFS_DAY1.csv` (`issue_date`, `forecast_date`, `gfs_tmax`, `gfs_sun`, `gfs_tmin`), not committed. About 30 minutes the first time; reruns add new days only. `pipeline.py` reads it when the file exists and `USE_GFS = True` (the default). Files from the older version of the script (`GFS_DAY1_TMAX.csv`, maximum only) are still read for the maximum if the new file is missing, so the pipeline then runs as before, without sunshine. One day (2022-11-30) has a damaged file in the archive and is skipped; on such days the pipeline falls back to HKO alone.
+
 ---
 
 ## 5. Pipeline, step by step
@@ -226,9 +235,9 @@ Functions in `pipeline.py`, in the order `main()` uses them:
 1. **Load** (`load`, `read_csv`). Read every CSV in `data/raw/`, map it to a variable, merge files for the same variable (later file wins on duplicate dates), join on date, and start the table at the latest variable start date (1992-07-01, set by wind speed).
 2. **Design** (`design`, `climatology`, `features`). Seasonal average from the fitting period only, target = next-day maximum minus seasonal average, features as in [Section 6](#6-target-and-features).
 3. **Tune** (`tune`). Grid search over `GRID` for each model: fit on 1992-07 to 2020, score MAE on 2021 to 2023 (validation). The best setting per model is kept.
-4. **Select** (`run`, `table`, `hko_forecast`, `gfs_forecast`, `combine`). Score the tuned models and persistence on the validation years. The best of our models (`core`, lowest validation MAE) and the published forecasts are then combined by straight lines (`hko_cal`: HKO alone, corrected; `combo`: ours + HKO, 7.11; `hko_gfs`: HKO + GFS, 7.13): weights fitted on the validation years, scored with each validation year predicted from weights fitted on the other two. The lowest validation MAE among `LIVE_CANDIDATES` and these lines wins, then each model's alert level and chance margin are chosen on the same years (Section 8). Our models' validation scores are slightly optimistic because tuning used the same years.
-5. **Test** (`run`, `apply_combine`, `table`). Refit on 1992-07 to 2023, apply the lines from step 4 (a day missing an input falls back: HKO + GFS → HKO alone → our network), and score everything on 2024-01-01 to the end of the data. Reported once; nothing is chosen on these numbers. Also prints the untuned (`DEFAULTS`) test error for comparison, and a sweep of alert thresholds on the test years, for information only.
-6. **Forecast.** The forecast is made from the newest day with something to work from (`asof`): HKO's newest bulletin, usually weeks after our last observation because the daily observation files arrive about once a month, otherwise our last observation. Refit our best model on all data. Among the candidates whose inputs exist for that day (our network only if our observations reach it), the one with the lowest validation MAE makes the forecast for the next day, with its own alert level and chance margin. Now that is HKO + GFS; without GFS that day, HKO alone, corrected; without HKO, our network. The 9-day outlook (`outlook`, 7.12) is written as well.
+4. **Select** (`run`, `table`, `hko_forecast`, `gfs_forecast`, `combine`). Score the tuned models and persistence on the validation years. The best of our models (`core`, lowest validation MAE) and the published forecasts are then combined by straight lines (`hko_cal`: HKO alone, corrected; `combo`: ours + HKO, 7.11; `hko_gfs`: HKO + GFS, 7.13; `hko_gfs_sun`: HKO + GFS + GFS sunshine, 7.15): weights fitted on the validation years, scored with each validation year predicted from weights fitted on the other two. The lowest validation MAE among `LIVE_CANDIDATES` and these lines wins, then each model's alert level and chance margin are chosen on the same years (Section 8). Our models' validation scores are slightly optimistic because tuning used the same years.
+5. **Test** (`run`, `apply_combine`, `table`). Refit on 1992-07 to 2023, apply the lines from step 4 (a day missing an input falls back: HKO + GFS + sunshine → HKO + GFS → HKO alone → our network), and score everything on 2024-01-01 to the end of the data. Reported once; nothing is chosen on these numbers. Also prints the untuned (`DEFAULTS`) test error for comparison, and a sweep of alert thresholds on the test years, for information only.
+6. **Forecast.** The forecast is made from the newest day with something to work from (`asof`): HKO's newest bulletin, usually weeks after our last observation because the daily observation files arrive about once a month, otherwise our last observation. Refit our best model on all data. Among the candidates whose inputs exist for that day (our network only if our observations reach it), the one with the lowest validation MAE makes the forecast for the next day, with its own alert level and chance margin. Now that is HKO + GFS + sunshine; without GFS that day, HKO alone, corrected; without HKO, our network. Also written: the 9-day outlook (`outlook`, 7.12), tonight's minimum and hot-night alert (`hot_nights`, 7.17), and tomorrow's maximum and alert for 33 districts (`districts`, 7.16).
 7. **Export.** Write `demo/forecast.js` and `reports/model_report.html` (`report.py`).
 
 ---
@@ -278,10 +287,11 @@ All features use only data available at the end of day $t$. Do not add anything 
 | HKO, corrected (`hko_cal`) | `a × HKO + c`, fitted on the validation years (7.12) | Live candidate; used when GFS is missing for the day |
 | GFS, corrected (`gfs_cal`) | `a × GFS + c`, fitted on the validation years (4.8) | Reported for comparison |
 | Ours + HKO (`combo`) | `a × ours + b × HKO + c`, a straight line fitted on the validation years (7.11) | Live candidate when the forecast archive exists |
-| HKO + GFS (`hko_gfs`) | `a × HKO + b × GFS + c`, fitted on the validation years (7.13) | Live candidate when both archives exist; **live now** |
+| HKO + GFS (`hko_gfs`) | `a × HKO + b × GFS + c`, fitted on the validation years (7.13) | Live candidate when both archives exist; used when GFS sunshine is missing |
+| HKO + GFS + sunshine (`hko_gfs_sun`) | `a × HKO + b × GFS + c × GFS sunshine + d`, fitted on the validation years (7.15) | Live candidate when `USE_GFS_SUN = True` (default); **live now** |
 | Random forest (`rf`) | scikit-learn `RandomForestRegressor`: many deep trees, each grown on a bootstrap resample of training days, averaged | Off by default (`INCLUDE_RF = False`): weakest and slowest (7.8) |
 
-`LIVE_CANDIDATES` lists our models that may be chosen for the live forecast; the one with the lowest validation MAE is `core`; `hko_cal`, `combo` and `hko_gfs` are added as further candidates when the forecast archives exist. The lowest validation MAE wins, among the candidates whose inputs exist for the day being forecast.
+`LIVE_CANDIDATES` lists our models that may be chosen for the live forecast; the one with the lowest validation MAE is `core`; `hko_cal`, `combo`, `hko_gfs` and `hko_gfs_sun` are added as further candidates when the forecast archives exist. The lowest validation MAE wins, among the candidates whose inputs exist for the day being forecast.
 
 Early stopping is off on purpose for boosting and the network: with more than 10,000 rows scikit-learn turns it on by default and holds out a *random* 10% of training days, which mixes time. The number of trees (boosting) and training epochs (network) are tuned instead.
 
@@ -322,7 +332,7 @@ Also printed: MAE restricted to May to October (`mae_may_oct`), when alerts matt
 
 ### 7.4 Current results
 
-Data to 2026-10-31, test period 2024-01-01 to 2026-10-30 (1,034 days, 142 very hot days), with the warming trend and 10 variables. Validation MAE: HKO + GFS 0.904, ours + HKO 0.940 (each year predicted from weights fitted on the other two), HKO alone corrected 0.948, as published 0.953, GFS alone corrected 1.140, network 5 starts averaged 1.292, blend 1.294, single network 1.302, boosting 1.330, Ridge 1.379 °C. Our best model alone is the averaged network (it beat the blend by only 0.002 °C, a tie); the live forecast is HKO + GFS (7.13), which does not use it; our network adds nothing measurable once both are in (weight 0.05).
+Data to 2026-10-31, test period 2024-01-01 to 2026-10-30 (1,034 days, 142 very hot days), with the warming trend and 10 variables. Validation MAE: HKO + GFS + sunshine 0.870, HKO + GFS 0.904, ours + HKO 0.940 (each year predicted from weights fitted on the other two), HKO alone corrected 0.948, as published 0.953, GFS alone corrected 1.140, network 5 starts averaged 1.292, blend 1.294, single network 1.302, boosting 1.330, Ridge 1.379 °C. Our best model alone is the averaged network (it beat the blend by only 0.002 °C, a tie); the live forecast is HKO + GFS + sunshine (7.15), which does not use it; our network adds nothing measurable once both are in (weight 0.05).
 
 | Test | Alert level °C | MAE °C | RMSE °C | Skill vs persistence | MAE May–Oct | Hit rate | False alarm ratio | CSI | Hits / false alarms / misses |
 |---|---|---|---|---|---|---|---|---|---|
@@ -336,7 +346,8 @@ Data to 2026-10-31, test period 2024-01-01 to 2026-10-30 (1,034 days, 142 very h
 | HKO's own forecast | 31.1 | 0.93 | 1.18 | 0.42 | 0.90 | 0.94 | 0.50 | 0.48 | 134 / 135 / 8 |
 | HKO, corrected | 31.1 | 0.91 | 1.16 | 0.43 | 0.90 | 0.94 | 0.50 | 0.48 | 134 / 135 / 8 |
 | Ours + HKO | 32.0 | 0.91 | 1.15 | 0.44 | 0.89 | 0.91 | 0.45 | 0.52 | 129 / 106 / 13 |
-| **HKO + GFS (live)** | 31.9 | 0.88 | 1.12 | 0.45 | 0.87 | 0.92 | 0.44 | 0.54 | 131 / 102 / 11 |
+| HKO + GFS | 31.9 | 0.88 | 1.12 | 0.45 | 0.87 | 0.92 | 0.44 | 0.54 | 131 / 102 / 11 |
+| **HKO + GFS + sunshine (live)** | 31.9 | 0.86 | 1.10 | 0.46 | 0.85 | 0.92 | 0.42 | 0.55 | 130 / 94 / 12 |
 
 Alert metrics are at each model's alert level, chosen on the validation years (Section 8). HKO's forecast is missing for 7 of the 1,034 test days; on those days the HKO rows use our network. Alert levels are from the miss-cost rule (Section 8), so they differ from the 85% rule used before December 2026. See 7.9 for how each change moved these numbers.
 
@@ -388,12 +399,15 @@ Each change is chosen on the validation years (2021 to 2023); test numbers are r
 | 9. Combined with HKO's own forecast (7.11) | Ours + HKO forecast | 0.940 | 0.905 | 32.0, 129 of 142, 106 |
 | 10. Daily forecast from HKO's newest bulletin (7.12) | HKO, corrected (when our observations are behind) | 0.948 | 0.914 | 32.0, 134 of 142, 135 |
 | 11. NOAA GFS forecast added to HKO's (7.13), alert level by miss cost (MISS_COST = 3, Section 8) | HKO + GFS | 0.904 | 0.884 | 31.9, 131 of 142, 102 |
+| 12. GFS forecast sunshine added (7.15) | HKO + GFS + sunshine | 0.870 | 0.859 | 31.9, 130 of 142, 94 |
 
-Overall since November: test MAE 1.424 → 0.884 °C (−38%); very hot days caught 100 → 131 of 142, with false alarms 59 → 102.
+Overall since November: test MAE 1.424 → 0.859 °C (−40%); very hot days caught 100 → 130 of 142, with false alarms 59 → 94.
+
+New outputs in December 2026, outside this table because they forecast other things: district forecasts (7.16) and hot nights (7.17).
 
 ### 7.10 Other inputs tried (December 2026)
 
-**Other HKO stations.** `fetch_data.py` downloads daily maximum and minimum temperature for 7 stations with records from 1992 or earlier (Ta Kwu Ling, Sha Tin, Lau Fau Shan, Waglan Island, Sai Kung, Tseung Kwan O, Cheung Chau) plus the HKO headquarters minimum, from HKO's Open Data API. Missing days since 1992 are 0.4% to 3.4% per station. Tested on the validation years with the averaged network (fit before 2021, score 2021 to 2023):
+**Other HKO stations.** `fetch_data.py` downloads daily maximum and minimum temperature for 7 stations with records from 1992 or earlier (Ta Kwu Ling, Sha Tin, Lau Fau Shan, Waglan Island, Wong Chuk Hang, Tseung Kwan O, Cheung Chau) plus the HKO headquarters minimum, from HKO's Open Data API. Missing days since 1992 are 0.4% to 3.4% per station. Tested on the validation years with the averaged network (fit before 2021, score 2021 to 2023):
 
 | Version | Inputs | Validation MAE °C | False alarms at 85% caught |
 |---|---|---|---|
@@ -530,15 +544,98 @@ What this shows, and what it does not:
 1. Put sensors in a few homes (ideally different floors and window sides) as early as possible in the hot season, and refit `PRIOR` and `FLOOR_SUN` from them.
 2. Then let `pipeline.py` write the hourly outdoor curve and sun on each wall into `forecast.js`, so the app can compute each home's indoor forecast from its saved home details. The app already shows `indoor.hours` (README Part B, B.4).
 
+### 7.15 GFS sunshine (December 2026)
+
+GFS also forecasts how much sunshine reaches the ground (downward solar radiation, 4.8). A sunny day heats up more than a cloudy one at the same forecast maximum, and HKO's whole-degree forecast does not carry that detail. `hko_gfs_sun = a × HKO + b × GFS + c × sunshine + d`, fitted on 2021 to 2023 like the other lines; four numbers fitted on about 1,100 days. Weights now: 0.65 × HKO + 0.34 × GFS + 0.0019 × sunshine (W/m²) + 0.23 °C: a sunny summer day (about 600 W/m²) gets about 0.9 °C more than an overcast one (about 150 W/m²) with the same HKO and GFS maxima.
+
+| Test 2024 to 2026 (1,034 days, 142 very hot) | Validation MAE °C | Test MAE °C | Within 1 °C | Very hot days: bias °C | Alert level, caught, missed, false alarms | 3 × missed + false alarms |
+|---|---|---|---|---|---|---|
+| HKO + GFS (live before) | 0.904 | 0.884 | 66% | −0.67 | 31.9, 131, 11, 102 | 135 |
+| **HKO + GFS + sunshine (live)** | **0.870** | **0.859** | 69% | −0.62 | 31.9, 130, 12, 94 | **130** |
+
+Better in every year: validation 2021 0.878 → 0.845, 2022 0.920 → 0.874, 2023 0.913 → 0.891; test 2024 0.887 → 0.871, 2025 0.917 → 0.884, 2026 0.838 → 0.813 °C. Test gain 0.025 °C, 95% interval 0.001 to 0.051 (paired block bootstrap, 30-day blocks). Refitted on 2021 to 2024 and tested on 2025 to 2026 the gain holds (0.883 → 0.854). Per year (caught / missed / false alarms): 2024 50 / 2 / 31, 2025 48 / 5 / 32, 2026 to October 32 / 5 / 31. Chance of a very hot day: Brier 0.052, skill +0.56 (was 0.053, +0.55). Switch it off with `USE_GFS_SUN = False`, which gives exactly the previous results. The indoor model (7.14) uses the month's average sunshine because tomorrow's was not forecast; `gfs_sun` could now replace it.
+
+Other GFS fields tested the same way and not adopted: cloud cover (validation 0.884, test 0.878; adds nothing once sunshine is in), humidity at 14:00 (0.899, 0.885), minimum temperature (0.899, 0.885), and cloud + sunshine + humidity together (0.868, 0.855, but 4 more missed very hot days at its level: no better than sunshine alone).
+
+### 7.16 District forecasts (December 2026)
+
+An older person in Sheung Shui and one in Stanley do not get the same day. HKO headquarters is one urban station; on the test years the 33 district stations below had between 0 (The Peak) and 305 (Sheung Shui) very hot days each, against 142 at headquarters. `districts` gives each station its own straight line from the live headquarters forecast to that station's maximum (`a × forecast + b`, fitted on 2021 to 2023), and one alert level for all districts, chosen by the same miss-cost rule on all stations' validation days together (32.3 °C at the station now). One level is used because a station alone has too few very hot days to set its own reliably: per-station levels were tried and missed more (797 against 766 on test, with a few coastal stations far worse).
+
+Stations: the HKO automatic weather stations with daily maximum records in both periods, except mountain tops (Tai Mo Shan, Tate's Cairn, Ngong Ping) and Waglan Island, where nobody lives. Codes, names and coordinates are in `DISTRICTS` in `pipeline.py`; `fetch_data.py` downloads their files. Data from 2021, or from when the station opened (Tai Po: April 2022).
+
+Test 2024 to 2026, summed over the 33 stations ("very hot" = 33 °C or more at that station):
+
+| | Average error °C | Station very hot days caught | Missed | False alarms | 3 × missed + false alarms |
+|---|---|---|---|---|---|
+| Headquarters forecast and alert for everyone (before) | 1.33 | 4,075 of 4,743 | 668 | 3,203 | 5,207 |
+| **District lines, one level (now)** | **1.12** | 3,977 | 766 | 1,921 | **4,219** |
+
+False alarms fall by 40%; misses rise by 15%, and they move: hot inland districts now miss far fewer (Sheung Shui 92 → 23, Yuen Long 77 → 21, Ta Kwu Ling 46 → 17, Tin Shui Wai 35 → 11, Shek Kong 32 → 11, airport 38 → 16), cooler coastal ones miss more because the headquarters alert used to fire for them on most warm days (Wong Chuk Hang 9 → 49, Stanley 11 → 43, Cheung Chau 9 → 31, Kai Tak 6 → 27). Part of the coastal increase is that 2024 to 2026 were hotter there relative to headquarters than 2021 to 2023 (Wong Chuk Hang: 50 very hot days in validation, 104 in test), which a line fitted on 2021 to 2023 cannot know. The per-district numbers are in the visual report.
+
+Also tested (scratch scripts, not in the pipeline):
+- **Location attributes for places without a station.** Elevation, distance to the sea and the share of sea within 3 and 10 km, from the Copernicus GLO-30 elevation model (30 m, open), plus latitude and longitude. One model for all stations, each station predicted by a model that never saw it: average error 1.19 °C, between the headquarters forecast as it is (1.35) and the station's own line (1.14). So location explains about three quarters of the district difference; a client near a station should use that station.
+- **Today's difference between the station and headquarters** as a second input: 1.07 °C (best), but the daily station files arrive about monthly. It would need HKO's live "maximum since midnight" feed (`latest_since_midnight_maxmin.csv` on data.weather.gov.hk) read after 16:00 each day. Not adopted yet: worth adding once the pipeline runs on a schedule.
+- **Boosting on the attributes**: 1.26 °C, worse than the straight line.
+
+### 7.17 Hot nights (December 2026)
+
+A hot night is a minimum of 28 °C or more at HKO headquarters (HKO's definition). Nights without relief matter for older people as much as hot days. `hot_nights` forecasts tonight's minimum (the minimum of the next day, which normally falls around dawn) from straight lines through HKO's forecast minimum and GFS's (`gfs_tmin`, 4.8), fitted on 2021 to 2023, with the alert level by the same miss-cost rule (searched over 25 to 30 °C). Truth is HKO's daily minimum (`CLMMINT_HKO_.csv` from `fetch_data.py`).
+
+| Test 2024 to 2026 (144 hot nights) | Validation MAE °C | Test MAE °C | Alert level | Caught | Missed | False alarms |
+|---|---|---|---|---|---|---|
+| Today's minimum again (persistence) | 1.039 | 1.087 | 27.0 | 119 | 25 | 107 |
+| HKO's forecast minimum, corrected | 0.640 | 0.672 | 27.2 | 104 | 40 | 59 |
+| **HKO + GFS minimum (live)** | **0.600** | **0.642** | 27.6 | 105 | 39 | 55 |
+
+Weights now: 0.69 × HKO + 0.31 × GFS + 0.14 °C. Without GFS for the day it falls back to HKO alone. Adding today's minimum or HKO's forecast maximum helped by under 0.01 °C (not adopted: today's minimum is usually weeks behind). Hot nights are harder to catch than hot days: 39 of 144 are missed at the cost-chosen level; with the same forecasts, 27.2 °C catches 125 with 98 false alarms and 27.0 °C catches 138 with 133 (test, for information; the level is chosen on validation). The app does not show hot nights yet (Part B).
+
+### 7.18 Other ideas tested, not adopted (December 2026)
+
+All on the live line, fitted on 2021 to 2023, tested on 2024 to 2026. None beat the change it was compared with on validation by enough to matter, or it traded misses for false alarms rather than reducing both.
+
+| Idea | Validation MAE °C | Test MAE °C | Verdict |
+|---|---|---|---|
+| HKO's forecast humidity range | 0.901 (from 0.904) | 0.879 | Within noise |
+| Words in HKO's forecast ("sunny", "showers", "thunderstorms", "very hot"...) | 0.885 to 0.890 | 0.873 to 0.875 | Small; sunshine (7.15) does the same job better |
+| Correcting by HKO's own errors over the last 3 or 7 days | 0.900 to 0.904 | 0.876 to 0.879 | Within noise; needs today's observation |
+| Our network added to HKO + GFS | 0.904 | 0.880 | No gain on validation |
+| Refitting the line on more recent years (2021 to 2024, or 2022 to 2024; tested on 2025 to 2026) | | 0.882 to 0.883 (now 0.882) | Same: the line is stable |
+| Chance of a very hot day by logistic or isotonic calibration instead of the normal curve | | Brier 0.052 to 0.053 (now 0.053) | Within noise |
+| Alerting directly on the chance (yes/no classifier) | | caught 125 to 130, false alarms 76 to 94 | Same trade-off curve as the temperature level |
+
+Conclusion: with these sources the headquarters forecast is close to its limit (about 0.86 °C average error). The remaining gains are in forecasting the right thing: the district (7.16), the night (7.17) and, most of all, the inside of the home (7.19).
+
+### 7.19 Indoor temperature: first test on open data (December 2026)
+
+No open dataset of indoor temperatures in Hong Kong homes was found (web search covering university data repositories, Hugging Face and GitHub; Hong Kong studies of subdivided units describe measurements but do not publish them). The closest open one is from the University of Bath: living-room and bedroom temperatures every 90 minutes in 43 homes of people aged 65 or more, Bath, UK, summers 2017 and 2018, with outdoor temperature (CC BY 4.0, [doi:10.15125/BATH-00562](https://doi.org/10.15125/BATH-00562)). Used only to learn what an indoor model needs, not for Hong Kong numbers: UK homes have no air conditioning and much milder summers. Unlike 7.14 these are real homes, but the data has no home details (floor, window side), so it cannot test those.
+
+Task: tomorrow's indoor maximum per room. Fit on summer 2017, test on summer 2018 (2,209 room-days, after each home's first week). Pooled models are scored on homes they never saw.
+
+| Method | Test MAE °C | Indoor 27 °C or more: caught of 301, false alarms |
+|---|---|---|
+| Outdoor forecast only (no sensor) | 1.94 | 79, 111 |
+| Tomorrow = today indoors | 0.79 | 252, 192 |
+| **Today indoors + outdoor forecast, one model for all homes** | **0.77** | 239, 125 |
+| Same + each home's offset from its first week | 0.81 | 241, 134 |
+| Each home's own line, fitted on its previous summer | 0.85 | 227, 127 |
+
+(Alert levels here were set on the test summer, the same way for every method, so compare the rows with each other only.)
+
+What it shows:
+- **The indoor reading is what matters.** Without a sensor, the outdoor forecast explains little of indoor heat (error 1.9 °C; most indoor hot days missed). With today's reading, a simple model shared by all homes reaches 0.8 °C, even in a home it has never seen.
+- **Homes differ a lot.** Indoor maximum rises 0.18 to 0.61 °C per 1 °C of outdoor maximum (10th to 90th percentile across rooms), and sits 0.6 to 4.2 °C above the outdoor maximum. A home profile helps explain that spread, but a sensor measures it.
+- **A model per home does not pay off yet.** One summer per home is too little; the shared model was better. Pool homes and add home attributes as inputs.
+
 ---
 
 ## 8. Alert logic
 
-**Thresholds in use now (pipeline run of 4 December 2026).** The alert for tomorrow is on when the predicted maximum is at or above the live model's alert level (`alert = pred >= alert_at` in `forecast.js`):
+**Thresholds in use now (pipeline run of 13 December 2026).** The alert for tomorrow is on when the predicted maximum is at or above the live model's alert level (`alert = pred >= alert_at` in `forecast.js`):
 
 | Live model (whichever has inputs for the day, in this order) | Alert when predicted maximum is |
 |---|---|
-| HKO + GFS (`hko_gfs`, normal case) | **31.9 °C or more** |
+| HKO + GFS + sunshine (`hko_gfs_sun`, normal case) | **31.9 °C or more** |
+| HKO + GFS (`hko_gfs`, if GFS sunshine is missing) | 31.9 °C or more |
 | HKO alone, corrected (`hko_cal`, if GFS is missing) | 31.1 °C or more |
 | Our network alone (`ann5`, if HKO is missing) | 31.7 °C or more |
 
@@ -546,6 +643,8 @@ What this shows, and what it does not:
 - The alert level sits below 33 °C on purpose: forecasts of hot days run low, and a miss counts as 3 false alarms (`MISS_COST`).
 - The levels are recomputed on every pipeline run from the 2021 to 2023 validation years, so they can move by 0.1 °C or so when the data changes. `alert_at` in `forecast.js` is always the one in force.
 - The 9-day outlook has its own level per day ahead (31.1 to 31.3 °C, and 30.4 °C for 7 and 8 days ahead; 7.12). Days 4 to 9 are a heads-up, not an alarm.
+- District alerts (7.16): one level for all districts, **32.3 °C** predicted at the district station (very hot there = 33 °C or more at that station).
+- Hot-night alert (7.17): tonight's predicted minimum **27.6 °C or more** (hot night = minimum of 28 °C or more at HKO headquarters).
 - The family app (Part B) shows "bad" (alert) at `pred >= alert_at` and "watch" from 2 °C below it (29.9 °C now). The watch band is a display choice, not tested like the alert.
 
 | Constant | Value | Meaning |
@@ -554,14 +653,16 @@ What this shows, and what it does not:
 | `MISS_COST` | 3 | A missed very hot day counts as this many false alarms when choosing the alert level |
 | `ALERT_RANGE` | 30 to 34°C | Levels searched, in 0.1°C steps |
 | `ALERT_AT` | 32°C | The previous fixed level. No longer used for the alert; printed for comparison |
+| `HOT_NIGHT` | 28°C | Hot night: HKO's definition (minimum temperature of 28°C or above) |
+| `NIGHT_RANGE` | 25 to 30°C | Hot-night alert levels searched |
 
 The alert level is **chosen on the validation years** (2021 to 2023), separately for each model (`choose_alert`): the level with the lowest `MISS_COST` × missed very hot days + false alarms there (ties: the lower level). Both errors hurt the service: a missed hot day can put an older person at risk, and false alarms make families stop responding. A miss counts more. Until December 2026 the rule was "the highest level that still catches 85% of very hot days"; with HKO + GFS that rule would set 32.2 °C and miss 21 test days, against 11 now. `MISS_COST = 3` was set before testing, from the trade-off at the time (a miss worth 3 to 4 false alarms gave the levels then in use); 3 and 4 give the same level for HKO + GFS.
 
-Chosen now: HKO + GFS 31.9°C (live), ours + HKO 32.0, HKO alone 31.1, GFS alone 31.6, averaged network 31.7, blend 31.7, boosting 31.6, single network 31.9, Ridge 31.6, persistence 31.6. On the test years HKO + GFS at 31.9°C catches 131 of 142 very hot days (92%) with 102 false alarms (44% of alerts).
+Chosen now: HKO + GFS + sunshine 31.9°C (live), HKO + GFS 31.9, ours + HKO 32.0, HKO alone 31.1, GFS alone 31.6, averaged network 31.7, blend 31.7, boosting 31.6, single network 31.9, Ridge 31.6, persistence 31.6. On the test years HKO + GFS + sunshine at 31.9°C catches 130 of 142 very hot days (92%) with 94 false alarms (42% of alerts).
 
 ### 8.2 Why there are so many false alarms (December 2026)
 
-Live model (HKO + GFS) on the test years 2024 to 2026, alert at 31.9 °C: 131 very hot days caught, 11 missed, 102 false alarms.
+Analysis done with the live model of early December 2026 (HKO + GFS) on the test years 2024 to 2026, alert at 31.9 °C: 131 very hot days caught, 11 missed, 102 false alarms. With sunshine added (7.15) it is 130, 12 and 94; the reasons below are unchanged.
 
 - **Most false alarms are near misses.** Actual maximum at HKO on the 102 days: 59 reached 32 to 33 °C, 30 reached 31 to 32 °C, 13 stayed below 31 °C.
 - **A sharp line with about 1 °C of uncertainty.** Typical error is about ±1.1 °C, and in summer many days are between 31 and 34 °C. A forecast of 32 °C is about a 1 in 5 chance of 33 °C, so catching most very hot days means alerting on many days that end at 32.x °C. The forecasts are not biased for a given forecast value (−0.15 to +0.19 °C). Very hot days come out about 0.6 to 0.8 °C low because the hottest days are the hardest to see coming, which is why the alert level sits below 33 °C.
@@ -571,27 +672,27 @@ Live model (HKO + GFS) on the test years 2024 to 2026, alert at 31.9 °C: 131 ve
 - **Many were very hot where people live.** On 86 of the 97 false-alarm days with station data, at least one other HKO station reached 33 °C (Ta Kwu Ling on 70, Lau Fau Shan 65, Sha Tin 40), against 78 of the 790 days with no alert. The count of false alarms depends on judging everything at one urban station.
 
 What would reduce them, in order of effect:
-1. Score and alert per client district (nearest station) and per heat episode, not per day at HKO headquarters.
+1. Score and alert per client district (nearest station) and per heat episode, not per day at HKO headquarters. District alerts are now in `forecast.js` (7.16): 40% fewer false alarms at the stations.
 2. Two levels: a "watch" from the chance of a very hot day, and an "alert" only when it is high.
 3. Indoor sensor readings, which is what matters for the person (roadmap 6).
 4. More forecast accuracy (ECMWF, 7.13); this helps least.
 
 ### 8.1 Chance of a very hot day
 
-Alongside the yes/no alert, the pipeline gives a chance that tomorrow reaches 33°C (`chance`, `chance_model`). On the validation years the live model's errors (actual minus predicted) have a bias of 0.00°C and a spread (standard deviation) of 1.13°C (each year predicted from weights fitted on the other two). Treating tomorrow's error as normal with that bias and spread gives the chance: a forecast of 31.0°C is about a 4% chance, 32.0°C about 19%, 33.0°C about 50%. (Our network alone: bias +0.15, spread 1.65°C.)
+Alongside the yes/no alert, the pipeline gives a chance that tomorrow reaches 33°C (`chance`, `chance_model`). On the validation years the live model's errors (actual minus predicted) have a bias of 0.00°C and a spread (standard deviation) of 1.11°C (each year predicted from weights fitted on the other two). Treating tomorrow's error as normal with that bias and spread gives the chance: a forecast of 31.0°C is about a 4% chance, 32.0°C about 18%, 33.0°C about 50%. (Our network alone: bias +0.15, spread 1.65°C.)
 
 On the test years the stated chances come true about as often as they say:
 
 | Chance stated | Days | Average stated | Share that were very hot |
 |---|---|---|---|
-| Under 5% | 711 | 0% | 0% (3 days) |
-| 5 to 20% | 111 | 11% | 11% |
-| 20 to 40% | 64 | 27% | 30% |
-| 40 to 60% | 74 | 48% | 58% |
-| 60 to 80% | 47 | 72% | 85% |
-| 80% and above | 27 | 87% | 93% |
+| Under 5% | 721 | 0% | 1% (4 days) |
+| 5 to 20% | 105 | 11% | 13% |
+| 20 to 40% | 62 | 28% | 26% |
+| 40 to 60% | 69 | 50% | 59% |
+| 60 to 80% | 42 | 72% | 81% |
+| 80% and above | 35 | 87% | 94% |
 
-Brier score 0.053 (0 is perfect) against 0.118 for always stating the base rate of 14%: skill +0.55 (ours + HKO: 0.052, +0.56; our network alone: 0.064, +0.46). Above 40% the chances are slightly cautious: more of those days were very hot than stated. Ranking days by the chance is the same as ranking them by the predicted temperature, so the chance does not change which days get an alert; the alert level stays as above. Margins by month or by weather type were tried on validation and did no better. The chance is for explaining an alert (for example "about a 1 in 2 chance of 33°C") and for providers who prefer their own cut-off.
+Brier score 0.052 (0 is perfect) against 0.118 for always stating the base rate of 14%: skill +0.56 (HKO + GFS: 0.053, +0.55; our network alone: 0.064, +0.46). Logistic and isotonic calibration were tried and did no better (7.18). Above 40% the chances are slightly cautious: more of those days were very hot than stated. Ranking days by the chance is the same as ranking them by the predicted temperature, so the chance does not change which days get an alert; the alert level stays as above. Margins by month or by weather type were tried on validation and did no better. The chance is for explaining an alert (for example "about a 1 in 2 chance of 33°C") and for providers who prefer their own cut-off.
 
 Do not confuse the 33°C climatological definition with HKO's **Very Hot Weather Warning**. The warning is issued by forecasters using their own judgement and criteria, not by a fixed 33°C rule. **[unverified: read HKO's page on the Very Hot Weather Warning before quoting how it is issued]**
 
@@ -606,39 +707,51 @@ The file sets `window.FORECAST` (one line of JSON). Fields as written today:
 ```js
 // Generated by pipeline.py. Do not edit by hand.
 window.FORECAST = {
-  asof: "2026-12-04",        // day the forecast was made from: HKO's newest bulletin, or our last observation
-  target: "2026-12-05",      // the day being forecast
+  asof: "2026-12-13",        // day the forecast was made from: HKO's newest bulletin, or our last observation
+  target: "2026-12-14",      // the day being forecast
   obs_to: "2026-10-31",      // last day of observed data
-  hko_issued: "2026-12-04",  // day of HKO's newest bulletin (null without the archive)
-  pred: 26.9,                // predicted maximum temperature, °C (the live model's)
+  hko_issued: "2026-12-13",  // day of HKO's newest bulletin (null without the archive)
+  pred: 23.8,                // predicted maximum temperature, °C (the live model's)
   alert_at: 31.9,            // alert level chosen on the validation years (Section 8)
   very_hot_at: 33.0,         // very hot day threshold
   alert: false,              // pred >= alert_at
   miss_cost: 3,              // MISS_COST used to choose alert_at
   chance_very_hot: 0.0,      // chance that target reaches very_hot_at (Section 8.1)
-  chance_brier: 0.053, chance_skill: 0.552,   // test-year Brier score of that chance, and skill vs the base rate
-  model: "hko_gfs",          // live model: best on validation among those with inputs for asof (step 6 of Section 5):
-                             // "hko_gfs" (7.13), else "hko_cal" (7.12), else "combo" (7.11) or core
+  chance_brier: 0.052, chance_skill: 0.561,   // test-year Brier score of that chance, and skill vs the base rate
+  model: "hko_gfs_sun",      // live model: best on validation among those with inputs for asof (step 6 of Section 5):
+                             // "hko_gfs_sun" (7.15), else "hko_gfs" (7.13), else "hko_cal" (7.12), else "combo" (7.11) or core
   core: "ann5",              // our best model alone, chosen on the validation years
   params: { hidden_layer_sizes: [64, 32], alpha: 1.0, max_iter: 200 },  // core's tuned settings
   ours: null,                // core's forecast for target (null when our observations do not reach asof)
-  hko_forecast: 27,          // HKO's forecast for target, issued on asof (null if missing)
-  gfs_forecast: 24.3,        // GFS's forecast for target, 00 UTC run of asof (null if missing)
-  weights: { hko: 0.693, gfs: 0.333, intercept: 0.075 },  // the live model's line (null for core)
+  hko_forecast: 23,          // HKO's forecast for target, issued on asof (null if missing)
+  gfs_forecast: 23.2,        // GFS's forecast maximum for target, 00 UTC run of asof (null if missing)
+  gfs_sun: 347,              // GFS's forecast sunshine for target, W/m² (null if missing; 4.8)
+  weights: { hko: 0.6501, gfs: 0.3428, sun: 0.0019, intercept: 0.229 },  // the live model's line (null for core)
   test_from: "2024-01-01", test_to: "2026-10-30",   // test period (dates of the "today" side)
   persistence_mae: 1.602,    // baseline on the same test days
-  mae: 0.884, rmse: 1.121, skill: 0.448, mae_may_oct: 0.873,   // test metrics of the live model (model above)
-  recall: 0.923, false: 0.438, csi: 0.537,                    // hit rate, false alarm ratio, CSI at alert_at
-  hits: 131, false_alarms: 102, misses: 11, correct_neg: 790, hot_days: 142,
-  replay: [{ d: "2024-01-02", p: 20.3, a: 20.5, c: 0, al: 0 }, ...], // every test day of the live model: date forecast, predicted, actual, chance of very hot, alert (1/0)
-  outlook: [{ d: "2026-12-05", lead: 1, hko: 27, p: 27.1, c: 0, al: 0, alert_at: 31.1,  // HKO's newest 9-day forecast, corrected
-              mae: 0.914, hits: 134, misses: 8, false_alarms: 135 }, ...]           // per lead (7.12); [] without the archive
+  mae: 0.859, rmse: 1.103, skill: 0.464, mae_may_oct: 0.846,   // test metrics of the live model (model above)
+  recall: 0.915, false: 0.42, csi: 0.551,                     // hit rate, false alarm ratio, CSI at alert_at
+  hits: 130, false_alarms: 94, misses: 12, correct_neg: 798, hot_days: 142,
+  replay: [{ d: "2024-01-02", p: 20.2, a: 20.5, c: 0, al: 0 }, ...], // every test day of the live model: date forecast, predicted, actual, chance of very hot, alert (1/0)
+  outlook: [{ d: "2026-12-14", lead: 1, hko: 23, p: 23.2, c: 0, al: 0, alert_at: 31.1,  // HKO's newest 9-day forecast, corrected
+              mae: 0.914, hits: 134, misses: 8, false_alarms: 135 }, ...],          // per lead (7.12); [] without the archive
+  hot_night: {               // tonight's minimum at HKO headquarters (7.17); null without the HKO minimum file or HKO's forecast
+    night_of: "2026-12-13", date: "2026-12-14",   // the night after night_of; the minimum is that of date
+    pred: 18.8, hot_at: 28.0, alert_at: 27.6, alert: false, chance: 0.0,   // predicted minimum, hot-night threshold, alert level, alert, chance
+    model: "hko_gfs", hko_forecast: 18, gfs_forecast: 20.1, weights: { hko: 0.689, gfs: 0.312, intercept: 0.136 },
+    val_mae: 0.6, test_from: "2024-01-01", test_to: "2026-10-30",
+    mae: 0.642, hits: 105, misses: 39, false_alarms: 55, hot_days: 144 },   // test scores (hot_days = hot nights)
+  districts: [{ code: "SSH", name: "Sheung Shui", lat: 22.502, lon: 114.111,   // one per district station (7.16); [] without station files
+                p: 25.2, alert_at: 32.3, al: 0, c: 0.0,     // tomorrow's maximum there, alert level (same for all), alert (1/0), chance of 33 °C there
+                a: 1.06, b: -0.05,                           // the line: p = a × pred + b
+                mae: 1.545, hits: 282, misses: 23, false_alarms: 87, hot_days: 305,              // test scores with the district line
+                hq_mae: 2.239, hq_hits: 213, hq_misses: 92, hq_false_alarms: 11 }, ...]      // the same using pred and alert_at as they are
 };
 ```
 
 In `replay`, `p` is rounded to 0.1°C, so `p >= alert_at` can differ from the real alert for forecasts just under the level (e.g. 31.96 shows as 32.0): use `al`, which is computed before rounding and matches the hit and false alarm counts.
 
-`asof`, `target`, `pred`, `alert_at`, `mae`, `recall`, `false`, `hot_days` and `replay` are read by the family app on `ui`; do not rename them without changing that page in the same change.
+`asof`, `target`, `pred`, `alert_at`, `mae`, `recall`, `false`, `hot_days` and `replay` are read by the family app on `ui`; do not rename them without changing that page in the same change. `gfs_sun`, `hot_night` and `districts` are new in December 2026; the app does not read them yet.
 
 ---
 
@@ -660,14 +773,14 @@ Design rules for the demo:
 
 ## 11. Known limits
 
-- **Depends on published forecasts.** Most of the live forecast's accuracy comes from HKO's and GFS's forecasts (7.13). Without GFS the pipeline falls back to HKO alone (0.03 °C less accurate); without HKO, to our network (about 0.39 °C less accurate). Run `python fetch_forecasts.py` and `python fetch_gfs.py` before each run.
+- **Depends on published forecasts.** Most of the live forecast's accuracy comes from HKO's and GFS's forecasts (7.13, 7.15). Without GFS sunshine the pipeline falls back to HKO + GFS (0.025 °C less accurate); without GFS, to HKO alone (about 0.055 °C less accurate); without HKO, to our network (about 0.41 °C less accurate). Run `python fetch_forecasts.py` and `python fetch_gfs.py` before each run, and `python fetch_data.py` about monthly.
 - **Our observations are not live.** HKO's daily files update roughly monthly. The forecast for tomorrow is current only because it comes from HKO's newest bulletin (7.12), and GFS (7.13). Our network contributes nothing to the live forecast now; it is kept as the fallback without HKO and as the base for the indoor model.
 - **Tuning reuses the validation years.** Settings and model are both chosen on 2021 to 2023, so validation scores are optimistic; test scores are not.
 - **Warming trend is a straight line.** It is extrapolated up to three years past the fitting period; an unusually hot or cool run of years will bend it. Refit (rerun the pipeline) when new data arrives.
 - **Test scores are from one period.** The model is chosen on 2021 to 2023 and tested once on 2024 onwards, so the test numbers are honest, but three years of summers is still a small sample of very hot days.
-- **One location.** HKO headquarters is in urban Tsim Sha Tsui. Temperatures in the New Territories and in older, poorly ventilated flats can differ a lot.
+- **District lines are fitted on 2021 to 2023 only.** Some coastal districts warmed relative to headquarters in 2024 to 2026 and now miss more very hot days than the headquarters alert did (7.16). Refit when the station files are refreshed; a client between stations gets the nearest station's forecast.
 - **Outdoor, not indoor.** Indoor heat in a flat can lag and exceed outdoor heat, especially at night. This model does not capture that.
-- **Maximum temperature only.** Humidity and hot nights also drive heat stress. A hot night (minimum of 28°C or above, per HKO) is not modelled yet.
+- **Humidity is not in the alert.** Hot nights are now forecast (7.17), but only at HKO headquarters. Humidity also drives heat stress; HKO's and GFS's humidity forecasts did not improve the maximum (7.15, 7.18), and a humidity-based target (such as a heat index) has not been tested.
 - **Not a replacement for official HKO warnings.**
 
 ---
@@ -707,11 +820,11 @@ Ordered by what most helps the January 2027 mid-term review. Items 1 to 4 are sm
 
 1. **Fix the repository inconsistencies** in Section 12.
 2. ~~**Clean evaluation:** add a validation split for model selection, and print hit rate, false alarm ratio and the contingency counts alongside MAE.~~ Done.
-3. **Hot nights:** add a second target for next-day minimum temperature and flag nights of 28°C or above.
+3. ~~**Hot nights:** add a second target for next-day minimum temperature and flag nights of 28°C or above.~~ Done at HKO headquarters (7.17). Still to do: show it in the app; district hot nights from the stations' minimum files.
 4. **Multi-day lead:** forecast 2 to 3 days ahead, since a provider needs time to call or visit. Partly done: 9-day outlook from HKO's bulletin (7.12); the family app does not show it yet.
 5. **Live inputs:** replace the monthly files with HKO's open data API for current observations and HKO's own multi-day forecast as a feature. **[unverified: check the HKO Open Data API documentation for available endpoints and terms of use]**
    - ~~HKO's past forecasts~~ Done: `fetch_forecasts.py` (4.7), archive from December 2018, combined with our model (7.11). Today's bulletin is fetched from the live API (4.7), so the forecast is for tomorrow. Still to do: run fetch and pipeline automatically every day and put the result where the app can read it; real-time observations so our network can contribute day to day; ~~a second weather-model forecast~~ done with NOAA GFS (7.13); ECMWF next when its archive is reachable. **[unverified: whether the terms of use allow commercial use]**
-6. **Indoor heat estimate** (started: `indoor.py`, 7.14): model indoor temperature from outdoor forecast plus home characteristics (floor, orientation, insulation, air conditioning) and, where available, a cheap indoor sensor. AlphaEarth satellite embeddings (7.10) could describe each home's surroundings. This is the main product differentiator against outdoor-only alerts.
+6. **Indoor heat estimate** (started: `indoor.py`, 7.14): model indoor temperature from outdoor forecast plus home characteristics (floor, orientation, insulation, air conditioning) and, where available, a cheap indoor sensor. AlphaEarth satellite embeddings (7.10) could describe each home's surroundings. This is the main product differentiator against outdoor-only alerts. First test on open UK data (7.19): the sensor reading matters most; a shared model works on new homes. Next: Hong Kong pilot sensor data, tested leaving whole homes out. District forecasts (7.16) give each home's outdoor input.
 7. **Personal risk:** combine indoor heat with simple personal factors (age, living alone, relevant conditions, medication) supplied by the provider, to rank who to contact first.
 8. **Delivery:** alerts via SMS, WhatsApp or a provider's dashboard, and a provider-facing API.
 9. **Pilot logging:** record every alert, whether it was acted on and the outcome. This is the traction evidence the programme weighs most heavily.

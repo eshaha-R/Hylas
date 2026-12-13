@@ -1,24 +1,32 @@
-"""Download NOAA GFS forecasts of tomorrow's maximum temperature at HKO headquarters, as issued, from the NOAA
-Open Data Dissemination archive on AWS (noaa-gfs-bdp-pds, public domain, no key). Archive from 2021-01-01.
-Run: python fetch_gfs.py          (safe to rerun: days already saved are skipped; first run about 20 minutes)
+"""Download NOAA GFS forecasts for tomorrow at HKO headquarters, as issued, from the NOAA Open Data Dissemination
+archive on AWS (noaa-gfs-bdp-pds, public domain, no key). Archive from 2021-01-01.
+Run: python fetch_gfs.py          (safe to rerun: days already saved are skipped; first run about 30 minutes)
 
 For each issue day D it reads the 00 UTC run of D (08:00 HKT; published around 12:00 HKT, before HKO's 16:30
-bulletin) and the 2 m maximum temperature over forecast hours 24-30 and 30-36, i.e. 08:00-20:00 HKT on D+1, the
-hours when the daily maximum occurs. Only those two fields are fetched (byte ranges from the .idx file), and only
-the value at HKO headquarters is kept (bilinear interpolation between the 4 surrounding 0.25-degree grid points).
+bulletin) and, for D+1, three values (README 4.8):
+  gfs_tmax  2 m maximum temperature over forecast hours 24-30 and 30-36 (08:00-20:00 HKT), degrees C
+  gfs_sun   sunshine: downward solar radiation at the surface, mean of the 24-30 and 30-36 hour averages, W/m2
+  gfs_tmin  2 m minimum temperature over forecast hours 18-24 and 24-30 (02:00-14:00 HKT), degrees C (hot nights)
+Only those fields are fetched (byte ranges from the .idx file), and only the value at HKO headquarters is kept
+(bilinear interpolation between the 4 surrounding 0.25-degree grid points).
 
-Writes data/forecasts/GFS_DAY1_TMAX.csv: issue_date, forecast_date, gfs_tmax (degrees C). README Part A, 4.8."""
+Writes data/forecasts/GFS_DAY1.csv: issue_date, forecast_date, gfs_tmax, gfs_sun, gfs_tmin."""
 import csv, sys, time, urllib.error, urllib.request
 from concurrent.futures import ThreadPoolExecutor
 from datetime import date, datetime, timedelta, timezone
 from pathlib import Path
 import eccodes, numpy as np
 
-OUT = Path(__file__).parent / "data" / "forecasts" / "GFS_DAY1_TMAX.csv"
+OUT = Path(__file__).parent / "data" / "forecasts" / "GFS_DAY1.csv"
 BUCKET = "https://noaa-gfs-bdp-pds.s3.amazonaws.com"
 START = date(2021, 1, 1)
 LAT, LON = 22.302, 114.174  # HKO headquarters
-STEPS = ("030", "036")       # TMAX 24-30 h and 30-36 h after 00 UTC = 08:00-20:00 HKT tomorrow
+# column: (forecast hour, .idx label) pairs; hours after 00 UTC (= 08:00 HKT on D), so 024 is 08:00 HKT on D+1
+FIELDS = {"gfs_tmax": [("030", ":TMAX:2 m above ground:"), ("036", ":TMAX:2 m above ground:")],
+          "gfs_sun": [("030", ":DSWRF:surface:24-30 hour ave"), ("036", ":DSWRF:surface:30-36 hour ave")],
+          "gfs_tmin": [("024", ":TMIN:2 m above ground:"), ("030", ":TMIN:2 m above ground:")]}
+COMBINE = {"gfs_tmax": max, "gfs_sun": lambda v: sum(v) / len(v), "gfs_tmin": min}
+KELVIN = {"gfs_tmax", "gfs_tmin"}
 HKT = timezone(timedelta(hours=8))
 
 
@@ -38,19 +46,21 @@ def get(url, rng=None):
             time.sleep(5 * (attempt + 1))
 
 
-def tmax_at_hko(day, step):
-    """2 m maximum temperature (degrees C) at HKO from one GFS field, or None if the file is not archived."""
+def read_idx(day, step):
+    """(file URL, lines of its .idx inventory), or None if the file is not archived."""
     for sub in ("atmos/", ""):  # the folder layout gained "atmos/" in March 2021
         base = f"{BUCKET}/gfs.{day:%Y%m%d}/00/{sub}gfs.t00z.pgrb2.0p25.f{step}"
         try:
-            idx = get(base + ".idx").decode().splitlines()
-            break
+            return base, get(base + ".idx").decode().splitlines()
         except Exception:
-            idx = None
-    if not idx:
-        return None
+            pass
+    return None
+
+
+def value_at_hko(base, idx, label):
+    """The first field whose .idx line contains label, at HKO (raw units), or None if the file has no such field."""
     for i, line in enumerate(idx):
-        if ":TMAX:2 m above ground:" in line:
+        if label in line:
             start = int(line.split(":")[1])
             end = int(idx[i + 1].split(":")[1]) - 1 if i + 1 < len(idx) else ""
             msg = eccodes.codes_new_from_message(get(base, (start, end)))
@@ -61,21 +71,30 @@ def tmax_at_hko(day, step):
             y, x = (90 - LAT) / 0.25, LON / 0.25
             y0, x0 = int(y), int(x)
             fy, fx = y - y0, x - x0
-            v = (vals[y0, x0] * (1 - fy) * (1 - fx) + vals[y0, x0 + 1] * (1 - fy) * fx
-                 + vals[y0 + 1, x0] * fy * (1 - fx) + vals[y0 + 1, x0 + 1] * fy * fx)
-            return float(v) - 273.15
+            return float(vals[y0, x0] * (1 - fy) * (1 - fx) + vals[y0, x0 + 1] * (1 - fy) * fx
+                         + vals[y0 + 1, x0] * fy * (1 - fx) + vals[y0 + 1, x0 + 1] * fy * fx)
     return None
 
 
 def one(day):
     try:
-        vals = [tmax_at_hko(day, s) for s in STEPS]
+        files, row = {}, dict(issue_date=str(day), forecast_date=str(day + timedelta(days=1)))
+        for col, parts in FIELDS.items():
+            vals = []
+            for step, label in parts:
+                if step not in files:
+                    files[step] = read_idx(day, step)
+                if files[step] is None:
+                    return None  # not archived or not yet published
+                vals.append(value_at_hko(*files[step], label))
+            if any(v is None for v in vals):
+                return None
+            v = COMBINE[col](vals)
+            row[col] = round(v - 273.15 if col in KELVIN else v, 2)
+        return row
     except Exception as e:  # a damaged or unusual file: skip the day, a rerun tries it again
         print(f"  {day}: skipped ({type(e).__name__})")
         return None
-    if any(v is None for v in vals):
-        return None
-    return dict(issue_date=str(day), forecast_date=str(day + timedelta(days=1)), gfs_tmax=round(max(vals), 2))
 
 
 def main():
@@ -88,8 +107,8 @@ def main():
     days = [START + timedelta(days=i) for i in range((today - START).days + 1) if str(START + timedelta(days=i)) not in done]
     new = not OUT.exists()
     n = 0
-    with OUT.open("a", newline="") as f, ThreadPoolExecutor(8) as ex:
-        w = csv.DictWriter(f, ["issue_date", "forecast_date", "gfs_tmax"])
+    with OUT.open("a", newline="") as f, ThreadPoolExecutor(12) as ex:
+        w = csv.DictWriter(f, ["issue_date", "forecast_date", *FIELDS])
         if new:
             w.writeheader()
         for row in ex.map(one, days):
