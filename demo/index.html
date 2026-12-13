@@ -125,6 +125,14 @@ button.link.sm{font-size:.8rem;padding:0;margin-top:2px}
 #status p{margin:2px 0 0;color:var(--ink2);font-size:.92rem}
 #status .sentto{margin-top:10px;font-size:.82rem;opacity:.9}
 #status .row{display:flex;gap:8px;flex-wrap:wrap;margin-top:14px}
+.esc{list-style:none;margin:14px 0 0;padding:0;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px}
+.esc li{display:flex;flex-direction:column;align-items:center;text-align:center;gap:4px;position:relative}
+.esc li:not(.last)::after{content:"";position:absolute;top:13px;left:calc(50% + 16px);right:calc(-50% + 16px);height:2px;background:rgba(255,255,255,.45)}
+.esc i{width:28px;height:28px;border-radius:50%;display:grid;place-items:center;font-style:normal;font-weight:700;font-size:.85rem;border:2px solid #fff;color:#fff}
+.esc li.done i{background:#fff;color:var(--danger)}.esc li.off{opacity:.55}
+.esc b{display:block;font-size:.76rem;line-height:1.2}.esc small{font-size:.72rem;opacity:.9}
+.esctest{margin:10px 0 0!important;padding:8px 10px;border-radius:12px;background:rgba(255,255,255,.18);font-size:.8rem!important}
+.btn.onit{background:#fff;color:var(--danger);border-color:#fff;font-weight:700}
 #status.ok .badge{background:var(--safe)}
 #status.waiting{background:var(--watch-bg)}#status.waiting .badge{background:var(--watch);border-color:var(--watch-bg)}
 #status.bad{background:var(--danger);color:#fff}
@@ -162,6 +170,10 @@ button.link.sm{font-size:.8rem;padding:0;margin-top:2px}
 .wxlvl{font-size:1.3rem;font-weight:700;line-height:1.15;margin-top:4px}
 .wxsub{font-size:.9rem;opacity:.95}
 .wxbody{padding:0 18px 14px}
+.sensor{margin:12px 0 0;display:flex;align-items:center;gap:8px;padding:9px 12px;border-radius:14px;background:rgba(0,0,0,.16);font-size:.92rem}
+.sensor b{font-size:1.15rem}.sensor small{margin-left:auto;opacity:.85;font-size:.78rem;text-align:right}
+.sensor.old{opacity:.7}.sensor.bad b{color:#fff;background:#c2261b;padding:0 6px;border-radius:8px}
+.wx.none .sensor{background:var(--surface);color:var(--ink)}
 .wxhint{margin:12px 0 0;display:flex;flex-wrap:wrap;gap:8px}
 .wxhint .chip{display:inline-flex;align-items:center;gap:7px;padding:8px 12px 8px 10px;border-radius:999px;background:rgba(255,255,255,.22);backdrop-filter:blur(6px);-webkit-backdrop-filter:blur(6px);font-size:.92rem;font-weight:700}
 .wxhint .chip svg{flex:none}.wxhint .chip>span{display:inline-block}.wxhint .chip>span::first-letter{text-transform:uppercase}
@@ -255,6 +267,12 @@ details.row>summary::after{margin-left:auto;flex:none}
 .rt small.dot::before{content:"";display:inline-block;width:8px;height:8px;border-radius:50%;margin-right:6px;background:var(--safe)}
 .rt small.dot.offline::before,.rt small.dot.busy::before{background:var(--watch)}.rt small.dot.gone::before{background:var(--danger)}
 .rb{padding:0 14px 16px}
+fieldset.pick{border:0;margin:0 0 14px;padding:0;min-width:0}
+fieldset.pick legend{padding:0;margin-bottom:8px;font-size:.88rem;font-weight:700;color:var(--ink2)}
+.ptiles{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px}.ptiles.five{grid-template-columns:repeat(5,minmax(0,1fr))}
+.pt{display:flex;flex-direction:column;align-items:center;gap:4px;padding:10px 2px 8px;border:2px solid transparent;border-radius:16px;background:var(--surface);color:var(--ink2);font:inherit;font-size:.74rem;line-height:1.15;cursor:pointer;text-align:center}
+.pt[aria-pressed=true]{border-color:#e0522a;background:#fff1e8;color:#b8401c;font-weight:700}
+html.dark .pt[aria-pressed=true]{background:#3d1a14;color:#ffb38f}
 .carefor{display:flex;align-items:center;gap:12px;padding:12px;border-radius:18px;background:linear-gradient(135deg,#fff3e2,#fde6dc)}
 html.dark .carefor{background:linear-gradient(135deg,#3a2810,#3d1a14)}
 .carefor b{display:block}.carefor small{color:var(--ink2)}
@@ -302,14 +320,15 @@ body.single .elder{min-height:100vh}
 .ehero>*:not(#elScene){position:relative}
 .etop{max-width:64%}
 .clock{font-size:clamp(3.4rem,10vw,5.2rem);font-weight:700;line-height:.9;margin:0;font-variant-numeric:tabular-nums;letter-spacing:-.03em;text-shadow:0 2px 16px rgba(0,0,0,.15)}
-.date{margin:8px 0 0;font-size:1.05rem;text-shadow:0 1px 4px rgba(0,0,0,.3)}
+.date{margin:8px 0 0;font-size:1.15rem;text-shadow:0 1px 4px rgba(0,0,0,.3)}.date small{font-size:.8rem;opacity:.9}
 .eside{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin-top:14px}
 .glass{background:rgba(20,24,32,.26);text-shadow:0 1px 3px rgba(0,0,0,.3);backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);border:1px solid rgba(255,255,255,.3)}
 .indoor{display:flex;align-items:center;gap:10px;padding:6px 14px 6px 10px;border-radius:999px}
 .indoor .zh{font-size:.85rem;line-height:1.1}
 .indoor .t{order:-1;font-size:1.7rem;font-weight:700;line-height:1;font-variant-numeric:tabular-nums}
 .indoor .en{display:block;font-size:.7rem;opacity:.9}
-.voice{display:flex;align-items:center;gap:6px;min-height:40px;padding:6px 12px;border-radius:999px;font-size:.85rem;cursor:pointer;color:#fff}
+.voice{display:grid;place-items:center;width:46px;height:46px;padding:0;border-radius:50%;cursor:pointer;color:#fff}
+.voice svg{width:22px;height:22px}
 .voice[aria-pressed=true]{background:#fff;color:var(--ink)}
 .eday{display:flex;flex-direction:column;gap:4px;text-shadow:0 1px 6px rgba(0,0,0,.35)}
 .eday b{font-size:1.9rem;line-height:1}
@@ -317,7 +336,7 @@ body.single .elder{min-height:100vh}
 .ebody{position:relative;flex:1;margin-top:-26px;padding:22px 24px 24px;background:var(--card);border-radius:28px 28px 0 0;display:flex;flex-direction:column;gap:16px}
 .vnote{margin:0;font-size:.8rem;color:var(--mute)}
 .msg{display:grid;grid-template-columns:62px 1fr;gap:4px 16px;align-items:center;border-radius:24px;padding:16px 18px;background:var(--surface);font-size:1.15rem;line-height:1.35}
-.msg .mi{grid-row:span 3;width:62px;height:62px;border-radius:50%;display:grid;place-items:center;background:var(--card);color:var(--ink2)}
+.msg .mi{grid-row:span 2;width:62px;height:62px;border-radius:50%;display:grid;place-items:center;background:var(--card);color:var(--ink2)}
 .msg .zh{display:block;font-size:1.45rem;font-weight:700}
 .msg .zh2{display:block;font-size:1.1rem}
 .msg .en{display:block;font-size:.9rem;color:var(--ink2)}
@@ -331,7 +350,12 @@ html.dark .msg.rem{background:#13263b;color:#dbe9fb}
 .msg .mrow{grid-column:2;display:flex;gap:10px;flex-wrap:wrap;margin-top:8px}
 .msg .mbtn{min-height:54px;padding:8px 22px;border-radius:16px;border:0;background:#1f5fa8;color:#fff;font-size:1.15rem;font-weight:700;cursor:pointer}
 .msg .rep{min-height:54px;padding:8px 14px;border-radius:16px;border:2px solid currentColor;background:none;font-size:.95rem;cursor:pointer;color:inherit;display:inline-flex;align-items:center;gap:6px}
-.chipw{display:inline-block;margin-top:6px;padding:3px 10px;border-radius:999px;font-size:.85rem;font-weight:700;color:#fff}
+.chipw{display:inline-block;grid-column:2;justify-self:start;margin-top:6px;padding:3px 10px;border-radius:999px;font-size:.85rem;font-weight:700;color:#fff}
+.chipw.sos{background:var(--danger)}
+.msg .pics{grid-column:1/-1;display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:10px}
+.msg .pics span{display:grid;grid-template-columns:auto 1fr;grid-template-rows:auto auto;column-gap:8px;align-items:center;padding:8px 10px;border-radius:16px;background:var(--card);color:var(--ink)}
+.msg .pics svg{grid-row:span 2;width:36px;height:36px;color:#1f5fa8}.msg .pics span:last-child svg{color:#e0522a}
+.msg .pics b{font-size:1.2rem;line-height:1.1}.msg .pics small{font-size:.8rem;color:var(--ink2);line-height:1.1}
 .ebtn{display:flex;align-items:center;gap:18px;width:100%;border:none;cursor:pointer;text-align:left;font-weight:700;line-height:1.1}
 .ebtn .bi{flex:none;display:grid;place-items:center;border-radius:50%}
 .ebtn .zh{display:block}
@@ -372,6 +396,7 @@ html.dark .msg.rem{background:#13263b;color:#dbe9fb}
       <button id="dRem">Show a reminder</button>
       <button id="dWeek">Fill a sample week</button>
       <button id="dModel">Use model forecast</button>
+      <button id="dSensor">Simulate sensor reading</button>
       <button id="dReset">Reset</button>
       <a href="bot.html" id="dBot">Message bot →</a>
     </div>
@@ -411,6 +436,7 @@ html.dark .msg.rem{background:#13263b;color:#dbe9fb}
                   <div class="wxlvl" id="wxLvl"></div><div class="wxsub" id="wxSub"></div>
                 </div>
                 <div class="wxbody">
+                  <p class="sensor" id="sensorNow" hidden></p>
                   <p class="wxhint" id="wxHint"></p>
                   <ol class="hours" id="wxHours" hidden></ol>
                 </div>
@@ -608,7 +634,11 @@ const T = {
     stWait: "Waiting for {n} to reply", stWaitP: "Asked {t} · alert in {left} if no reply",
     cancel: "Cancel request", stMiss: "No reply from {n}", stMissP: "Asked {t} · no reply in {w} min. Call now.",
     reached: "I've reached them", stHelp: "{n} needs help",
-    stHelpP: "Pressed help at {t}. Call now · emergency 999",
+    stHelpP: "Pressed help at {t}. Tap \"I'm on it\" so the others know.", stAck: "{x} is on it · {t}", ackBtn: "I'm on it",
+    escS1: "Family alerted", escS2: "Everyone again + backup contact", escS3: "Emergency step (test only)", escOff: "Not needed",
+    escTest: "Test mode: Hylas never calls 999 or anyone. A real service would contact the telecare provider here.",
+    lEsc1: "No one answered in {k} min. Alerting everyone again and the backup contact.", lEsc2: "No one answered in {k} min. Emergency step reached (test mode: no call was made).",
+    lAck: "{x} is handling {n}'s help request.",
     sentTo: "Alert sent to: {l}",
     stOk: "{n} is OK", stOkP: "Checked in at {t}",
     stNone: "No check-in yet today", stNoneP: "Tap below to ask how {n} is",
@@ -623,10 +653,11 @@ const T = {
     planIdle: "Automatic check-ins start when a very hot day is forecast.",
     srcSample: "Sample day (demo), including the indoor curve. Not a real forecast.",
     srcModel: "Model forecast from observations up to {d}.",
-    srcTail: " Outdoor: Hong Kong Observatory station.", srcIn: " Indoor: Hylas home model.",
+    srcTail: " Outdoor: Hong Kong Observatory station.", srcIn: " Indoor: Hylas home model.", srcInEst: " Indoor: estimated from the home details (floor, windows, cooling), not measured. A home sensor will make it more accurate.",
     srcNone: "Run pipeline.py to create demo/forecast.js, or use the demo buttons above.",
-    wxIn: "{n}'s home, indoors", wxOut: "Outdoors, Hong Kong", wxOutSub: "Outdoors {c}°", wxNoIn: "Indoor forecast: needs a sensor",
-    wxHot: "Hottest {a}:00–{b}:00 · fan or AC on", wxWarm: "Warm indoors · shade windows, drink water",
+    snNow: "{c}° inside now", snLast: "Last reading {c}°", snJust: "just now", snMin: "{m} min ago", snHr: "{h} h ago", snSim: "simulated", snReal: "sensor",
+    wxIn: "{n}'s home, indoors", wxInEst: "{n}'s home, indoors · estimate", wxOut: "Outdoors, Hong Kong", wxOutSub: "Outdoors {c}°", wxNoIn: "Indoor forecast: add the home details under Family",
+    wxHot: "Hottest {a}:00–{b}:00 · fan or AC on", wxHotAll: "Hot day and night · fan or AC on", wxWarm: "Warm indoors · shade windows, drink water",
     wxFine: "Comfortable indoors today.", wxHotOut: "Very hot outside · homes can get hotter", wxStrip: "Predicted indoor temperature through the day",
     logEmpty: "Nothing yet today.",
     lAskYou: "{m} asked {n} to check in.",
@@ -659,6 +690,8 @@ const T = {
     wkLegOk: "All answered", wkLegMiss: "Missed a check-in", wkLegHelp: "Pressed help", wkLegNone: "No check-in",
     wkTemp: "Colour shows the day's highest temperature, indoors where known.",
     pfFloor: "Which floor?", pfFacing: "Which way do the main windows face?", pfAc: "Cooling at home", pfAlone: "Who lives there?",
+    ps_fl_low: "Low", ps_fl_mid: "Middle", ps_fl_high: "High", ps_fl_top: "Top floor", ps_fc_w: "West", ps_fc_s: "South", ps_fc_e: "East", ps_fc_n: "North", ps_fc_x: "Not sure",
+    ps_ac_yes: "AC on hot days", ps_ac_rare: "AC, rarely", ps_ac_fan: "Fan only", ps_ac_no: "None", ps_al_yes: "Alone", ps_al_no: "With someone",
     fl_low: "Low floor (1 to 5)", fl_mid: "Middle floor", fl_high: "High floor", fl_top: "Top floor, under the roof",
     fc_w: "West", fc_s: "South", fc_e: "East", fc_n: "North", fc_x: "Not sure",
     ac_yes: "Air conditioning, used on hot days", ac_rare: "Air conditioning, but rarely used", ac_fan: "Fan only", ac_no: "No cooling",
@@ -667,7 +700,7 @@ const T = {
     pfTop: "Top-floor flats heat up most under the roof.", pfWest: "West-facing windows get strong afternoon sun.",
     pfAcLow: "Little or no cooling: very hot days are riskier.", pfAloneN: "Lives alone: check-ins matter more.",
     pfHigher: "Heat exposure: higher than usual", pfUsual: "Heat exposure: no extra risk factors entered",
-    pfModel: "These details will help the indoor forecast once it is ready. For now they are saved on this device only.",
+    pfModel: "Used for the indoor estimate on Today. Shared only with your family's linked phones.",
     // family account
     acTitle: "{f}", acNoName: "Our family", acLead: "One account for the whole family. Everyone gets the alerts.",
     acMe: "Who is using this phone?", acMembers: "Family members", acAdd: "Add a family member", acAddBtn: "Add",
@@ -720,7 +753,11 @@ const T = {
     stWait: "正在等{n}回覆", stWaitP: "{t} 已發出 · {left} 內未回覆便通知家人",
     cancel: "取消請求", stMiss: "{n}沒有回覆", stMissP: "{t} 已發出 · {w} 分鐘沒有回覆。請立即致電。",
     reached: "我已聯絡上", stHelp: "{n}需要幫助",
-    stHelpP: "{t} 按了求助。請立即致電 · 緊急請致電 999",
+    stHelpP: "{t} 按了求助。按「我來處理」讓其他家人知道。", stAck: "{x}正在處理 · {t}", ackBtn: "我來處理",
+    escS1: "已通知家人", escS2: "再次通知所有人及後備聯絡人", escS3: "緊急步驟（只作測試）", escOff: "不需要",
+    escTest: "測試模式：Hylas 不會致電 999 或任何人。正式服務會在這一步聯絡平安鐘服務。",
+    lEsc1: "{k} 分鐘內無人回應。再次通知所有家人及後備聯絡人。", lEsc2: "{k} 分鐘內無人回應。已到緊急步驟（測試模式：沒有致電）。",
+    lAck: "{x}正在處理{n}的求助。",
     sentTo: "已通知：{l}",
     stOk: "{n}安好", stOkP: "{t} 報了平安",
     stNone: "今天還未報平安", stNoneP: "按下面按鈕向{n}問安",
@@ -735,10 +772,11 @@ const T = {
     planIdle: "預報有酷熱天氣時，會自動開始問安。",
     srcSample: "示範用的樣本日子（包括室內曲線），並非真實預報。",
     srcModel: "模型預報，根據截至{d}的觀測數據。",
-    srcTail: "室外：香港天文台站。", srcIn: "室內：Hylas 家居模型。",
+    srcTail: "室外：香港天文台站。", srcIn: "室內：Hylas 家居模型。", srcInEst: "室內：根據家居資料（樓層、窗向、冷氣）估計，並非實測。安裝家居感應器會更準確。",
     srcNone: "執行 pipeline.py 以建立 demo/forecast.js，或使用上方的示範按鈕。",
-    wxIn: "{n}家中室內", wxOut: "室外 · 香港", wxOutSub: "室外 {c}°", wxNoIn: "室內預報需要家居感應器",
-    wxHot: "最熱 {a}:00–{b}:00 · 請開風扇或冷氣", wxWarm: "室內偏熱 · 拉上窗簾，多喝水",
+    snNow: "家中現在 {c}°", snLast: "最後讀數 {c}°", snJust: "剛剛", snMin: "{m} 分鐘前", snHr: "{h} 小時前", snSim: "模擬", snReal: "感應器",
+    wxIn: "{n}家中室內", wxInEst: "{n}家中室內 · 估計", wxOut: "室外 · 香港", wxOutSub: "室外 {c}°", wxNoIn: "室內預報：請在「家人」加入家居資料",
+    wxHot: "最熱 {a}:00–{b}:00 · 請開風扇或冷氣", wxHotAll: "日夜都很熱 · 請開風扇或冷氣", wxWarm: "室內偏熱 · 拉上窗簾，多喝水",
     wxFine: "今天室內舒適。", wxHotOut: "室外非常炎熱 · 家中可能更熱", wxStrip: "全日室內溫度預測",
     logEmpty: "今天暫時沒有記錄。",
     lAskYou: "{m}請{n}報平安。",
@@ -771,6 +809,8 @@ const T = {
     wkLegOk: "全部回覆", wkLegMiss: "有問安未回覆", wkLegHelp: "按了求助", wkLegNone: "沒有問安",
     wkTemp: "顏色代表當天最高溫度（如有室內數據則用室內溫度）。",
     pfFloor: "住在哪一層？", pfFacing: "主要窗戶向哪個方向？", pfAc: "家中降溫設備", pfAlone: "家中有誰同住？",
+    ps_fl_low: "低層", ps_fl_mid: "中層", ps_fl_high: "高層", ps_fl_top: "頂樓", ps_fc_w: "西", ps_fc_s: "南", ps_fc_e: "東", ps_fc_n: "北", ps_fc_x: "不清楚",
+    ps_ac_yes: "熱天開冷氣", ps_ac_rare: "很少開冷氣", ps_ac_fan: "只有風扇", ps_ac_no: "沒有", ps_al_yes: "獨居", ps_al_no: "與人同住",
     fl_low: "低層（1 至 5 樓）", fl_mid: "中層", fl_high: "高層", fl_top: "頂樓（屋頂之下）",
     fc_w: "西", fc_s: "南", fc_e: "東", fc_n: "北", fc_x: "不清楚",
     ac_yes: "有冷氣，熱天會開", ac_rare: "有冷氣，但很少開", ac_fan: "只有風扇", ac_no: "沒有降溫設備",
@@ -779,7 +819,7 @@ const T = {
     pfTop: "頂樓單位在屋頂之下，最容易變熱。", pfWest: "西向窗戶下午日照強烈。",
     pfAcLow: "很少或沒有降溫設備：酷熱日風險較高。", pfAloneN: "獨居：問安更加重要。",
     pfHigher: "受熱風險：比一般高", pfUsual: "受熱風險：未有額外風險因素",
-    pfModel: "室內預報推出後會用這些資料。目前只儲存在此裝置上。",
+    pfModel: "用於「今天」的室內估計。只會與家人已連結的手機分享。",
     acTitle: "{f}", acNoName: "我們的家", acLead: "全家共用一個帳戶，每個人都會收到提示。",
     acMe: "誰在使用這部手機？", acMembers: "家庭成員", acAdd: "加入家庭成員", acAddBtn: "加入",
     acThis: "這部手機", acCare: "受照顧者", ftMembers: "{k} 位家人使用", sumNoPhone: "未有電話號碼", sumChecks: "{w} 分鐘無回覆便提示 · 酷熱日問安 {k} 次", sumChecks0: "{w} 分鐘無回覆便提示", sumHomeNone: "未填寫", sumHomeHi: "受熱風險較高 · {k} 項原因", sumHomeHi1: "受熱風險較高 · 1 項原因", sumHomeOk: "沒有額外受熱風險", sumLinkOff: "只在此手機", sumAlertsOn: "已開啟", sumAlertsOff: "未開啟", pvSum: "只有家人看到 · 可隨時刪除", acRemove: "移除{x}", acFamName: "家庭名稱",
@@ -912,7 +952,53 @@ function forecast() {
   if (!F) return null;
   const date = F.target || F.forecast_date, pred = F.pred ?? F.predicted_max_c, alertAt = F.alert_at ?? F.alert_at_c ?? 32;
   if (!date || pred == null) return null;
-  return {date, asof: F.asof || F.last_data_date || null, pred: Number(pred), alertAt: Number(alertAt), indoor: indoorOf(F)};
+  return {date, asof: F.asof || F.last_data_date || null, pred: Number(pred), alertAt: Number(alertAt), indoor: indoorOf(F) || indoorEstimate(date, Number(pred))};
+}
+/* ---------- indoor estimate from the home details (same model as indoor.py on the ai branch, README Part A 7.14) ----------
+   Used when forecast.js has no indoor forecast for this home. Hour by hour the flat follows the outdoor air slowly,
+   gains heat from sun on the window side (and the roof on the top floor), and is capped by the AC while it runs.
+   Starting numbers are assumptions until home sensors refit them. The day's low is taken as 4.5 °C below the
+   forecast maximum; sun is the month's average at King's Park (2000 onwards). */
+const IND = {a: 0.10, w: 0.30, r: 0.22, g: 0.06, dtr: 4.5, floorSun: {low: 0.55, mid: 0.8, high: 1, top: 1},
+  ac: {yes: [13, 24, 27], rare: [19, 23, 28.5]}, face: {n: 0, e: 90, s: 180, w: 270},
+  gsr: [11.3, 11.2, 11.8, 12.8, 14.7, 15.0, 17.7, 16.2, 15.8, 14.7, 12.3, 11.4]};
+function sunOnWalls(doy, gsr) {
+  const R = Math.PI / 180, lat = 22.3 * R, out = {roof: [], n: [], e: [], s: [], w: []};
+  const b = 360 / 365 * (doy - 81) * R, eot = 9.87 * Math.sin(2 * b) - 7.53 * Math.cos(b) - 1.5 * Math.sin(b);
+  const dec = 23.44 * R * Math.sin(360 / 365 * (284 + doy) * R), el = [], az = [];
+  for (let h = 0; h < 24; h++) {
+    const ha = 15 * (h + 0.5 + (4 * (114.17 - 120) + eot) / 60 - 12) * R;
+    const se = Math.sin(lat) * Math.sin(dec) + Math.cos(lat) * Math.cos(dec) * Math.cos(ha);
+    el.push(Math.asin(Math.max(-1, Math.min(1, se))));
+    az.push(Math.atan2(Math.sin(ha), Math.cos(ha) * Math.sin(lat) - Math.tan(dec) * Math.cos(lat)) / R + 180);
+  }
+  const sn = el.map(e => Math.max(0, Math.sin(e))), tot = sn.reduce((x, y) => x + y, 0);
+  const i0 = 1.367 * (1 + 0.033 * Math.cos(360 * doy / 365 * R)), kt = Math.min(0.8, gsr / (i0 * tot * 3.6));
+  const kd = Math.min(1, Math.max(0.15, 1.39 - 4.03 * kt + 5.53 * kt ** 2 - 3.11 * kt ** 3));
+  for (let h = 0; h < 24; h++) {
+    const g = gsr / 3.6 * sn[h] / tot, d = kd * g, beam = sn[h] > 0.05 ? (g - d) / sn[h] : 0;
+    out.roof.push(g);
+    for (const k of "nesw") out[k].push(beam * Math.max(0, Math.cos(el[h]) * Math.cos((az[h] - IND.face[k]) * R)) + 0.5 * d + 0.1 * g);
+  }
+  return out;
+}
+function indoorEstimate(date, tmax) {
+  const p = S && S.profile || {};
+  if (!p.floor && !p.facing) return null;                       // needs at least the floor or the window side
+  const d = new Date(date + "T12:00"), doy = Math.round((d - new Date(d.getFullYear(), 0, 1)) / 864e5) + 1;
+  const sun = sunOnWalls(doy, IND.gsr[d.getMonth()]), tmin = tmax - IND.dtr;
+  const out = Array.from({length: 24}, (_, h) => h < 6 ? tmin + 0.12 * (tmax - tmin) * (6 - h) / 6
+    : h <= 14 ? tmin + (tmax - tmin) * (1 - Math.cos(Math.PI * (h - 6) / 8)) / 2
+    : tmin + (tmax - tmin) * (1 + Math.cos(Math.PI * (h - 14) / 16)) / 2);
+  const win = IND.face[p.facing] != null ? sun[p.facing] : sun.e.map((x, i) => (x + sun.w[i]) / 2);
+  const w = IND.w * (IND.floorSun[p.floor] ?? 0.8), r = p.floor === "top" ? IND.r : 0, ac = IND.ac[p.ac];
+  let T = out[0] + 1; const hours = [];
+  for (let day = 0; day < 4; day++) for (let h = 0; h < 24; h++) {   // three days to settle, the fourth is the answer
+    if (ac && h >= ac[0] && h < ac[1]) T = Math.min(T, ac[2]);
+    if (day === 3) hours.push(Math.round(T * 10) / 10);
+    T += IND.a * (out[h] - T) + w * win[h] + r * sun.roof[h] + IND.g;
+  }
+  return {hours, max: Math.max(...hours), est: true};
 }
 function ageDays(f) { return f && f.asof ? daysBetween(f.asof, dayKey()) : 0; }
 function current(f) { const d = f ? daysBetween(dayKey(), f.date) : -1; return d === 0 || d === 1; }
@@ -923,9 +1009,13 @@ function risk(f) { if (!f) return null; const a = level(f), b = f.indoor ? ileve
   return r[Math.max(r.indexOf(a), r.indexOf(b))]; }
 function hotToday() { const f = forecast(); return f && f.date === dayKey() && risk(f) === "bad"; }
 function slotList() { return S.slots.split(",").map(s => s.trim()).filter(s => /^\d{1,2}:\d{2}$/.test(s)); }
-function hotSpan(hrs) {  // first and last hour at or above IN_BAD
-  const hot = hrs.map((c, h) => c >= IN_BAD ? h : -1).filter(h => h >= 0);
-  return hot.length ? [hot[0], hot[hot.length - 1] + 1] : null;
+function hotSpan(hrs) {  // the stretch of hours at or above IN_BAD around the hottest hour; may run past midnight
+  const pk = hrs.indexOf(Math.max(...hrs)); if (hrs[pk] < IN_BAD) return null;
+  let a = 0, b = 0;
+  while (a < 23 && hrs[(pk - a - 1 + 24) % 24] >= IN_BAD) a++;
+  while (a + b < 23 && hrs[(pk + b + 1) % 24] >= IN_BAD) b++;
+  const start = (pk - a + 24) % 24;
+  return [start, start + a + b + 1];   // end can pass 24: show it with % 24
 }
 const at = (s, base = new Date()) => { const [h, m] = s.split(":").map(Number), d = new Date(base); d.setHours(h, m, 0, 0); return d.getTime(); };
 
@@ -938,6 +1028,11 @@ function remSchedule() {
   return l;
 }
 const REM_MIN = 60;  // a reminder stays on screen for up to an hour
+/* "I need help" escalation (README B.1): family alarmed at once and every minute; at ESC_MIN[0] minutes with nobody
+   answering, everyone again plus the backup contact; at ESC_MIN[1], the emergency step. PROTOTYPE: the emergency step
+   only shows and logs what a real service would do. Hylas never dials or links 999 or any emergency number. */
+const ESC_MIN = [3, 8];
+let lastRing = 0;
 
 /* ---------- check-in logic ---------- */
 function ask(auto) {
@@ -970,6 +1065,16 @@ function tick() {
     log("lMiss", {w: S.windowMin}, "bad");
     alertFamily(t("stMiss"), t("aMissB", {t: hm(r.at)}));
     save(); return;
+  }
+  if (r && r.status === "help" && !r.ack) {
+    const m = (now - r.answeredAt) / 60000, lvl = m >= ESC_MIN[1] ? 2 : m >= ESC_MIN[0] ? 1 : 0;
+    if (lvl > (r.esc || 0)) {
+      r.esc = lvl; r["esc" + lvl] = now;
+      log(lvl === 2 ? "lEsc2" : "lEsc1", {k: ESC_MIN[lvl - 1]}, "bad");
+      alertFamily(t("stHelp"), t(lvl === 2 ? "lEsc2" : "lEsc1", {k: ESC_MIN[lvl - 1]}));
+      lastRing = now; save(); return;
+    }
+    if (now - Math.max(lastRing, r.answeredAt) >= 60000) { lastRing = now; beep(); try { navigator.vibrate && navigator.vibrate([300, 150, 300]); } catch (e) {} }
   }
   const f = forecast();
   if (f && !f.sample && f.date === dayKey()) { const h = H(); h.out = f.pred; h.in = f.indoor ? f.indoor.max : null; }  // for the week view
@@ -1048,7 +1153,8 @@ const SAY = {
 function renderVoice() {
   const b = $("eVoice");
   b.setAttribute("aria-pressed", P.voice);
-  b.innerHTML = `<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 10v4h4l5 4V6L8 10z"/>${P.voice ? '<path d="M16.5 8.5a5 5 0 0 1 0 7M19 6a8.5 8.5 0 0 1 0 12"/>' : '<path d="m17 9 5 6M22 9l-5 6"/>'}</svg><span lang="zh-HK">${P.voice ? "聲音 開" : "聲音 關"}</span><span>${P.voice ? "Voice on" : "Voice off"}</span>`;
+  b.innerHTML = `<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 10v4h4l5 4V6L8 10z"/>${P.voice ? '<path d="M16.5 8.5a5 5 0 0 1 0 7M19 6a8.5 8.5 0 0 1 0 12"/>' : '<path d="m17 9 5 6M22 9l-5 6"/>'}</svg>`;
+  b.setAttribute("aria-label", P.voice ? "聲音 開 Voice on" : "聲音 關 Voice off"); b.title = P.voice ? "聲音 開 Voice on" : "聲音 關 Voice off";
   $("eVnote").hidden = !(P.voice && !zhVoice);
   $("eVnote").innerHTML = `<span lang="zh-HK">此裝置沒有廣東話語音。</span> This device has no Cantonese voice.`;
 }
@@ -1085,6 +1191,15 @@ function statusHead(ico, k, v, p, pv) {
   return `<div class="who"><div class="avatar">${face(who(), S.photo)}<span class="badge">${ICON[ico]}</span></div>
     <div><p class="big">${esc(t(k, v))}</p><p>${esc(t(p, pv))}</p></div></div>`;
 }
+// The three escalation steps as a small picture: done (tick), next (time it will happen), or stopped by "I'm on it".
+function escSteps(r) {
+  const at = k => r.answeredAt + ESC_MIN[k] * 60000;
+  const steps = [["escS1", r.answeredAt, true], ["escS2", r.esc1 || at(0), (r.esc || 0) >= 1], ["escS3", r.esc2 || at(1), (r.esc || 0) >= 2]];
+  return `<ol class="esc">${steps.map(([k, tm, done], i) => {
+    const off = !done && r.ack;
+    return `<li class="${done ? "done" : off ? "off" : ""}${i === 2 ? " last" : ""}"><i>${done ? ICON.ok : i + 1}</i><span><b>${esc(t(k, {l: list(S.members.map(m => m.name))}))}</b><small>${off ? esc(t("escOff")) : (done ? "" : "~") + hm(tm)}</small></span></li>`;
+  }).join("")}</ol>${(r.esc || 0) >= 2 ? `<p class="esctest">${esc(t("escTest"))}</p>` : ""}`;
+}
 const sentTo = () => S.members.length ? `<p class="sentto">${esc(t("sentTo", {l: list(S.members.map(m => m.name))}))}</p>` : "";
 
 let tab = "today", logAll = false;
@@ -1112,8 +1227,8 @@ function renderFamily() {
         `<div class="row">${callButtons()}<button class="btn" data-act="resolve">${esc(t("reached"))}</button></div>`;
   } else if (r && r.status === "help") {
     cls = "bad";
-    h = statusHead("bad", "stHelp", null, "stHelpP", {t: hm(r.answeredAt)}) + sentTo() +
-        `<div class="row">${callButtons()}<button class="btn" data-act="resolve">${esc(t("reached"))}</button></div>`;
+    h = statusHead("bad", "stHelp", null, r.ack ? "stAck" : "stHelpP", {t: hm(r.ack ? r.ack.at : r.answeredAt), x: r.ack && r.ack.by}) + escSteps(r) +
+        `<div class="row">${r.ack ? "" : `<button class="btn onit" data-act="onit">${ICON.ok}${esc(t("ackBtn"))}</button>`}${callButtons()}<button class="btn" data-act="resolve">${esc(t("reached"))}</button></div>`;
   } else if (S.lastOk && dayKey(S.lastOk) === dayKey()) {
     cls = "ok"; h = statusHead("ok", "stOk", null, "stOkP", {t: hm(S.lastOk)});
   } else {
@@ -1152,8 +1267,22 @@ const CHIP = {
   ok: CI('<path d="m5 12.5 4.5 4.5L19 7.5"/>'),
   sun: CI('<circle cx="12" cy="12" r="4"/><path d="M12 2.5v2M12 19.5v2M2.5 12h2M19.5 12h2M5.3 5.3l1.4 1.4M17.3 17.3l1.4 1.4M5.3 18.7l1.4-1.4M17.3 6.7l1.4-1.4"/>'),
   home: CI('<path d="M4 11.5 12 5l8 6.5V19a1 1 0 0 1-1 1h-4v-5h-6v5H5a1 1 0 0 1-1-1z"/>')};
+/* Live indoor reading from a home sensor: S.sensor = {temp, at (ms), sim}. No sensor exists yet;
+   dev mode can add a simulated one. Older than 30 minutes shows as the last reading, greyed. */
+const SENSOR_OLD_MIN = 30;
+function renderSensor() {
+  const el = $("sensorNow"), r = S.sensor;
+  if (!r || typeof r.temp !== "number") { el.hidden = true; return; }
+  const m = Math.max(0, Math.round((Date.now() - r.at) / 60000)), old = m > SENSOR_OLD_MIN;
+  const sig = JSON.stringify([r, m, P.lang]); if (el.dataset.sig === sig && !el.hidden) return; el.dataset.sig = sig;
+  const ago = m < 1 ? t("snJust") : m < 90 ? t("snMin", {m}) : t("snHr", {h: Math.round(m / 60)});
+  el.className = "sensor" + (old ? " old" : "") + (!old && r.temp >= IN_BAD ? " bad" : "");
+  el.innerHTML = `${CHIP.therm}<span>${esc(t(old ? "snLast" : "snNow", {c: "@@"})).replace("@@", `<b>${r.temp.toFixed(1)}</b>`)}</span><small>${esc(ago)} · ${esc(t(r.sim ? "snSim" : "snReal"))}</small>`;
+  el.hidden = false;
+}
 function renderHeat() {
-  const f = forecast(), card = $("heatCard"), sig = JSON.stringify([f, P.lang, new Date().getHours(), S.slots, S.name, S.careRole]);
+  renderSensor();
+  const f = forecast(), card = $("heatCard"), sig = JSON.stringify([f, P.lang, new Date().getHours(), S.slots, S.name, S.careRole, S.profile]);
   if (card.dataset.sig === sig) return; card.dataset.sig = sig;
   if (!f) {
     card.className = "wx none"; card.style.background = ""; card.style.boxShadow = "";
@@ -1171,14 +1300,14 @@ function renderHeat() {
   card.style.boxShadow = `0 16px 30px -18px ${rgb(main, .8)}`;
   document.documentElement.style.setProperty("--tint", current(f) ? rgb(main, .24) : "rgba(150,140,130,.12)");
   $("wxScene").outerHTML = `<span id="wxScene" style="display:contents">${scene(main, "sc")}</span>`;
-  $("wxWhere").textContent = I ? t("wxIn") : t("wxOut");
+  $("wxWhere").textContent = I ? t(I.est ? "wxInEst" : "wxIn") : t("wxOut");
   const ahead = daysBetween(dayKey(), f.date);
   $("hDate").textContent = (ahead === 0 ? t("today") + " · " : ahead === 1 ? t("tomorrow") + " · " : ahead < 0 ? t("past") + " · " : "") + shortDate(f.date, locale());
   $("wxDeg").textContent = main.toFixed(0) + "°";
   $("wxLvl").textContent = t("lv" + lv);
   $("wxSub").textContent = I ? t("wxOutSub", {c: f.pred.toFixed(0)}) : t("wxNoIn");
   let hint = "";
-  if (I) { const sp = hotSpan(I.hours); hint = sp ? t("wxHot", {a: pad(sp[0]), b: pad(sp[1] % 24)}) : lv === "watch" ? t("wxWarm") : t("wxFine"); }
+  if (I) { const sp = hotSpan(I.hours); hint = sp ? (sp[1] - sp[0] >= 20 ? t("wxHotAll") : t("wxHot", {a: pad(sp[0]), b: pad(sp[1] % 24)})) : lv === "watch" ? t("wxWarm") : t("wxFine"); }
   else hint = rk === "bad" ? t("wxHotOut") : "";
   // "Hottest 13:00–22:00 · fan or AC on" becomes two chips, each with a picture.
   const hk = I ? (hotSpan(I.hours) ? "hot" : lv === "watch" ? "warm" : "fine") : rk === "bad" ? "out" : "";
@@ -1200,7 +1329,7 @@ function renderHeat() {
     : rk === "bad" ? (slotList().length ? t("planOn", {s: slotList().join(", ")}) : t("planOff"))
     : t("planIdle");
   $("hSrc").textContent = f.sample ? t("srcSample")
-    : t("srcModel", {d: longDate(f.asof || f.date, locale())}) + t("srcTail") + (I ? t("srcIn") : "");
+    : t("srcModel", {d: longDate(f.asof || f.date, locale())}) + t("srcTail") + (I ? t(I.est ? "srcInEst" : "srcIn") : "");
 }
 
 /* ---------- week view ---------- */
@@ -1366,10 +1495,32 @@ $("famBox").addEventListener("change", async e => {
 });
 
 /* ---------- home profile ---------- */
+/* Home details as picture tiles. A hidden select per question keeps the value, so saving works as before. */
+const PSV = d => `<svg width="34" height="34" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">${d}</svg>`;
+const bld = n => PSV(`<path d="M6 21V5h12v16M4 21h16"/>${[0, 1, 2, 3].map(i => `<rect x="7.5" y="${16.5 - i * 3.6}" width="9" height="2.6" rx=".6" ${i === n ? 'fill="currentColor" stroke="none"' : 'stroke-width="1" opacity=".5"'}/>`).join("")}${n === 3 ? '<path d="M5 5 12 1.8 19 5" stroke-width="2.2"/>' : ""}`);
+const compass = deg => PSV(`<circle cx="12" cy="12" r="9"/>` + (deg == null ? '<path d="M9.6 9.4a2.5 2.5 0 1 1 3.3 2.4c-.6.3-.9.8-.9 1.4v.6M12 16.6v.2" stroke-width="2.2"/>'
+  : `<g transform="rotate(${deg} 12 12)"><path d="M12 4.5 15 13h-6z" fill="currentColor" stroke="none"/><path d="M12 13v5" opacity=".5"/></g>`));
+const PICK_ICON = {
+  floor: {low: bld(0), mid: bld(1), high: bld(2), top: bld(3)},
+  facing: {n: compass(0), e: compass(90), s: compass(180), w: compass(270), x: compass(null)},
+  ac: {yes: PSV('<rect x="3" y="5" width="18" height="7" rx="2"/><path d="M6 9.5h12M7 15l-1 3M12 15v3.5M17 15l1 3"/>'),
+       rare: PSV('<rect x="3" y="5" width="18" height="7" rx="2"/><path d="M6 9.5h12M12 15v3.5" /><path d="M8 15.5l-1 2M16 15.5l1 2" opacity=".35"/>'),
+       fan: PSV('<circle cx="12" cy="12" r="2"/><path d="M12 10c-1-4 0-7 3-7s3 4-1 7M14 12c4-1 7 0 7 3s-4 3-7-1M12 14c1 4 0 7-3 7s-3-4 1-7M10 12c-4 1-7 0-7-3s4-3 7 1"/>'),
+       no: PSV('<circle cx="12" cy="12" r="9"/><path d="M5.6 5.6l12.8 12.8"/>')},
+  alone: {yes: PSV('<circle cx="12" cy="8" r="3.4"/><path d="M5.5 20c.8-3.6 3.4-5.6 6.5-5.6s5.7 2 6.5 5.6"/>'),
+          no: PSV('<circle cx="8.5" cy="8.5" r="3"/><path d="M3 19.5c.7-3.2 2.9-5 5.5-5s4.8 1.8 5.5 5"/><circle cx="16.5" cy="9" r="2.6"/><path d="M15.5 14.6c2.6-.3 4.7 1.3 5.4 4.4"/>')}};
 function profileHTML(prefix, vals) {
-  return PROFILE.map(([k, q, opts, p]) => `<label class="field"><span>${esc(t(q))}</span><select data-pf="${k}" id="${prefix}${k}">
-    <option value="">${esc(t("pfPick"))}</option>${opts.map(o => `<option value="${o}"${vals[k] === o ? " selected" : ""}>${esc(t(p + o))}</option>`).join("")}</select></label>`).join("");
+  return PROFILE.map(([k, q, opts, p]) => `<fieldset class="pick"><legend>${esc(t(q))}</legend><div class="ptiles${opts.length > 4 ? " five" : ""}">
+    ${opts.map(o => `<button type="button" class="pt" data-pick="${k}" data-v="${o}" aria-pressed="${vals[k] === o}">${PICK_ICON[k][o]}<span>${esc(t("ps_" + p + o))}</span></button>`).join("")}</div>
+    <select data-pf="${k}" id="${prefix}${k}" hidden><option value=""></option>${opts.map(o => `<option value="${o}"${vals[k] === o ? " selected" : ""}>${esc(t(p + o))}</option>`).join("")}</select></fieldset>`).join("");
 }
+// Tap a tile to choose it (tap again to clear); the hidden select changes and the usual change handlers save it.
+document.addEventListener("click", e => {
+  const b = e.target.closest("[data-pick]"); if (!b) return;
+  const box = b.closest("fieldset"), sel = box.querySelector("select"), v = b.getAttribute("aria-pressed") === "true" ? "" : b.dataset.v;
+  box.querySelectorAll("[data-pick]").forEach(x => x.setAttribute("aria-pressed", x.dataset.v === v));
+  sel.value = v; sel.dispatchEvent(new Event("change", {bubbles: true}));
+});
 function profileNotes(v) {
   const n = [];
   if (v.floor === "top") n.push(t("pfTop"));
@@ -1533,52 +1684,55 @@ const ELV = {bad: ["酷熱", "Very hot"], watch: ["炎熱", "Hot"], ok: ["舒適
 function renderElder() {
   const now = new Date(), r = S.request, f = forecast(), rk = risk(f), live = f && current(f);
   $("eClock").textContent = hm(now);
-  $("eDate").textContent = longDate(dayKey(), "zh-HK") + " · " + longDate(dayKey());
+  $("eDate").innerHTML = `<span lang="zh-HK">${now.toLocaleDateString("zh-HK", {month: "long", day: "numeric", weekday: "long"})}</span> <small>${now.toLocaleDateString("en-GB", {weekday: "short", day: "numeric", month: "short"})}</small>`;
   // sky: colour and scene follow today's (or tomorrow's) temperature; calm blue when there is no forecast
   const c = live ? (f.indoor ? f.indoor.max : f.pred) : 24.5, hs = JSON.stringify([c, live]);
   if ($("eHero").dataset.h !== hs) { $("eHero").dataset.h = hs; $("eHero").style.background = heatBg(c); $("elScene").innerHTML = scene(c, "el").replace("xMaxYMax slice", "xMaxYMax meet"); }
-  const dh = live ? `<b lang="zh-HK">${f.date === dayKey() ? "今天" : "明天"}${ELV[rk][0]}</b><span>${f.date === dayKey() ? "Today" : "Tomorrow"}: ${ELV[rk][1]} · 室外 Outdoors ${f.pred.toFixed(0)}°</span>` : "";
+  const dh = "";   // the sky is a picture only; the message card below says how hot it is
   if ($("eDay").dataset.h !== dh) { $("eDay").innerHTML = dh; $("eDay").dataset.h = dh; }
   const ein = $("eIn");
   if (f && f.indoor && f.date === dayKey()) {
     const ci = f.indoor.hours[now.getHours()];
     ein.hidden = false;
-    const h = `<span class="t">${ci.toFixed(0)}°</span><span><span class="zh" lang="zh-HK">家中現在</span><span class="en">Indoors now</span></span>`;
+    const h = `${EI.home.replace(/30/g, "20")}<span class="t">${ci.toFixed(0)}°</span><span class="zh" lang="zh-HK">家中</span>`;
     if (ein.dataset.h !== h) { ein.innerHTML = h; ein.dataset.h = h; }
   } else ein.hidden = true;
   const asking = r && r.status === "waiting", R = S.reminder;
   $("elder").classList.toggle("asking", !!asking);
   const m = $("eMsg"), rep = `<button class="rep" data-act="repeat">${ICON.spk}<span lang="zh-HK">再聽一次</span></button>`;
   const voiceRow = P.voice && zhVoice ? `<div class="mrow">${rep}</div>` : "";
-  const mk = (icon, zh, en, zh2) => `<span class="mi">${icon}</span><span class="zh" lang="zh-HK">${zh}</span>${zh2 ? `<span class="zh2" lang="zh-HK">${zh2}</span>` : ""}<span class="en">${en}</span>`;
+  const mk = (icon, zh, en) => `<span class="mi">${icon}</span><span class="zh" lang="zh-HK">${zh}</span><span class="en">${en}</span>`;
+  const pics = l => `<div class="pics">${l.map(([i, zh, en]) => `<span>${i}<b lang="zh-HK">${zh}</b><small>${en}</small></span>`).join("")}</div>`;
   let cls = "msg", h, say = "", sayKey = "", iconBg = "";
   if (asking) {
     cls += " ask"; say = SAY.ask; sayKey = "ask" + r.at;
-    h = mk(EI.bell, "家人想知道你是否安好", "Your family is checking on you", "請按綠色按鈕") + voiceRow;
+    h = mk(EI.bell, "家人想問你好嗎？", "Are you OK? Press green") + voiceRow;
   } else if (r && r.status === "help") {
-    cls += " told"; say = SAY.told; sayKey = "told" + r.answeredAt;
-    h = mk(ICON.phone.replace(/18/g, "30"), "已通知家人", "Your family has been told. Emergency: 999", "如有緊急情況，請致電 999");
+    cls += " told"; say = SAY.told; sayKey = "told" + r.answeredAt + (r.ack ? "a" : "");
+    h = r.ack ? mk(EI.heart, "家人正在聯絡你", esc(r.ack.by) + " is on it")
+              : mk(ICON.phone.replace(/18/g, "30"), "已通知家人", "Family told") + `<span class="chipw sos">緊急 Emergency 999</span>`;
   } else if (R) {
     cls += " rem"; say = SAY[R.type]; sayKey = "rem" + R.type + R.slot + R.at;
-    h = R.type === "water" ? mk(ICON.drop, "記得喝水", "Time for a glass of water") : mk(ICON.fan, "請開風扇或冷氣", "It's hot indoors. Turn on cooling", "家中很熱");
+    h = R.type === "water" ? mk(ICON.drop, "記得喝水", "Drink water") : mk(ICON.fan, "開風扇或冷氣", "Turn on cooling");
     h += `<div class="mrow"><button class="mbtn" data-act="ack"><span lang="zh-HK">好</span> · Done</button>${P.voice && zhVoice ? rep : ""}</div>`;
   } else if (live && rk === "bad") {
     cls += " hot"; iconBg = rgb(c);
     const sp = f.indoor ? hotSpan(f.indoor.hours) : null;
-    h = mk(EI.sun, (f.date === dayKey() ? "今天" : "明天") + "非常炎熱", "Very hot. Drink water and keep cool", "多喝水，開風扇或冷氣") +
-        (sp ? `<span class="chipw" style="background:${rgb(c)};grid-column:2;justify-self:start">最熱 Hottest ${pad(sp[0])}:00–${pad(sp[1] % 24)}:00</span>` : "");
+    h = mk(EI.sun, (f.date === dayKey() ? "今天" : "明天") + "非常炎熱", f.date === dayKey() ? "Very hot today" : "Very hot tomorrow") +
+        (sp ? `<span class="chipw" style="background:${rgb(c)}">最熱 ${pad(sp[0])}:00–${pad(sp[1] % 24)}:00</span>` : "") +
+        pics([[ICON.drop, "飲水", "Water"], [ICON.fan, "開冷氣", "Cool"]]);
   } else if (!S.consent) {
-    h = mk(EI.home, "家人正在設定 Hylas", "Your family is setting up Hylas");
+    h = mk(EI.home, "家人正在設定", "Setting up");
   } else if (S.lastOk && dayKey(S.lastOk) === dayKey()) {
-    cls += " done"; h = mk(EI.heart, "今天已報平安", "You checked in today at " + hm(S.lastOk), "家人知道你安好");
-  } else { h = mk(EI.heart, "按綠色按鈕報平安", "Press green to tell your family you're OK"); }
+    cls += " done"; h = mk(EI.heart, "今天已報平安", "Checked in " + hm(S.lastOk));
+  } else { h = mk(EI.heart, "沒事就按綠色", "Press green if you're OK"); }
   m.className = cls;
   if (m.dataset.h !== h) { m.innerHTML = h; m.dataset.h = h; }
   const mi = m.querySelector(".mi"); if (mi) mi.style.background = iconBg;
   const recentOk = r && r.answeredAt && r.status === "ok" && Date.now() - r.answeredAt < 8000;
   const recentRem = S.remThanks && Date.now() - S.remThanks < 6000;
   $("eThanks").hidden = !(recentOk || recentRem);
-  $("eThanks").textContent = "謝謝！已通知家人。 Thank you, your family has been told.";
+  $("eThanks").textContent = "謝謝！ Thank you";
   if (recentOk && !sayKey) { say = SAY.thanks; sayKey = "thx" + r.answeredAt; }
   if (sayKey && sayKey !== lastSpoken) { lastSpoken = sayKey; speak(say); }
   if (say) lastSay = say;
@@ -1646,6 +1800,7 @@ $("status").addEventListener("click", e => {
   const a = e.target.closest("[data-act]"); if (!a) return;
   if (a.dataset.act === "cancel") { S.request.status = "cancelled"; H().asked = Math.max(0, H().asked - 1); log("lCancel"); }
   if (a.dataset.act === "resolve") { S.request.status = "resolved"; log("lReached"); stopTitle(); }
+  if (a.dataset.act === "onit" && S.request && !S.request.ack) { S.request.ack = {by: meName(), at: Date.now()}; log("lAck", {x: meName()}, "ok"); stopTitle(); }
   if (a.dataset.act === "settings") { tab = "settings"; render(); $("setPhone").focus(); return; }
   save();
 });
@@ -1682,6 +1837,10 @@ $("dWeek").addEventListener("click", () => {
   sampleFamily(); tab = "week"; save();
 });
 $("dModel").addEventListener("click", () => { S.heatOverride = null; save(); });
+$("dSensor").addEventListener("click", () => {
+  const f = forecast(), h = new Date().getHours(), base = f && f.indoor ? f.indoor.hours[h] : 28 + Math.random() * 4;
+  S.sensor = {temp: Math.round((base + (Math.random() - .5) * 1.2) * 10) / 10, at: Date.now(), sim: true}; save();
+});
 $("dReset").addEventListener("click", wipe);
 
 /* ---------- views ---------- */

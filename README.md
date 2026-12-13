@@ -921,6 +921,13 @@ Read this section before changing anything.
 4. An alert shows a red status with buttons to call the older person and a backup contact, flashes the tab title, plays a sound, vibrates where the phone allows, and shows a system notification if the family allowed notifications in Settings.
 5. The family taps **I've reached them** to close the alert. Every step goes into the **Today** log.
 
+**"I need help" escalation** (`ESC_MIN` in `demo/index.html`):
+- At once: the family is alerted, and the alarm sounds again every minute.
+- 3 minutes with nobody tapping **I'm on it**: everyone is alerted again, plus the backup contact.
+- 8 minutes (5 more): the **emergency step**. **Prototype: test mode only.** It shows and logs what a real service would do (contact the telecare provider); Hylas never dials, links or messages 999 or any emergency number.
+- **I'm on it** stops the escalation, shows "Ka Yan is on it" to everyone, and tells the home screen "Your family is on it". The status card shows the three steps as done, coming (with the time) or not needed.
+- The steps only advance while a linked phone or the home screen has the app open; a real service needs a server to run them.
+
 The older person can also press **I'm OK** without being asked. That counts as a check-in.
 
 ## B.2 Running the demo
@@ -940,6 +947,7 @@ In dev mode both screens appear side by side (on a phone, switch between them wi
 - **Make today very hot**: uses a sample 34.6°C day so the heat advice and automatic check-ins show in winter.
 - **Trigger automatic check-in**: runs a hot-day check-in now instead of waiting for 10:00.
 - **Use model forecast**: goes back to `demo/forecast.js` from `pipeline.py`.
+- **Simulate sensor reading**: puts a made-up "inside now" reading on the Today card (near the indoor estimate for this hour), marked "simulated". Dev mode only.
 - **Reset demo**: clears everything.
 
 To show the two screens on separate tabs, open `demo/index.html?view=family` and `demo/index.html?view=home` in the same browser. They stay in sync.
@@ -978,7 +986,7 @@ The heat forecast on Today is a weather-app style card:
 - **One plain sentence**, for example "Hottest indoors 13:00 to 22:00. Fan or air conditioning on."
 - **Hourly row** (06:00 to 23:00), current slot underlined.
 
-**Home screen (tablet):** the top third is a drawn sky in the day's heat colour with a big clock, the indoor temperature and the voice button, and the day's heat in one word ("今天酷熱 / Very hot"). Below it, one short message with a big icon (hot day, check-in request, reminder, help sent, checked in), the big green **我沒事 I'm OK** button and the **我需要幫助 I need help** button.
+**Home screen (tablet):** few words, big pictures. The top third is a drawn sky in the day's heat colour with a big clock, a short date (Chinese, then a small English one), the home temperature ("29° 家中") and an icon-only voice button. Below it, one message: an icon, one big Chinese line and one short English line (for example 今天非常炎熱 / Very hot today). On hot days it adds the hottest hours and two picture tiles (飲水 Water, 開冷氣 Cool). Then the big green **我沒事 I'm OK** button and the **我需要幫助 I need help** button. After help is pressed it shows 已通知家人 / Family told with an "緊急 Emergency 999" label (text only, not a link), and 家人正在聯絡你 once someone taps "I'm on it".
 
 **Today tab** is kept short and visual: status (avatar with a tick, clock or warning), the check button, the heat card, the last three log entries with an icon each (tap to show all), and the forecast notes and accuracy folded into "About this forecast". The heat card's advice is shown as chips with a picture each, for example a clock with "Hottest 13:00–22:00" and a fan with "Fan or AC on"; the strings are split at " · ".
 
@@ -988,7 +996,9 @@ The heat forecast on Today is a weather-app style card:
 indoor: { hours: [24 numbers, °C for 00:00 to 23:00 on the forecast date], max_c: 33.1 }
 ```
 
-Indoor levels are provisional until the team agrees thresholds: very hot at 32°C or more, hot at 29°C or more. (WHO Europe heat-health guidance suggests keeping indoor temperatures below 32°C by day; **[unverified: confirm source and threshold]**.) The day's risk is the worse of indoor and outdoor, and automatic check-ins run when that is very hot. Without `indoor`, the card shows the outdoor forecast and says an indoor forecast needs a home sensor. **Make today very hot** includes a sample indoor curve, labelled as a sample.
+Indoor levels are provisional until the team agrees thresholds: very hot at 32°C or more, hot at 29°C or more. (WHO Europe heat-health guidance suggests keeping indoor temperatures below 32°C by day; **[unverified: confirm source and threshold]**.) The day's risk is the worse of indoor and outdoor, and automatic check-ins run when that is very hot. Without `indoor`, the app **estimates the indoor temperature itself** from the home details saved under Family (floor, window side, cooling), using the same model as `indoor.py` (Part A 7.14): the day's low is taken as 4.5 °C below the forecast maximum, and the sun is the month's average at King's Park. The card then says "Mum's home, indoors · estimate", the forecast notes say it is estimated, not measured, and the day's risk, automatic check-ins and reminders use it like a real indoor forecast. The hottest stretch is the run of hours at or above 32 °C around the peak, and may run past midnight ("Hottest 14:00–04:00"); 20 hours or more shows "Hot day and night". With neither `indoor` nor home details, the card shows the outdoor forecast and asks for the home details. **Make today very hot** includes a sample indoor curve, labelled as a sample.
+
+**Live sensor reading.** When the home has a sensor, its latest reading is saved in the shared state as `sensor: {temp, at, sim}` (°C, time in ms, whether simulated) and the Today card shows it above the chips: "29.7° inside now · 5 min ago · sensor". At 32 °C or more the number is marked red. A reading older than 30 minutes is greyed and shown as "Last reading 30.4° · 2 h ago". The line is display only: it does not yet change the risk level, check-ins or reminders. No real sensor is connected yet; dev mode has a button to simulate one.
 
 ## B.5 Family account, setup and privacy
 
@@ -999,7 +1009,7 @@ Indoor levels are provisional until the team agrees thresholds: very hot at 32°
 3. **Who you look after:** their role, name (optional; the role is used if empty) and phone.
 4. **About their home** (can be skipped): floor, which way the windows face, cooling, and whether they live alone.
 
-The **Family** tab starts with a picture of the family (the person looked after, a heart, and the family members' avatars), then one row per topic: family members, the person we look after, check-ins and reminders, about the home, link phones, alerts on this phone, privacy. Each row has a coloured icon and a one-line summary (for example "Higher heat risk · 4 reasons", "Only on this phone"); the form opens when the row is tapped. **Photos (optional).** Tap a family member's face, or the photo spot under "The person we look after", to pick a photo from the camera or gallery. It is cropped to a 160-pixel square JPEG (a few KB), saved with the family's shared state (so linked phones see it) and shown in the family picture, the member list and the Today status. "Remove photo" brings the initial back. Without a photo, each person keeps a coloured initial. Under **Family** you can add and remove family members, pick **who is using this phone** (saved per device, so one login works for everyone), edit the person looked after and their home, and **delete the account and all data** (tap twice). The home details show a short heat-exposure note, for example "Top-floor flats heat up most under the roof"; they are stored for the future indoor model and do not change the forecast yet.
+The **Family** tab starts with a picture of the family (the person looked after, a heart, and the family members' avatars), then one row per topic: family members, the person we look after, check-ins and reminders, about the home, link phones, alerts on this phone, privacy. Each row has a coloured icon and a one-line summary (for example "Higher heat risk · 4 reasons", "Only on this phone"); the form opens when the row is tapped. **Photos (optional).** Tap a family member's face, or the photo spot under "The person we look after", to pick a photo from the camera or gallery. It is cropped to a 160-pixel square JPEG (a few KB), saved with the family's shared state (so linked phones see it) and shown in the family picture, the member list and the Today status. "Remove photo" brings the initial back. Without a photo, each person keeps a coloured initial. Under **Family** you can add and remove family members, pick **who is using this phone** (saved per device, so one login works for everyone), edit the person looked after and their home, and **delete the account and all data** (tap twice). The home details (in setup and under Family) are **picture tiles**, not drop-down lists: a building with the floor lit, a compass for the window side, AC/fan/none, one or two people. Tap a tile to choose it, tap again to clear. They show a short heat-exposure note, for example "Top-floor flats heat up most under the roof", and feed the indoor estimate on Today (B.4).
 
 Alerts say who they were sent to ("Alert sent to: Ka Yan, Ming"), and the Today log says who did what ("Ka Yan asked Mum to check in").
 
