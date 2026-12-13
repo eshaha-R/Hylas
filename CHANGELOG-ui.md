@@ -4,6 +4,7 @@ One entry per commit, newest first: what changed and what improved on the previo
 
 ## 2026-12-13
 
+- **Indoor estimate on Today.** Before, the heat card showed only the outdoor forecast unless a sensor existed; now the app estimates Mum's flat hour by hour from the home details (same model as `indoor.py`, labelled "estimate"), and the warning uses it. Also fixed the hottest-hours chip for heat that lasts past midnight.
 - **"I need help" escalation, test mode.** Before, a help press alerted the family once; now the alarm repeats every minute, everyone plus the backup contact is alerted again at 3 minutes, and an emergency step is shown at 8 minutes (test only: no call is ever made). "I'm on it" stops it and tells Mum's screen.
 
 ## 2026-12-11

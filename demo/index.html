@@ -635,10 +635,10 @@ const T = {
     planIdle: "Automatic check-ins start when a very hot day is forecast.",
     srcSample: "Sample day (demo), including the indoor curve. Not a real forecast.",
     srcModel: "Model forecast from observations up to {d}.",
-    srcTail: " Outdoor: Hong Kong Observatory station.", srcIn: " Indoor: Hylas home model.",
+    srcTail: " Outdoor: Hong Kong Observatory station.", srcIn: " Indoor: Hylas home model.", srcInEst: " Indoor: estimated from the home details (floor, windows, cooling), not measured. A home sensor will make it more accurate.",
     srcNone: "Run pipeline.py to create demo/forecast.js, or use the demo buttons above.",
-    wxIn: "{n}'s home, indoors", wxOut: "Outdoors, Hong Kong", wxOutSub: "Outdoors {c}°", wxNoIn: "Indoor forecast: needs a sensor",
-    wxHot: "Hottest {a}:00–{b}:00 · fan or AC on", wxWarm: "Warm indoors · shade windows, drink water",
+    wxIn: "{n}'s home, indoors", wxInEst: "{n}'s home, indoors · estimate", wxOut: "Outdoors, Hong Kong", wxOutSub: "Outdoors {c}°", wxNoIn: "Indoor forecast: add the home details under Family",
+    wxHot: "Hottest {a}:00–{b}:00 · fan or AC on", wxHotAll: "Hot day and night · fan or AC on", wxWarm: "Warm indoors · shade windows, drink water",
     wxFine: "Comfortable indoors today.", wxHotOut: "Very hot outside · homes can get hotter", wxStrip: "Predicted indoor temperature through the day",
     logEmpty: "Nothing yet today.",
     lAskYou: "{m} asked {n} to check in.",
@@ -751,10 +751,10 @@ const T = {
     planIdle: "預報有酷熱天氣時，會自動開始問安。",
     srcSample: "示範用的樣本日子（包括室內曲線），並非真實預報。",
     srcModel: "模型預報，根據截至{d}的觀測數據。",
-    srcTail: "室外：香港天文台站。", srcIn: "室內：Hylas 家居模型。",
+    srcTail: "室外：香港天文台站。", srcIn: "室內：Hylas 家居模型。", srcInEst: "室內：根據家居資料（樓層、窗向、冷氣）估計，並非實測。安裝家居感應器會更準確。",
     srcNone: "執行 pipeline.py 以建立 demo/forecast.js，或使用上方的示範按鈕。",
-    wxIn: "{n}家中室內", wxOut: "室外 · 香港", wxOutSub: "室外 {c}°", wxNoIn: "室內預報需要家居感應器",
-    wxHot: "最熱 {a}:00–{b}:00 · 請開風扇或冷氣", wxWarm: "室內偏熱 · 拉上窗簾，多喝水",
+    wxIn: "{n}家中室內", wxInEst: "{n}家中室內 · 估計", wxOut: "室外 · 香港", wxOutSub: "室外 {c}°", wxNoIn: "室內預報：請在「家人」加入家居資料",
+    wxHot: "最熱 {a}:00–{b}:00 · 請開風扇或冷氣", wxHotAll: "日夜都很熱 · 請開風扇或冷氣", wxWarm: "室內偏熱 · 拉上窗簾，多喝水",
     wxFine: "今天室內舒適。", wxHotOut: "室外非常炎熱 · 家中可能更熱", wxStrip: "全日室內溫度預測",
     logEmpty: "今天暫時沒有記錄。",
     lAskYou: "{m}請{n}報平安。",
@@ -928,7 +928,53 @@ function forecast() {
   if (!F) return null;
   const date = F.target || F.forecast_date, pred = F.pred ?? F.predicted_max_c, alertAt = F.alert_at ?? F.alert_at_c ?? 32;
   if (!date || pred == null) return null;
-  return {date, asof: F.asof || F.last_data_date || null, pred: Number(pred), alertAt: Number(alertAt), indoor: indoorOf(F)};
+  return {date, asof: F.asof || F.last_data_date || null, pred: Number(pred), alertAt: Number(alertAt), indoor: indoorOf(F) || indoorEstimate(date, Number(pred))};
+}
+/* ---------- indoor estimate from the home details (same model as indoor.py on the ai branch, README Part A 7.14) ----------
+   Used when forecast.js has no indoor forecast for this home. Hour by hour the flat follows the outdoor air slowly,
+   gains heat from sun on the window side (and the roof on the top floor), and is capped by the AC while it runs.
+   Starting numbers are assumptions until home sensors refit them. The day's low is taken as 4.5 °C below the
+   forecast maximum; sun is the month's average at King's Park (2000 onwards). */
+const IND = {a: 0.10, w: 0.30, r: 0.22, g: 0.06, dtr: 4.5, floorSun: {low: 0.55, mid: 0.8, high: 1, top: 1},
+  ac: {yes: [13, 24, 27], rare: [19, 23, 28.5]}, face: {n: 0, e: 90, s: 180, w: 270},
+  gsr: [11.3, 11.2, 11.8, 12.8, 14.7, 15.0, 17.7, 16.2, 15.8, 14.7, 12.3, 11.4]};
+function sunOnWalls(doy, gsr) {
+  const R = Math.PI / 180, lat = 22.3 * R, out = {roof: [], n: [], e: [], s: [], w: []};
+  const b = 360 / 365 * (doy - 81) * R, eot = 9.87 * Math.sin(2 * b) - 7.53 * Math.cos(b) - 1.5 * Math.sin(b);
+  const dec = 23.44 * R * Math.sin(360 / 365 * (284 + doy) * R), el = [], az = [];
+  for (let h = 0; h < 24; h++) {
+    const ha = 15 * (h + 0.5 + (4 * (114.17 - 120) + eot) / 60 - 12) * R;
+    const se = Math.sin(lat) * Math.sin(dec) + Math.cos(lat) * Math.cos(dec) * Math.cos(ha);
+    el.push(Math.asin(Math.max(-1, Math.min(1, se))));
+    az.push(Math.atan2(Math.sin(ha), Math.cos(ha) * Math.sin(lat) - Math.tan(dec) * Math.cos(lat)) / R + 180);
+  }
+  const sn = el.map(e => Math.max(0, Math.sin(e))), tot = sn.reduce((x, y) => x + y, 0);
+  const i0 = 1.367 * (1 + 0.033 * Math.cos(360 * doy / 365 * R)), kt = Math.min(0.8, gsr / (i0 * tot * 3.6));
+  const kd = Math.min(1, Math.max(0.15, 1.39 - 4.03 * kt + 5.53 * kt ** 2 - 3.11 * kt ** 3));
+  for (let h = 0; h < 24; h++) {
+    const g = gsr / 3.6 * sn[h] / tot, d = kd * g, beam = sn[h] > 0.05 ? (g - d) / sn[h] : 0;
+    out.roof.push(g);
+    for (const k of "nesw") out[k].push(beam * Math.max(0, Math.cos(el[h]) * Math.cos((az[h] - IND.face[k]) * R)) + 0.5 * d + 0.1 * g);
+  }
+  return out;
+}
+function indoorEstimate(date, tmax) {
+  const p = S && S.profile || {};
+  if (!p.floor && !p.facing) return null;                       // needs at least the floor or the window side
+  const d = new Date(date + "T12:00"), doy = Math.round((d - new Date(d.getFullYear(), 0, 1)) / 864e5) + 1;
+  const sun = sunOnWalls(doy, IND.gsr[d.getMonth()]), tmin = tmax - IND.dtr;
+  const out = Array.from({length: 24}, (_, h) => h < 6 ? tmin + 0.12 * (tmax - tmin) * (6 - h) / 6
+    : h <= 14 ? tmin + (tmax - tmin) * (1 - Math.cos(Math.PI * (h - 6) / 8)) / 2
+    : tmin + (tmax - tmin) * (1 + Math.cos(Math.PI * (h - 14) / 16)) / 2);
+  const win = IND.face[p.facing] != null ? sun[p.facing] : sun.e.map((x, i) => (x + sun.w[i]) / 2);
+  const w = IND.w * (IND.floorSun[p.floor] ?? 0.8), r = p.floor === "top" ? IND.r : 0, ac = IND.ac[p.ac];
+  let T = out[0] + 1; const hours = [];
+  for (let day = 0; day < 4; day++) for (let h = 0; h < 24; h++) {   // three days to settle, the fourth is the answer
+    if (ac && h >= ac[0] && h < ac[1]) T = Math.min(T, ac[2]);
+    if (day === 3) hours.push(Math.round(T * 10) / 10);
+    T += IND.a * (out[h] - T) + w * win[h] + r * sun.roof[h] + IND.g;
+  }
+  return {hours, max: Math.max(...hours), est: true};
 }
 function ageDays(f) { return f && f.asof ? daysBetween(f.asof, dayKey()) : 0; }
 function current(f) { const d = f ? daysBetween(dayKey(), f.date) : -1; return d === 0 || d === 1; }
@@ -939,9 +985,13 @@ function risk(f) { if (!f) return null; const a = level(f), b = f.indoor ? ileve
   return r[Math.max(r.indexOf(a), r.indexOf(b))]; }
 function hotToday() { const f = forecast(); return f && f.date === dayKey() && risk(f) === "bad"; }
 function slotList() { return S.slots.split(",").map(s => s.trim()).filter(s => /^\d{1,2}:\d{2}$/.test(s)); }
-function hotSpan(hrs) {  // first and last hour at or above IN_BAD
-  const hot = hrs.map((c, h) => c >= IN_BAD ? h : -1).filter(h => h >= 0);
-  return hot.length ? [hot[0], hot[hot.length - 1] + 1] : null;
+function hotSpan(hrs) {  // the stretch of hours at or above IN_BAD around the hottest hour; may run past midnight
+  const pk = hrs.indexOf(Math.max(...hrs)); if (hrs[pk] < IN_BAD) return null;
+  let a = 0, b = 0;
+  while (a < 23 && hrs[(pk - a - 1 + 24) % 24] >= IN_BAD) a++;
+  while (a + b < 23 && hrs[(pk + b + 1) % 24] >= IN_BAD) b++;
+  const start = (pk - a + 24) % 24;
+  return [start, start + a + b + 1];   // end can pass 24: show it with % 24
 }
 const at = (s, base = new Date()) => { const [h, m] = s.split(":").map(Number), d = new Date(base); d.setHours(h, m, 0, 0); return d.getTime(); };
 
@@ -1193,7 +1243,7 @@ const CHIP = {
   sun: CI('<circle cx="12" cy="12" r="4"/><path d="M12 2.5v2M12 19.5v2M2.5 12h2M19.5 12h2M5.3 5.3l1.4 1.4M17.3 17.3l1.4 1.4M5.3 18.7l1.4-1.4M17.3 6.7l1.4-1.4"/>'),
   home: CI('<path d="M4 11.5 12 5l8 6.5V19a1 1 0 0 1-1 1h-4v-5h-6v5H5a1 1 0 0 1-1-1z"/>')};
 function renderHeat() {
-  const f = forecast(), card = $("heatCard"), sig = JSON.stringify([f, P.lang, new Date().getHours(), S.slots, S.name, S.careRole]);
+  const f = forecast(), card = $("heatCard"), sig = JSON.stringify([f, P.lang, new Date().getHours(), S.slots, S.name, S.careRole, S.profile]);
   if (card.dataset.sig === sig) return; card.dataset.sig = sig;
   if (!f) {
     card.className = "wx none"; card.style.background = ""; card.style.boxShadow = "";
@@ -1211,14 +1261,14 @@ function renderHeat() {
   card.style.boxShadow = `0 16px 30px -18px ${rgb(main, .8)}`;
   document.documentElement.style.setProperty("--tint", current(f) ? rgb(main, .24) : "rgba(150,140,130,.12)");
   $("wxScene").outerHTML = `<span id="wxScene" style="display:contents">${scene(main, "sc")}</span>`;
-  $("wxWhere").textContent = I ? t("wxIn") : t("wxOut");
+  $("wxWhere").textContent = I ? t(I.est ? "wxInEst" : "wxIn") : t("wxOut");
   const ahead = daysBetween(dayKey(), f.date);
   $("hDate").textContent = (ahead === 0 ? t("today") + " · " : ahead === 1 ? t("tomorrow") + " · " : ahead < 0 ? t("past") + " · " : "") + shortDate(f.date, locale());
   $("wxDeg").textContent = main.toFixed(0) + "°";
   $("wxLvl").textContent = t("lv" + lv);
   $("wxSub").textContent = I ? t("wxOutSub", {c: f.pred.toFixed(0)}) : t("wxNoIn");
   let hint = "";
-  if (I) { const sp = hotSpan(I.hours); hint = sp ? t("wxHot", {a: pad(sp[0]), b: pad(sp[1] % 24)}) : lv === "watch" ? t("wxWarm") : t("wxFine"); }
+  if (I) { const sp = hotSpan(I.hours); hint = sp ? (sp[1] - sp[0] >= 20 ? t("wxHotAll") : t("wxHot", {a: pad(sp[0]), b: pad(sp[1] % 24)})) : lv === "watch" ? t("wxWarm") : t("wxFine"); }
   else hint = rk === "bad" ? t("wxHotOut") : "";
   // "Hottest 13:00–22:00 · fan or AC on" becomes two chips, each with a picture.
   const hk = I ? (hotSpan(I.hours) ? "hot" : lv === "watch" ? "warm" : "fine") : rk === "bad" ? "out" : "";
@@ -1240,7 +1290,7 @@ function renderHeat() {
     : rk === "bad" ? (slotList().length ? t("planOn", {s: slotList().join(", ")}) : t("planOff"))
     : t("planIdle");
   $("hSrc").textContent = f.sample ? t("srcSample")
-    : t("srcModel", {d: longDate(f.asof || f.date, locale())}) + t("srcTail") + (I ? t("srcIn") : "");
+    : t("srcModel", {d: longDate(f.asof || f.date, locale())}) + t("srcTail") + (I ? t(I.est ? "srcInEst" : "srcIn") : "");
 }
 
 /* ---------- week view ---------- */
