@@ -2,6 +2,10 @@
 
 One entry per commit, newest first: what changed and what improved on the previous version, in one or two sentences. Each commit adds its own entry. Live app: https://eshaha-r.github.io/Hylas/demo/
 
+## 2026-12-13
+
+- **"I need help" escalation, test mode.** Before, a help press alerted the family once; now the alarm repeats every minute, everyone plus the backup contact is alerted again at 3 minutes, and an emergency step is shown at 8 minutes (test only: no call is ever made). "I'm on it" stops it and tells Mum's screen.
+
 ## 2026-12-11
 
 - **Changelog renamed to `CHANGELOG-ui.md`.** So the `ai` and `ui` changelogs can both live in `main` without clashing.

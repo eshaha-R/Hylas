@@ -125,6 +125,14 @@ button.link.sm{font-size:.8rem;padding:0;margin-top:2px}
 #status p{margin:2px 0 0;color:var(--ink2);font-size:.92rem}
 #status .sentto{margin-top:10px;font-size:.82rem;opacity:.9}
 #status .row{display:flex;gap:8px;flex-wrap:wrap;margin-top:14px}
+.esc{list-style:none;margin:14px 0 0;padding:0;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px}
+.esc li{display:flex;flex-direction:column;align-items:center;text-align:center;gap:4px;position:relative}
+.esc li:not(.last)::after{content:"";position:absolute;top:13px;left:calc(50% + 16px);right:calc(-50% + 16px);height:2px;background:rgba(255,255,255,.45)}
+.esc i{width:28px;height:28px;border-radius:50%;display:grid;place-items:center;font-style:normal;font-weight:700;font-size:.85rem;border:2px solid #fff;color:#fff}
+.esc li.done i{background:#fff;color:var(--danger)}.esc li.off{opacity:.55}
+.esc b{display:block;font-size:.76rem;line-height:1.2}.esc small{font-size:.72rem;opacity:.9}
+.esctest{margin:10px 0 0!important;padding:8px 10px;border-radius:12px;background:rgba(255,255,255,.18);font-size:.8rem!important}
+.btn.onit{background:#fff;color:var(--danger);border-color:#fff;font-weight:700}
 #status.ok .badge{background:var(--safe)}
 #status.waiting{background:var(--watch-bg)}#status.waiting .badge{background:var(--watch);border-color:var(--watch-bg)}
 #status.bad{background:var(--danger);color:#fff}
@@ -608,7 +616,11 @@ const T = {
     stWait: "Waiting for {n} to reply", stWaitP: "Asked {t} · alert in {left} if no reply",
     cancel: "Cancel request", stMiss: "No reply from {n}", stMissP: "Asked {t} · no reply in {w} min. Call now.",
     reached: "I've reached them", stHelp: "{n} needs help",
-    stHelpP: "Pressed help at {t}. Call now · emergency 999",
+    stHelpP: "Pressed help at {t}. Tap \"I'm on it\" so the others know.", stAck: "{x} is on it · {t}", ackBtn: "I'm on it",
+    escS1: "Family alerted", escS2: "Everyone again + backup contact", escS3: "Emergency step (test only)", escOff: "Not needed",
+    escTest: "Test mode: Hylas never calls 999 or anyone. A real service would contact the telecare provider here.",
+    lEsc1: "No one answered in {k} min. Alerting everyone again and the backup contact.", lEsc2: "No one answered in {k} min. Emergency step reached (test mode: no call was made).",
+    lAck: "{x} is handling {n}'s help request.",
     sentTo: "Alert sent to: {l}",
     stOk: "{n} is OK", stOkP: "Checked in at {t}",
     stNone: "No check-in yet today", stNoneP: "Tap below to ask how {n} is",
@@ -720,7 +732,11 @@ const T = {
     stWait: "正在等{n}回覆", stWaitP: "{t} 已發出 · {left} 內未回覆便通知家人",
     cancel: "取消請求", stMiss: "{n}沒有回覆", stMissP: "{t} 已發出 · {w} 分鐘沒有回覆。請立即致電。",
     reached: "我已聯絡上", stHelp: "{n}需要幫助",
-    stHelpP: "{t} 按了求助。請立即致電 · 緊急請致電 999",
+    stHelpP: "{t} 按了求助。按「我來處理」讓其他家人知道。", stAck: "{x}正在處理 · {t}", ackBtn: "我來處理",
+    escS1: "已通知家人", escS2: "再次通知所有人及後備聯絡人", escS3: "緊急步驟（只作測試）", escOff: "不需要",
+    escTest: "測試模式：Hylas 不會致電 999 或任何人。正式服務會在這一步聯絡平安鐘服務。",
+    lEsc1: "{k} 分鐘內無人回應。再次通知所有家人及後備聯絡人。", lEsc2: "{k} 分鐘內無人回應。已到緊急步驟（測試模式：沒有致電）。",
+    lAck: "{x}正在處理{n}的求助。",
     sentTo: "已通知：{l}",
     stOk: "{n}安好", stOkP: "{t} 報了平安",
     stNone: "今天還未報平安", stNoneP: "按下面按鈕向{n}問安",
@@ -938,6 +954,11 @@ function remSchedule() {
   return l;
 }
 const REM_MIN = 60;  // a reminder stays on screen for up to an hour
+/* "I need help" escalation (README B.1): family alarmed at once and every minute; at ESC_MIN[0] minutes with nobody
+   answering, everyone again plus the backup contact; at ESC_MIN[1], the emergency step. PROTOTYPE: the emergency step
+   only shows and logs what a real service would do. Hylas never dials or links 999 or any emergency number. */
+const ESC_MIN = [3, 8];
+let lastRing = 0;
 
 /* ---------- check-in logic ---------- */
 function ask(auto) {
@@ -970,6 +991,16 @@ function tick() {
     log("lMiss", {w: S.windowMin}, "bad");
     alertFamily(t("stMiss"), t("aMissB", {t: hm(r.at)}));
     save(); return;
+  }
+  if (r && r.status === "help" && !r.ack) {
+    const m = (now - r.answeredAt) / 60000, lvl = m >= ESC_MIN[1] ? 2 : m >= ESC_MIN[0] ? 1 : 0;
+    if (lvl > (r.esc || 0)) {
+      r.esc = lvl; r["esc" + lvl] = now;
+      log(lvl === 2 ? "lEsc2" : "lEsc1", {k: ESC_MIN[lvl - 1]}, "bad");
+      alertFamily(t("stHelp"), t(lvl === 2 ? "lEsc2" : "lEsc1", {k: ESC_MIN[lvl - 1]}));
+      lastRing = now; save(); return;
+    }
+    if (now - Math.max(lastRing, r.answeredAt) >= 60000) { lastRing = now; beep(); try { navigator.vibrate && navigator.vibrate([300, 150, 300]); } catch (e) {} }
   }
   const f = forecast();
   if (f && !f.sample && f.date === dayKey()) { const h = H(); h.out = f.pred; h.in = f.indoor ? f.indoor.max : null; }  // for the week view
@@ -1085,6 +1116,15 @@ function statusHead(ico, k, v, p, pv) {
   return `<div class="who"><div class="avatar">${face(who(), S.photo)}<span class="badge">${ICON[ico]}</span></div>
     <div><p class="big">${esc(t(k, v))}</p><p>${esc(t(p, pv))}</p></div></div>`;
 }
+// The three escalation steps as a small picture: done (tick), next (time it will happen), or stopped by "I'm on it".
+function escSteps(r) {
+  const at = k => r.answeredAt + ESC_MIN[k] * 60000;
+  const steps = [["escS1", r.answeredAt, true], ["escS2", r.esc1 || at(0), (r.esc || 0) >= 1], ["escS3", r.esc2 || at(1), (r.esc || 0) >= 2]];
+  return `<ol class="esc">${steps.map(([k, tm, done], i) => {
+    const off = !done && r.ack;
+    return `<li class="${done ? "done" : off ? "off" : ""}${i === 2 ? " last" : ""}"><i>${done ? ICON.ok : i + 1}</i><span><b>${esc(t(k, {l: list(S.members.map(m => m.name))}))}</b><small>${off ? esc(t("escOff")) : (done ? "" : "~") + hm(tm)}</small></span></li>`;
+  }).join("")}</ol>${(r.esc || 0) >= 2 ? `<p class="esctest">${esc(t("escTest"))}</p>` : ""}`;
+}
 const sentTo = () => S.members.length ? `<p class="sentto">${esc(t("sentTo", {l: list(S.members.map(m => m.name))}))}</p>` : "";
 
 let tab = "today", logAll = false;
@@ -1112,8 +1152,8 @@ function renderFamily() {
         `<div class="row">${callButtons()}<button class="btn" data-act="resolve">${esc(t("reached"))}</button></div>`;
   } else if (r && r.status === "help") {
     cls = "bad";
-    h = statusHead("bad", "stHelp", null, "stHelpP", {t: hm(r.answeredAt)}) + sentTo() +
-        `<div class="row">${callButtons()}<button class="btn" data-act="resolve">${esc(t("reached"))}</button></div>`;
+    h = statusHead("bad", "stHelp", null, r.ack ? "stAck" : "stHelpP", {t: hm(r.ack ? r.ack.at : r.answeredAt), x: r.ack && r.ack.by}) + escSteps(r) +
+        `<div class="row">${r.ack ? "" : `<button class="btn onit" data-act="onit">${ICON.ok}${esc(t("ackBtn"))}</button>`}${callButtons()}<button class="btn" data-act="resolve">${esc(t("reached"))}</button></div>`;
   } else if (S.lastOk && dayKey(S.lastOk) === dayKey()) {
     cls = "ok"; h = statusHead("ok", "stOk", null, "stOkP", {t: hm(S.lastOk)});
   } else {
@@ -1556,8 +1596,9 @@ function renderElder() {
     cls += " ask"; say = SAY.ask; sayKey = "ask" + r.at;
     h = mk(EI.bell, "家人想知道你是否安好", "Your family is checking on you", "請按綠色按鈕") + voiceRow;
   } else if (r && r.status === "help") {
-    cls += " told"; say = SAY.told; sayKey = "told" + r.answeredAt;
-    h = mk(ICON.phone.replace(/18/g, "30"), "已通知家人", "Your family has been told. Emergency: 999", "如有緊急情況，請致電 999");
+    cls += " told"; say = SAY.told; sayKey = "told" + r.answeredAt + (r.ack ? "a" : "");
+    h = r.ack ? mk(EI.heart, "家人收到，正在聯絡你", "Your family is on it") + `<span class="en">${esc(r.ack.by)}</span>`
+              : mk(ICON.phone.replace(/18/g, "30"), "已通知家人", "Your family has been told. Emergency: 999", "如有緊急情況，請致電 999");
   } else if (R) {
     cls += " rem"; say = SAY[R.type]; sayKey = "rem" + R.type + R.slot + R.at;
     h = R.type === "water" ? mk(ICON.drop, "記得喝水", "Time for a glass of water") : mk(ICON.fan, "請開風扇或冷氣", "It's hot indoors. Turn on cooling", "家中很熱");
@@ -1646,6 +1687,7 @@ $("status").addEventListener("click", e => {
   const a = e.target.closest("[data-act]"); if (!a) return;
   if (a.dataset.act === "cancel") { S.request.status = "cancelled"; H().asked = Math.max(0, H().asked - 1); log("lCancel"); }
   if (a.dataset.act === "resolve") { S.request.status = "resolved"; log("lReached"); stopTitle(); }
+  if (a.dataset.act === "onit" && S.request && !S.request.ack) { S.request.ack = {by: meName(), at: Date.now()}; log("lAck", {x: meName()}, "ok"); stopTitle(); }
   if (a.dataset.act === "settings") { tab = "settings"; render(); $("setPhone").focus(); return; }
   save();
 });
