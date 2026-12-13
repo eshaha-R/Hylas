@@ -263,6 +263,12 @@ details.row>summary::after{margin-left:auto;flex:none}
 .rt small.dot::before{content:"";display:inline-block;width:8px;height:8px;border-radius:50%;margin-right:6px;background:var(--safe)}
 .rt small.dot.offline::before,.rt small.dot.busy::before{background:var(--watch)}.rt small.dot.gone::before{background:var(--danger)}
 .rb{padding:0 14px 16px}
+fieldset.pick{border:0;margin:0 0 14px;padding:0;min-width:0}
+fieldset.pick legend{padding:0;margin-bottom:8px;font-size:.88rem;font-weight:700;color:var(--ink2)}
+.ptiles{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px}.ptiles.five{grid-template-columns:repeat(5,minmax(0,1fr))}
+.pt{display:flex;flex-direction:column;align-items:center;gap:4px;padding:10px 2px 8px;border:2px solid transparent;border-radius:16px;background:var(--surface);color:var(--ink2);font:inherit;font-size:.74rem;line-height:1.15;cursor:pointer;text-align:center}
+.pt[aria-pressed=true]{border-color:#e0522a;background:#fff1e8;color:#b8401c;font-weight:700}
+html.dark .pt[aria-pressed=true]{background:#3d1a14;color:#ffb38f}
 .carefor{display:flex;align-items:center;gap:12px;padding:12px;border-radius:18px;background:linear-gradient(135deg,#fff3e2,#fde6dc)}
 html.dark .carefor{background:linear-gradient(135deg,#3a2810,#3d1a14)}
 .carefor b{display:block}.carefor small{color:var(--ink2)}
@@ -677,6 +683,8 @@ const T = {
     wkLegOk: "All answered", wkLegMiss: "Missed a check-in", wkLegHelp: "Pressed help", wkLegNone: "No check-in",
     wkTemp: "Colour shows the day's highest temperature, indoors where known.",
     pfFloor: "Which floor?", pfFacing: "Which way do the main windows face?", pfAc: "Cooling at home", pfAlone: "Who lives there?",
+    ps_fl_low: "Low", ps_fl_mid: "Middle", ps_fl_high: "High", ps_fl_top: "Top floor", ps_fc_w: "West", ps_fc_s: "South", ps_fc_e: "East", ps_fc_n: "North", ps_fc_x: "Not sure",
+    ps_ac_yes: "AC on hot days", ps_ac_rare: "AC, rarely", ps_ac_fan: "Fan only", ps_ac_no: "None", ps_al_yes: "Alone", ps_al_no: "With someone",
     fl_low: "Low floor (1 to 5)", fl_mid: "Middle floor", fl_high: "High floor", fl_top: "Top floor, under the roof",
     fc_w: "West", fc_s: "South", fc_e: "East", fc_n: "North", fc_x: "Not sure",
     ac_yes: "Air conditioning, used on hot days", ac_rare: "Air conditioning, but rarely used", ac_fan: "Fan only", ac_no: "No cooling",
@@ -685,7 +693,7 @@ const T = {
     pfTop: "Top-floor flats heat up most under the roof.", pfWest: "West-facing windows get strong afternoon sun.",
     pfAcLow: "Little or no cooling: very hot days are riskier.", pfAloneN: "Lives alone: check-ins matter more.",
     pfHigher: "Heat exposure: higher than usual", pfUsual: "Heat exposure: no extra risk factors entered",
-    pfModel: "These details will help the indoor forecast once it is ready. For now they are saved on this device only.",
+    pfModel: "Used for the indoor estimate on Today. Shared only with your family's linked phones.",
     // family account
     acTitle: "{f}", acNoName: "Our family", acLead: "One account for the whole family. Everyone gets the alerts.",
     acMe: "Who is using this phone?", acMembers: "Family members", acAdd: "Add a family member", acAddBtn: "Add",
@@ -793,6 +801,8 @@ const T = {
     wkLegOk: "全部回覆", wkLegMiss: "有問安未回覆", wkLegHelp: "按了求助", wkLegNone: "沒有問安",
     wkTemp: "顏色代表當天最高溫度（如有室內數據則用室內溫度）。",
     pfFloor: "住在哪一層？", pfFacing: "主要窗戶向哪個方向？", pfAc: "家中降溫設備", pfAlone: "家中有誰同住？",
+    ps_fl_low: "低層", ps_fl_mid: "中層", ps_fl_high: "高層", ps_fl_top: "頂樓", ps_fc_w: "西", ps_fc_s: "南", ps_fc_e: "東", ps_fc_n: "北", ps_fc_x: "不清楚",
+    ps_ac_yes: "熱天開冷氣", ps_ac_rare: "很少開冷氣", ps_ac_fan: "只有風扇", ps_ac_no: "沒有", ps_al_yes: "獨居", ps_al_no: "與人同住",
     fl_low: "低層（1 至 5 樓）", fl_mid: "中層", fl_high: "高層", fl_top: "頂樓（屋頂之下）",
     fc_w: "西", fc_s: "南", fc_e: "東", fc_n: "北", fc_x: "不清楚",
     ac_yes: "有冷氣，熱天會開", ac_rare: "有冷氣，但很少開", ac_fan: "只有風扇", ac_no: "沒有降溫設備",
@@ -801,7 +811,7 @@ const T = {
     pfTop: "頂樓單位在屋頂之下，最容易變熱。", pfWest: "西向窗戶下午日照強烈。",
     pfAcLow: "很少或沒有降溫設備：酷熱日風險較高。", pfAloneN: "獨居：問安更加重要。",
     pfHigher: "受熱風險：比一般高", pfUsual: "受熱風險：未有額外風險因素",
-    pfModel: "室內預報推出後會用這些資料。目前只儲存在此裝置上。",
+    pfModel: "用於「今天」的室內估計。只會與家人已連結的手機分享。",
     acTitle: "{f}", acNoName: "我們的家", acLead: "全家共用一個帳戶，每個人都會收到提示。",
     acMe: "誰在使用這部手機？", acMembers: "家庭成員", acAdd: "加入家庭成員", acAddBtn: "加入",
     acThis: "這部手機", acCare: "受照顧者", ftMembers: "{k} 位家人使用", sumNoPhone: "未有電話號碼", sumChecks: "{w} 分鐘無回覆便提示 · 酷熱日問安 {k} 次", sumChecks0: "{w} 分鐘無回覆便提示", sumHomeNone: "未填寫", sumHomeHi: "受熱風險較高 · {k} 項原因", sumHomeHi1: "受熱風險較高 · 1 項原因", sumHomeOk: "沒有額外受熱風險", sumLinkOff: "只在此手機", sumAlertsOn: "已開啟", sumAlertsOff: "未開啟", pvSum: "只有家人看到 · 可隨時刪除", acRemove: "移除{x}", acFamName: "家庭名稱",
@@ -1463,10 +1473,32 @@ $("famBox").addEventListener("change", async e => {
 });
 
 /* ---------- home profile ---------- */
+/* Home details as picture tiles. A hidden select per question keeps the value, so saving works as before. */
+const PSV = d => `<svg width="34" height="34" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">${d}</svg>`;
+const bld = n => PSV(`<path d="M6 21V5h12v16M4 21h16"/>${[0, 1, 2, 3].map(i => `<rect x="7.5" y="${16.5 - i * 3.6}" width="9" height="2.6" rx=".6" ${i === n ? 'fill="currentColor" stroke="none"' : 'stroke-width="1" opacity=".5"'}/>`).join("")}${n === 3 ? '<path d="M5 5 12 1.8 19 5" stroke-width="2.2"/>' : ""}`);
+const compass = deg => PSV(`<circle cx="12" cy="12" r="9"/>` + (deg == null ? '<path d="M9.6 9.4a2.5 2.5 0 1 1 3.3 2.4c-.6.3-.9.8-.9 1.4v.6M12 16.6v.2" stroke-width="2.2"/>'
+  : `<g transform="rotate(${deg} 12 12)"><path d="M12 4.5 15 13h-6z" fill="currentColor" stroke="none"/><path d="M12 13v5" opacity=".5"/></g>`));
+const PICK_ICON = {
+  floor: {low: bld(0), mid: bld(1), high: bld(2), top: bld(3)},
+  facing: {n: compass(0), e: compass(90), s: compass(180), w: compass(270), x: compass(null)},
+  ac: {yes: PSV('<rect x="3" y="5" width="18" height="7" rx="2"/><path d="M6 9.5h12M7 15l-1 3M12 15v3.5M17 15l1 3"/>'),
+       rare: PSV('<rect x="3" y="5" width="18" height="7" rx="2"/><path d="M6 9.5h12M12 15v3.5" /><path d="M8 15.5l-1 2M16 15.5l1 2" opacity=".35"/>'),
+       fan: PSV('<circle cx="12" cy="12" r="2"/><path d="M12 10c-1-4 0-7 3-7s3 4-1 7M14 12c4-1 7 0 7 3s-4 3-7-1M12 14c1 4 0 7-3 7s-3-4 1-7M10 12c-4 1-7 0-7-3s4-3 7 1"/>'),
+       no: PSV('<circle cx="12" cy="12" r="9"/><path d="M5.6 5.6l12.8 12.8"/>')},
+  alone: {yes: PSV('<circle cx="12" cy="8" r="3.4"/><path d="M5.5 20c.8-3.6 3.4-5.6 6.5-5.6s5.7 2 6.5 5.6"/>'),
+          no: PSV('<circle cx="8.5" cy="8.5" r="3"/><path d="M3 19.5c.7-3.2 2.9-5 5.5-5s4.8 1.8 5.5 5"/><circle cx="16.5" cy="9" r="2.6"/><path d="M15.5 14.6c2.6-.3 4.7 1.3 5.4 4.4"/>')}};
 function profileHTML(prefix, vals) {
-  return PROFILE.map(([k, q, opts, p]) => `<label class="field"><span>${esc(t(q))}</span><select data-pf="${k}" id="${prefix}${k}">
-    <option value="">${esc(t("pfPick"))}</option>${opts.map(o => `<option value="${o}"${vals[k] === o ? " selected" : ""}>${esc(t(p + o))}</option>`).join("")}</select></label>`).join("");
+  return PROFILE.map(([k, q, opts, p]) => `<fieldset class="pick"><legend>${esc(t(q))}</legend><div class="ptiles${opts.length > 4 ? " five" : ""}">
+    ${opts.map(o => `<button type="button" class="pt" data-pick="${k}" data-v="${o}" aria-pressed="${vals[k] === o}">${PICK_ICON[k][o]}<span>${esc(t("ps_" + p + o))}</span></button>`).join("")}</div>
+    <select data-pf="${k}" id="${prefix}${k}" hidden><option value=""></option>${opts.map(o => `<option value="${o}"${vals[k] === o ? " selected" : ""}>${esc(t(p + o))}</option>`).join("")}</select></fieldset>`).join("");
 }
+// Tap a tile to choose it (tap again to clear); the hidden select changes and the usual change handlers save it.
+document.addEventListener("click", e => {
+  const b = e.target.closest("[data-pick]"); if (!b) return;
+  const box = b.closest("fieldset"), sel = box.querySelector("select"), v = b.getAttribute("aria-pressed") === "true" ? "" : b.dataset.v;
+  box.querySelectorAll("[data-pick]").forEach(x => x.setAttribute("aria-pressed", x.dataset.v === v));
+  sel.value = v; sel.dispatchEvent(new Event("change", {bubbles: true}));
+});
 function profileNotes(v) {
   const n = [];
   if (v.floor === "top") n.push(t("pfTop"));
