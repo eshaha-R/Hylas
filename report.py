@@ -3,9 +3,9 @@ on the test years. Called by pipeline.py; the data is embedded as JSON and drawn
 import json
 import numpy as np, pandas as pd
 
-SHOWN = ["hko_gfs", "combo", "hko", "boost", "ann5", "blend", "persistence"]  # models drawn in the charts, if present (the others are in the table only)
-ML = ["hko_gfs", "combo", "hko", "boost", "ann5", "blend"]  # compared head to head; combo and hko only when HKO's forecast archive exists
-NAMES = {"combo": "Ours + HKO forecast", "hko": "HKO's own forecast", "hko_cal": "HKO forecast, corrected", "hko_gfs": "HKO + GFS forecasts", "gfs_cal": "GFS forecast, corrected",
+SHOWN = ["hko_gfs_sun", "hko_gfs", "combo", "hko", "boost", "ann5", "blend", "persistence"]  # models drawn in the charts, if present (the others are in the table only)
+ML = ["hko_gfs_sun", "hko_gfs", "combo", "hko", "boost", "ann5", "blend"]  # compared head to head; combo and hko only when HKO's forecast archive exists
+NAMES = {"combo": "Ours + HKO forecast", "hko": "HKO's own forecast", "hko_cal": "HKO forecast, corrected", "hko_gfs": "HKO + GFS forecasts", "hko_gfs_sun": "HKO + GFS + GFS sunshine", "gfs_cal": "GFS forecast, corrected",
          "boost": "Boosting (decision trees)", "ann5": "Neural network (5 starts averaged)", "blend": "Boosting + network average",
          "ann": "Neural network (single start)", "rf": "Random forest", "persistence": "Tomorrow = today", "ridge": "Ridge"}
 
@@ -60,9 +60,9 @@ PAGE = r"""<!doctype html>
 <title>Hylas forecast models</title>
 <style>
 :root{color-scheme:light;--page:#f9f9f9;--surface:#fff;--ink:#191919;--ink2:#666;--grid:#e7e7e7;--axis:#c2c2c2;
---hko_gfs:#b07d00;--combo:#c2255c;--hko:#7048e8;--boost:#257de0;--ann5:#f47230;--blend:#00b894;--persistence:#9a9a9a;--actual:#191919;--ring:rgba(11,11,11,.10);--good:#006c10}
+--hko_gfs_sun:#0b7285;--hko_gfs:#b07d00;--combo:#c2255c;--hko:#7048e8;--boost:#257de0;--ann5:#f47230;--blend:#00b894;--persistence:#9a9a9a;--actual:#191919;--ring:rgba(11,11,11,.10);--good:#006c10}
 @media (prefers-color-scheme:dark){:root{color-scheme:dark;--page:#0b0b0b;--surface:#191919;--ink:#efefef;--ink2:#9c9c9c;
---grid:#303030;--axis:#474747;--hko_gfs:#e0aa1f;--combo:#f06595;--hko:#9775fa;--boost:#338ced;--ann5:#e76624;--blend:#00a888;--persistence:#6e6e6e;--actual:#efefef;--ring:rgba(255,255,255,.10);--good:#53c556}}
+--grid:#303030;--axis:#474747;--hko_gfs_sun:#3bc9db;--hko_gfs:#e0aa1f;--combo:#f06595;--hko:#9775fa;--boost:#338ced;--ann5:#e76624;--blend:#00a888;--persistence:#6e6e6e;--actual:#efefef;--ring:rgba(255,255,255,.10);--good:#53c556}}
 *{box-sizing:border-box}
 body{margin:0;background:var(--page);color:var(--ink);font:15px/1.5 system-ui,-apple-system,"Segoe UI",sans-serif}
 main{max-width:980px;margin:0 auto;padding:28px 20px 60px}
@@ -105,6 +105,20 @@ td.win{font-weight:600}
   <p class="verdict" id="verdict"></p>
   <div id="cmp"></div>
   <p class="note" id="cmpnote"></p>
+</div>
+
+<div class="card" id="distcard" hidden>
+  <h2>Districts: tomorrow's maximum where people live</h2>
+  <p class="sub" id="distsub"></p>
+  <p class="verdict" id="distverdict"></p>
+  <div id="dist" style="overflow-x:auto"></div>
+  <p class="note">A very hot day here means 33°C or more at that station. "Before" = the headquarters forecast and alert used for everyone, as the app did until now. Sorted by the number of very hot days at the station.</p>
+</div>
+
+<div class="card" id="nightcard" hidden>
+  <h2>Hot nights</h2>
+  <p class="sub" id="nightsub"></p>
+  <div id="night"></div>
 </div>
 
 <div class="card">
@@ -255,14 +269,47 @@ $("verdict").textContent = `Average error, best first: ` + rank.map(n => `${N[n]
   const s = D.spread;
   $("cmpnote").textContent = (D.ml.includes("combo") ? `${N.hko}: HKO's maximum for tomorrow as issued that day (its last bulletin, normally 16:30). ${N.combo}: a straight line through ${N[M.core]} and HKO's forecast, fitted on ${M.val}. ` : "") +
     (D.ml.includes("hko_gfs") ? `${N.hko_gfs}: a straight line through HKO's forecast and the US weather service's GFS model forecast (08:00 HKT run), fitted on ${M.val}. ` : "") +
+    (D.ml.includes("hko_gfs_sun") ? `${N.hko_gfs_sun}: the same plus GFS's forecast sunshine for tomorrow (solar radiation reaching the ground, 08:00-20:00 HKT). ` : "") +
     `Bold = best of the models. ✓ = chosen for the live forecast (lower error on ${M.val}). ` +
     `A neural network starts from random weights; retrained from ${s.length} different random starts, its test error ranged ${s.map(x => x).sort()[0].toFixed(3)} to ${Math.max(...s).toFixed(3)}°C ` +
     `(boosting ${B.mae.toFixed(3)}°C). Averaging the ${s.length} starts gives ${D.metrics.ann5.mae.toFixed(3)}°C, steadier than any single start.`;
 })();
 
+// ---------- districts and hot nights
+(function () {
+  const ds = M.districts || [];
+  if (ds.length) {
+    $("distcard").hidden = false;
+    const sum = k => ds.reduce((a, d) => a + d[k], 0), avg = k => sum(k) / ds.length;
+    $("distsub").textContent = `Each of ${ds.length} HKO stations gets its own straight line from the live headquarters forecast (${N[M.live] || M.live}) to the station's maximum, ` +
+      `fitted on ${M.val}, and one alert level for all districts (${f1(ds[0].alert_at)}°C at the station, by the same ${M.miss_cost} × missed + false alarms rule on all stations' ${M.val} days together). Scored on the test years.`;
+    $("distverdict").textContent = `Average error at the stations: ${avg("mae").toFixed(2)}°C with district lines, ${avg("hq_mae").toFixed(2)}°C using the headquarters forecast as it is. ` +
+      `Of ${sum("hot_days").toLocaleString()} station very hot days: caught ${sum("hits").toLocaleString()} (before ${sum("hq_hits").toLocaleString()}), ` +
+      `false alarms ${sum("false_alarms").toLocaleString()} (before ${sum("hq_false_alarms").toLocaleString()}).`;
+    const rows = ds.slice().sort((a, b) => b.hot_days - a.hot_days);
+    let h = `<table><thead><tr><th>District (station)</th><th>Very hot days there</th><th>Avg error, before → now</th><th>Caught, before → now</th>` +
+      `<th>Missed, before → now</th><th>False alarms, before → now</th><th>Tomorrow</th></tr></thead><tbody>`;
+    for (const d of rows) h += `<tr><td>${d.name}</td><td>${d.hot_days}</td><td>${f2(d.hq_mae)} → <b>${f2(d.mae)}</b></td>` +
+      `<td>${d.hq_hits} → ${d.hits}</td><td>${d.hq_misses} → ${d.misses}</td><td>${d.hq_false_alarms} → ${d.false_alarms}</td>` +
+      `<td>${f1(d.p)}°C${d.al ? " · alert" : ""}</td></tr>`;
+    $("dist").innerHTML = h + "</tbody></table>";
+  }
+  const n = M.night;
+  if (n) {
+    $("nightcard").hidden = false;
+    $("nightsub").textContent = `Tonight's minimum at HKO headquarters (a hot night is ${f1(n.hot_at)}°C or more), from a straight line through ` +
+      (n.model === "hko_gfs" ? "HKO's forecast minimum and GFS's" : "HKO's forecast minimum") + `, fitted on ${M.val}; alert level by the same rule.`;
+    $("night").innerHTML = `<table><tbody>` +
+      `<tr><td>Test years (${fmtD(n.test_from)} to ${fmtD(n.test_to)}): average error</td><td>${f2(n.mae)}°C</td></tr>` +
+      `<tr><td>Hot nights caught</td><td>${n.hits} of ${n.hot_days}</td></tr><tr><td>Missed</td><td>${n.misses}</td></tr>` +
+      `<tr><td>False alarms</td><td>${n.false_alarms}</td></tr><tr><td>Alert level</td><td>${f1(n.alert_at)}°C</td></tr>` +
+      `<tr><td>Night of ${fmtD(n.night_of)}</td><td>${f1(n.pred)}°C, chance of a hot night ${pct(n.chance)}${n.alert ? " · alert" : ""}</td></tr></tbody></table>`;
+  }
+})();
+
 // ---------- line chart
 const years = [...new Set(D.daily.map(r => r.d.slice(0, 4)))];
-let year = years.includes("2025") ? "2025" : years[0], lineSel = D.shown.includes("hko_gfs") ? ["hko_gfs", "hko"] : D.shown.includes("combo") ? ["combo", M.core] : ["boost", "blend"];
+let year = years.includes("2025") ? "2025" : years[0], lineSel = D.shown.includes(M.best) && D.shown.includes("hko") && M.best !== "hko" ? [M.best, "hko"] : D.shown.includes("hko_gfs") ? ["hko_gfs", "hko"] : D.shown.includes("combo") ? ["combo", M.core] : ["boost", "blend"];
 chips("years", "Year", ["All", ...years].map(y => [y, y]), [year], false, s => { year = s[0]; drawLine(); });
 chips("lineModels", "Show", [["actual", "Actual", "actual"], ...D.shown.map(n => [n, N[n], n])], ["actual", ...lineSel], true,
   s => { lineSel = s.filter(k => k !== "actual"); showActual = s.includes("actual"); drawLine(); });
@@ -478,8 +525,8 @@ drawScatter();
 (function () {
   const cols = [["alert_at", "Alert level °C", 1], ["mae", "Avg error °C", 2], ["rmse", "RMSE °C", 2], ["skill", "Skill", "%"], ["mae_may_oct", "Avg error May–Oct", 2],
     ["recall", "Hit rate", "%"], ["false", "False alarm ratio", "%"], ["csi", "CSI", 2], ["hits", "Caught", 0], ["misses", "Missed", 0], ["false_alarms", "False alarms", 0]];
-  const order = ["hko_gfs", "combo", "hko", "hko_cal", "gfs_cal", "blend", "ann5", "boost", "ann", "rf", "ridge", "persistence", "boost_default", "ann_default", "rf_default"];
-  const name = n => n.endsWith("_default") ? N[n.replace("_default", "")] + ", before tuning" : N[n] + (["persistence", "hko", "hko_cal", "gfs_cal", "combo", "hko_gfs"].includes(n) ? "" : ", tuned");
+  const order = ["hko_gfs_sun", "hko_gfs", "combo", "hko", "hko_cal", "gfs_cal", "blend", "ann5", "boost", "ann", "rf", "ridge", "persistence", "boost_default", "ann_default", "rf_default"];
+  const name = n => n.endsWith("_default") ? N[n.replace("_default", "")] + ", before tuning" : N[n] + (["persistence", "hko", "hko_cal", "gfs_cal", "combo", "hko_gfs", "hko_gfs_sun"].includes(n) ? "" : ", tuned");
   let h = "<table><thead><tr><th>Model</th>" + cols.map(c => `<th>${c[1]}</th>`).join("") + "</tr></thead><tbody>";
   for (const n of order) { const r = D.metrics[n]; if (!r) continue;
     h += `<tr><td>${name(n)}${n === M.best ? " ✓" : ""}</td>` + cols.map(([k, , d]) => `<td>${d === "%" ? pct(r[k]) : (+r[k]).toFixed(d)}</td>`).join("") + "</tr>"; }

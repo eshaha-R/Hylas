@@ -17,7 +17,8 @@ Hylas HomeHeat: a home heat-risk alert service for older people in Hong Kong, so
 ## What exists
 
 - `pipeline.py`: trains Ridge, gradient boosting and a neural network on HKO daily data in `data/raw/` (not committed; copy it from the `DATA-1.0--initial` branch), optionally HKO station temperatures in `data/stations/` (`USE_STATIONS`, off by default; `python fetch_data.py` downloads them), predicts tomorrow's maximum temperature, writes `demo/forecast.js` and `reports/model_report.html` (built by `report.py`). The alert level is chosen on the 2021-2023 validation years (README Part A Section 8); a very hot day is 33°C or more.
-- `fetch_forecasts.py` and `fetch_gfs.py` download HKO's past forecasts and NOAA GFS forecasts into `data/forecasts/` (README Part A 4.7, 4.8); the live forecast combines HKO and GFS (7.13).
+- `fetch_forecasts.py` and `fetch_gfs.py` download HKO's past forecasts and NOAA GFS forecasts (maximum, sunshine, minimum) into `data/forecasts/` (README Part A 4.7, 4.8); the live forecast combines HKO, GFS and GFS sunshine (7.13, 7.15), falling back to HKO + GFS, HKO alone, then our network.
+- `pipeline.py` also writes district forecasts for 33 HKO stations (`districts`, 7.16) and tonight's hot-night forecast (`hot_night`, 7.17) into `forecast.js`; both need the station files from `python fetch_data.py`. The app does not show them yet.
 - `indoor.py`: hour-by-hour indoor temperature for one flat from the outdoor forecast, sun on each wall and the home details (floor, window side, AC), refitted per home from sensor readings (README 7.14). Tested on simulated homes only; not yet used by the pipeline or the app.
 - `index.html` (on `ui`): landing page for GitHub Pages, embeds the live demo.
 - `demo/index.html` (on `ui`): one static page, two screens.
