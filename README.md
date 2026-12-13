@@ -77,6 +77,7 @@ Written by `pipeline.py` and committed so the family app on `ui` can use it:
 ```
 demo/forecast.js       latest forecast, test metrics and day-by-day replay of the test years
 reports/model_report.html  charts of how well the model works on the test years (open in a browser)
+reports/model-update-*.md  short summaries of each model update for the team
 ```
 
 `report.py` builds that page; `pipeline.py` calls it.
