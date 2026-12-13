@@ -170,6 +170,10 @@ button.link.sm{font-size:.8rem;padding:0;margin-top:2px}
 .wxlvl{font-size:1.3rem;font-weight:700;line-height:1.15;margin-top:4px}
 .wxsub{font-size:.9rem;opacity:.95}
 .wxbody{padding:0 18px 14px}
+.sensor{margin:12px 0 0;display:flex;align-items:center;gap:8px;padding:9px 12px;border-radius:14px;background:rgba(0,0,0,.16);font-size:.92rem}
+.sensor b{font-size:1.15rem}.sensor small{margin-left:auto;opacity:.85;font-size:.78rem;text-align:right}
+.sensor.old{opacity:.7}.sensor.bad b{color:#fff;background:#c2261b;padding:0 6px;border-radius:8px}
+.wx.none .sensor{background:var(--surface);color:var(--ink)}
 .wxhint{margin:12px 0 0;display:flex;flex-wrap:wrap;gap:8px}
 .wxhint .chip{display:inline-flex;align-items:center;gap:7px;padding:8px 12px 8px 10px;border-radius:999px;background:rgba(255,255,255,.22);backdrop-filter:blur(6px);-webkit-backdrop-filter:blur(6px);font-size:.92rem;font-weight:700}
 .wxhint .chip svg{flex:none}.wxhint .chip>span{display:inline-block}.wxhint .chip>span::first-letter{text-transform:uppercase}
@@ -392,6 +396,7 @@ html.dark .msg.rem{background:#13263b;color:#dbe9fb}
       <button id="dRem">Show a reminder</button>
       <button id="dWeek">Fill a sample week</button>
       <button id="dModel">Use model forecast</button>
+      <button id="dSensor">Simulate sensor reading</button>
       <button id="dReset">Reset</button>
       <a href="bot.html" id="dBot">Message bot →</a>
     </div>
@@ -431,6 +436,7 @@ html.dark .msg.rem{background:#13263b;color:#dbe9fb}
                   <div class="wxlvl" id="wxLvl"></div><div class="wxsub" id="wxSub"></div>
                 </div>
                 <div class="wxbody">
+                  <p class="sensor" id="sensorNow" hidden></p>
                   <p class="wxhint" id="wxHint"></p>
                   <ol class="hours" id="wxHours" hidden></ol>
                 </div>
@@ -649,6 +655,7 @@ const T = {
     srcModel: "Model forecast from observations up to {d}.",
     srcTail: " Outdoor: Hong Kong Observatory station.", srcIn: " Indoor: Hylas home model.", srcInEst: " Indoor: estimated from the home details (floor, windows, cooling), not measured. A home sensor will make it more accurate.",
     srcNone: "Run pipeline.py to create demo/forecast.js, or use the demo buttons above.",
+    snNow: "{c}° inside now", snLast: "Last reading {c}°", snJust: "just now", snMin: "{m} min ago", snHr: "{h} h ago", snSim: "simulated", snReal: "sensor",
     wxIn: "{n}'s home, indoors", wxInEst: "{n}'s home, indoors · estimate", wxOut: "Outdoors, Hong Kong", wxOutSub: "Outdoors {c}°", wxNoIn: "Indoor forecast: add the home details under Family",
     wxHot: "Hottest {a}:00–{b}:00 · fan or AC on", wxHotAll: "Hot day and night · fan or AC on", wxWarm: "Warm indoors · shade windows, drink water",
     wxFine: "Comfortable indoors today.", wxHotOut: "Very hot outside · homes can get hotter", wxStrip: "Predicted indoor temperature through the day",
@@ -767,6 +774,7 @@ const T = {
     srcModel: "模型預報，根據截至{d}的觀測數據。",
     srcTail: "室外：香港天文台站。", srcIn: "室內：Hylas 家居模型。", srcInEst: "室內：根據家居資料（樓層、窗向、冷氣）估計，並非實測。安裝家居感應器會更準確。",
     srcNone: "執行 pipeline.py 以建立 demo/forecast.js，或使用上方的示範按鈕。",
+    snNow: "家中現在 {c}°", snLast: "最後讀數 {c}°", snJust: "剛剛", snMin: "{m} 分鐘前", snHr: "{h} 小時前", snSim: "模擬", snReal: "感應器",
     wxIn: "{n}家中室內", wxInEst: "{n}家中室內 · 估計", wxOut: "室外 · 香港", wxOutSub: "室外 {c}°", wxNoIn: "室內預報：請在「家人」加入家居資料",
     wxHot: "最熱 {a}:00–{b}:00 · 請開風扇或冷氣", wxHotAll: "日夜都很熱 · 請開風扇或冷氣", wxWarm: "室內偏熱 · 拉上窗簾，多喝水",
     wxFine: "今天室內舒適。", wxHotOut: "室外非常炎熱 · 家中可能更熱", wxStrip: "全日室內溫度預測",
@@ -1259,7 +1267,21 @@ const CHIP = {
   ok: CI('<path d="m5 12.5 4.5 4.5L19 7.5"/>'),
   sun: CI('<circle cx="12" cy="12" r="4"/><path d="M12 2.5v2M12 19.5v2M2.5 12h2M19.5 12h2M5.3 5.3l1.4 1.4M17.3 17.3l1.4 1.4M5.3 18.7l1.4-1.4M17.3 6.7l1.4-1.4"/>'),
   home: CI('<path d="M4 11.5 12 5l8 6.5V19a1 1 0 0 1-1 1h-4v-5h-6v5H5a1 1 0 0 1-1-1z"/>')};
+/* Live indoor reading from a home sensor: S.sensor = {temp, at (ms), sim}. No sensor exists yet;
+   dev mode can add a simulated one. Older than 30 minutes shows as the last reading, greyed. */
+const SENSOR_OLD_MIN = 30;
+function renderSensor() {
+  const el = $("sensorNow"), r = S.sensor;
+  if (!r || typeof r.temp !== "number") { el.hidden = true; return; }
+  const m = Math.max(0, Math.round((Date.now() - r.at) / 60000)), old = m > SENSOR_OLD_MIN;
+  const sig = JSON.stringify([r, m, P.lang]); if (el.dataset.sig === sig && !el.hidden) return; el.dataset.sig = sig;
+  const ago = m < 1 ? t("snJust") : m < 90 ? t("snMin", {m}) : t("snHr", {h: Math.round(m / 60)});
+  el.className = "sensor" + (old ? " old" : "") + (!old && r.temp >= IN_BAD ? " bad" : "");
+  el.innerHTML = `${CHIP.therm}<span>${esc(t(old ? "snLast" : "snNow", {c: "@@"})).replace("@@", `<b>${r.temp.toFixed(1)}</b>`)}</span><small>${esc(ago)} · ${esc(t(r.sim ? "snSim" : "snReal"))}</small>`;
+  el.hidden = false;
+}
 function renderHeat() {
+  renderSensor();
   const f = forecast(), card = $("heatCard"), sig = JSON.stringify([f, P.lang, new Date().getHours(), S.slots, S.name, S.careRole, S.profile]);
   if (card.dataset.sig === sig) return; card.dataset.sig = sig;
   if (!f) {
@@ -1815,6 +1837,10 @@ $("dWeek").addEventListener("click", () => {
   sampleFamily(); tab = "week"; save();
 });
 $("dModel").addEventListener("click", () => { S.heatOverride = null; save(); });
+$("dSensor").addEventListener("click", () => {
+  const f = forecast(), h = new Date().getHours(), base = f && f.indoor ? f.indoor.hours[h] : 28 + Math.random() * 4;
+  S.sensor = {temp: Math.round((base + (Math.random() - .5) * 1.2) * 10) / 10, at: Date.now(), sim: true}; save();
+});
 $("dReset").addEventListener("click", wipe);
 
 /* ---------- views ---------- */

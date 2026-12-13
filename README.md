@@ -834,6 +834,7 @@ In dev mode both screens appear side by side (on a phone, switch between them wi
 - **Make today very hot**: uses a sample 34.6°C day so the heat advice and automatic check-ins show in winter.
 - **Trigger automatic check-in**: runs a hot-day check-in now instead of waiting for 10:00.
 - **Use model forecast**: goes back to `demo/forecast.js` from `pipeline.py`.
+- **Simulate sensor reading**: puts a made-up "inside now" reading on the Today card (near the indoor estimate for this hour), marked "simulated". Dev mode only.
 - **Reset demo**: clears everything.
 
 To show the two screens on separate tabs, open `demo/index.html?view=family` and `demo/index.html?view=home` in the same browser. They stay in sync.
@@ -883,6 +884,8 @@ indoor: { hours: [24 numbers, °C for 00:00 to 23:00 on the forecast date], max_
 ```
 
 Indoor levels are provisional until the team agrees thresholds: very hot at 32°C or more, hot at 29°C or more. (WHO Europe heat-health guidance suggests keeping indoor temperatures below 32°C by day; **[unverified: confirm source and threshold]**.) The day's risk is the worse of indoor and outdoor, and automatic check-ins run when that is very hot. Without `indoor`, the app **estimates the indoor temperature itself** from the home details saved under Family (floor, window side, cooling), using the same model as `indoor.py` (Part A 7.14): the day's low is taken as 4.5 °C below the forecast maximum, and the sun is the month's average at King's Park. The card then says "Mum's home, indoors · estimate", the forecast notes say it is estimated, not measured, and the day's risk, automatic check-ins and reminders use it like a real indoor forecast. The hottest stretch is the run of hours at or above 32 °C around the peak, and may run past midnight ("Hottest 14:00–04:00"); 20 hours or more shows "Hot day and night". With neither `indoor` nor home details, the card shows the outdoor forecast and asks for the home details. **Make today very hot** includes a sample indoor curve, labelled as a sample.
+
+**Live sensor reading.** When the home has a sensor, its latest reading is saved in the shared state as `sensor: {temp, at, sim}` (°C, time in ms, whether simulated) and the Today card shows it above the chips: "29.7° inside now · 5 min ago · sensor". At 32 °C or more the number is marked red. A reading older than 30 minutes is greyed and shown as "Last reading 30.4° · 2 h ago". The line is display only: it does not yet change the risk level, check-ins or reminders. No real sensor is connected yet; dev mode has a button to simulate one.
 
 ## B.5 Family account, setup and privacy
 
