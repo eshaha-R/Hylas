@@ -808,6 +808,13 @@ Read this section before changing anything.
 4. An alert shows a red status with buttons to call the older person and a backup contact, flashes the tab title, plays a sound, vibrates where the phone allows, and shows a system notification if the family allowed notifications in Settings.
 5. The family taps **I've reached them** to close the alert. Every step goes into the **Today** log.
 
+**"I need help" escalation** (`ESC_MIN` in `demo/index.html`):
+- At once: the family is alerted, and the alarm sounds again every minute.
+- 3 minutes with nobody tapping **I'm on it**: everyone is alerted again, plus the backup contact.
+- 8 minutes (5 more): the **emergency step**. **Prototype: test mode only.** It shows and logs what a real service would do (contact the telecare provider); Hylas never dials, links or messages 999 or any emergency number.
+- **I'm on it** stops the escalation, shows "Ka Yan is on it" to everyone, and tells the home screen "Your family is on it". The status card shows the three steps as done, coming (with the time) or not needed.
+- The steps only advance while a linked phone or the home screen has the app open; a real service needs a server to run them.
+
 The older person can also press **I'm OK** without being asked. That counts as a check-in.
 
 ## B.2 Running the demo
