@@ -2,6 +2,10 @@
 
 One entry per commit, newest first: what changed and what improved on the previous version, in one or two sentences. Each commit adds its own entry. Error figures are test-year mean absolute error (2024 to October 2026) unless stated; details in README Part A, Section 7.
 
+## 2026-12-13
+
+- **Indoor model: corrected the stated example.** The docs said a top-floor west-facing flat peaks 2–3 °C above outdoors on a sunny 33 °C day; the model actually gives about 33.7 °C (low-floor north-facing: 32.3 °C). Numbers unchanged, only the description fixed.
+
 ## 2026-12-11
 
 - **Merged `main` (with the `ui` work) into `ai`.** README Part A from `ai` and Part B from `ui` combined into one file, and one CLAUDE.md for both, so `ai` can merge into `main`.
