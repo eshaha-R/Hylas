@@ -4,6 +4,7 @@ One entry per commit, newest first: what changed and what improved on the previo
 
 ## 2026-12-13
 
+- **Team summary of the 13 December model update.** New `reports/model-update-2026-12-13.md`: one page on what worked, what didn't, the indoor test on open data and what data to collect in the pilot. Documentation only; the model is unchanged.
 - **Add GFS sunshine to the live forecast, district forecasts and hot nights.** Live model now HKO + GFS + GFS sunshine: error 0.884 → 0.859 °C, false alarms 102 → 94 (caught 131 → 130), better in all six years. New in `forecast.js`: tomorrow's maximum and alert for 33 districts (station error 1.33 → 1.12 °C, 40% fewer false alarms, 15% more misses, moved from hot inland to cool coastal districts) and a hot-night forecast (0.64 °C, 105 of 144 hot nights caught). Tried and not adopted: GFS cloud and humidity, HKO humidity and weather words, recent-error correction, refitting on more years, other chance calibrations (README 7.18); first indoor test on open data from 43 UK elderly homes (7.19).
 - **Indoor model: corrected the stated example.** The docs said a top-floor west-facing flat peaks 2–3 °C above outdoors on a sunny 33 °C day; the model actually gives about 33.7 °C (low-floor north-facing: 32.3 °C). Numbers unchanged, only the description fixed.
 
