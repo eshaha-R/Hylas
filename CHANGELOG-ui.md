@@ -4,6 +4,7 @@ One entry per commit, newest first: what changed and what improved on the previo
 
 ## 2026-12-13
 
+- **Live sensor reading on Today.** New: the heat card shows the home sensor's latest reading ("29.7° inside now · just now"), greyed after 30 minutes. No sensor exists yet, so dev mode has a "Simulate sensor reading" button; the reading does not change alerts yet.
 - **Home details as picture tiles.** Setup step 4 and the Family "About the home" row used four drop-down lists of long sentences; now each question is a row of tappable pictures (floor, window side, cooling, who lives there) with one- or two-word labels in both languages.
 - **Mum's screen: fewer words, bigger pictures.** Each message is now one Chinese line and one short English line (before: up to three lines plus a long English sentence); hot-day advice is two picture tiles (water, cooling), the date is shorter and the voice button is an icon.
 - **Indoor estimate on Today.** Before, the heat card showed only the outdoor forecast unless a sensor existed; now the app estimates Mum's flat hour by hour from the home details (same model as `indoor.py`, labelled "estimate"), and the warning uses it. Also fixed the hottest-hours chip for heat that lasts past midnight.
