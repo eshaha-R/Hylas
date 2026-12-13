@@ -872,7 +872,7 @@ The heat forecast on Today is a weather-app style card:
 - **One plain sentence**, for example "Hottest indoors 13:00 to 22:00. Fan or air conditioning on."
 - **Hourly row** (06:00 to 23:00), current slot underlined.
 
-**Home screen (tablet):** the top third is a drawn sky in the day's heat colour with a big clock, the indoor temperature and the voice button, and the day's heat in one word ("今天酷熱 / Very hot"). Below it, one short message with a big icon (hot day, check-in request, reminder, help sent, checked in), the big green **我沒事 I'm OK** button and the **我需要幫助 I need help** button.
+**Home screen (tablet):** few words, big pictures. The top third is a drawn sky in the day's heat colour with a big clock, a short date (Chinese, then a small English one), the home temperature ("29° 家中") and an icon-only voice button. Below it, one message: an icon, one big Chinese line and one short English line (for example 今天非常炎熱 / Very hot today). On hot days it adds the hottest hours and two picture tiles (飲水 Water, 開冷氣 Cool). Then the big green **我沒事 I'm OK** button and the **我需要幫助 I need help** button. After help is pressed it shows 已通知家人 / Family told with an "緊急 Emergency 999" label (text only, not a link), and 家人正在聯絡你 once someone taps "I'm on it".
 
 **Today tab** is kept short and visual: status (avatar with a tick, clock or warning), the check button, the heat card, the last three log entries with an icon each (tap to show all), and the forecast notes and accuracy folded into "About this forecast". The heat card's advice is shown as chips with a picture each, for example a clock with "Hottest 13:00–22:00" and a fan with "Fan or AC on"; the strings are split at " · ".
 
