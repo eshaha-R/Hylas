@@ -3,14 +3,16 @@ archive on AWS (noaa-gfs-bdp-pds, public domain, no key). Archive from 2021-01-0
 Run: python fetch_gfs.py          (safe to rerun: days already saved are skipped; first run about 30 minutes)
 
 For each issue day D it reads the 00 UTC run of D (08:00 HKT; published around 12:00 HKT, before HKO's 16:30
-bulletin) and, for D+1, three values (README 4.8):
+bulletin) and, for D+1, five values (README 4.8):
   gfs_tmax  2 m maximum temperature over forecast hours 24-30 and 30-36 (08:00-20:00 HKT), degrees C
   gfs_sun   sunshine: downward solar radiation at the surface, mean of the 24-30 and 30-36 hour averages, W/m2
   gfs_tmin  2 m minimum temperature over forecast hours 18-24 and 24-30 (02:00-14:00 HKT), degrees C (hot nights)
+  gfs_u, gfs_v  10 m wind towards the east and towards the north at forecast hour 30 (14:00 HKT), m/s (districts)
 Only those fields are fetched (byte ranges from the .idx file), and only the value at HKO headquarters is kept
 (bilinear interpolation between the 4 surrounding 0.25-degree grid points).
 
-Writes data/forecasts/GFS_DAY1.csv: issue_date, forecast_date, gfs_tmax, gfs_sun, gfs_tmin."""
+Writes data/forecasts/GFS_DAY1.csv: issue_date, forecast_date, gfs_tmax, gfs_sun, gfs_tmin, gfs_u, gfs_v.
+A file from an older version without some of these columns is renamed GFS_DAY1.csv.old and fetched again in full."""
 import csv, sys, time, urllib.error, urllib.request
 from concurrent.futures import ThreadPoolExecutor
 from datetime import date, datetime, timedelta, timezone
@@ -24,8 +26,9 @@ LAT, LON = 22.302, 114.174  # HKO headquarters
 # column: (forecast hour, .idx label) pairs; hours after 00 UTC (= 08:00 HKT on D), so 024 is 08:00 HKT on D+1
 FIELDS = {"gfs_tmax": [("030", ":TMAX:2 m above ground:"), ("036", ":TMAX:2 m above ground:")],
           "gfs_sun": [("030", ":DSWRF:surface:24-30 hour ave"), ("036", ":DSWRF:surface:30-36 hour ave")],
-          "gfs_tmin": [("024", ":TMIN:2 m above ground:"), ("030", ":TMIN:2 m above ground:")]}
-COMBINE = {"gfs_tmax": max, "gfs_sun": lambda v: sum(v) / len(v), "gfs_tmin": min}
+          "gfs_tmin": [("024", ":TMIN:2 m above ground:"), ("030", ":TMIN:2 m above ground:")],
+          "gfs_u": [("030", ":UGRD:10 m above ground:")], "gfs_v": [("030", ":VGRD:10 m above ground:")]}
+COMBINE = {"gfs_tmax": max, "gfs_sun": lambda v: sum(v) / len(v), "gfs_tmin": min, "gfs_u": max, "gfs_v": max}
 KELVIN = {"gfs_tmax", "gfs_tmin"}
 HKT = timezone(timedelta(hours=8))
 
@@ -102,7 +105,15 @@ def main():
     done = set()
     if OUT.exists():
         with OUT.open() as f:
-            done = {r["issue_date"] for r in csv.DictReader(f)}
+            r = csv.DictReader(f)
+            if set(FIELDS) - set(r.fieldnames or []):  # written by an older version: keep it aside, fetch everything again
+                old = OUT.with_name(OUT.name + ".old")
+                print(f"{OUT.name} lacks {sorted(set(FIELDS) - set(r.fieldnames or []))}: renamed to {old.name}, fetching again")
+            else:
+                done = {row["issue_date"] for row in r}
+                old = None
+        if old:
+            OUT.replace(old)
     today = datetime.now(HKT).date()
     days = [START + timedelta(days=i) for i in range((today - START).days + 1) if str(START + timedelta(days=i)) not in done]
     new = not OUT.exists()

@@ -2,6 +2,12 @@
 
 One entry per commit, newest first: what changed and what improved on the previous version, in one or two sentences. Each commit adds its own entry. Error figures are test-year mean absolute error (2024 to October 2026) unless stated; details in README Part A, Section 7.
 
+## 2026-12-14
+
+- **Team summary of the 14 December update.** New `reports/model-update-2026-12-14.md`: the area-forecast gains (1.12 → 1.01 °C, 1,921 → 1,577 false alarms), what was tried for the city-centre forecast, and the watch/alert rule for the app team (94 → 37 false alerts, no extra misses). Documentation only.
+- **Headquarters false alarms: ensemble, later GFS run, ECMWF and two tiers tested (README 7.21).** None of NOAA's GEFS ensemble mean or spread, the 06 UTC GFS run or ECMWF open data cut false alarms at the same number of very hot days caught (best test error 0.849 vs 0.859 °C, but e.g. 96 vs 94 false alarms at 130 caught), so the live model stays. Documented the trade-off (a miss counted as 2 false alarms: 51 false alarms but 25 misses) and a two-tier watch/alert that cuts false alerts 94 → 37 with no extra misses, for the app team to decide. Documentation only.
+- **District forecasts: add sunshine, season, chance of rain, wind and today's reading.** Each district line now also uses GFS sunshine, the time of year, HKO's chance of rain, GFS 10 m wind and today's station-minus-headquarters maximum (live from HKO's since-midnight feed after 16:00): station error 1.117 → 1.007 °C, misses 766 → 722, false alarms 1,921 → 1,577 (−18%); at the same number caught, 23% fewer false alarms. `fetch_gfs.py` gains wind (old file refetched, other values unchanged), `fetch_forecasts.py` saves today's readings; each input has a switch and all off gives the old numbers exactly. Headquarters forecast unchanged (0.859 °C, 130 / 12 / 94).
+
 ## 2026-12-13
 
 - **Team summary rewritten in plain language.** Same facts, now with a one-minute overview, a glossary and short sections per change, plus the alert levels, the hot-night trade-off and the urgent note for the app team. Documentation only.

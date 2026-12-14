@@ -281,11 +281,17 @@ $("verdict").textContent = `Average error, best first: ` + rank.map(n => `${N[n]
   if (ds.length) {
     $("distcard").hidden = false;
     const sum = k => ds.reduce((a, d) => a + d[k], 0), avg = k => sum(k) / ds.length;
-    $("distsub").textContent = `Each of ${ds.length} HKO stations gets its own straight line from the live headquarters forecast (${N[M.live] || M.live}) to the station's maximum, ` +
+    const IN = {hq: "the headquarters forecast", sun: "sunshine", s1: "time of year", psr: "chance of rain", u: "wind", d0: "today's reading at the station"};
+    const used = (ds[0].inputs || "hq").split(",").map(k => IN[k]).filter(Boolean);
+    const hasPlain = ds[0].plain_mae !== undefined, tl = (k, b) => sum(b + k).toLocaleString();
+    $("distsub").textContent = `Each of ${ds.length} HKO stations gets its own straight line from ${used.join(", ")} (headquarters forecast: ${N[M.live] || M.live}) to the station's maximum, ` +
       `fitted on ${M.val}, and one alert level for all districts (${f1(ds[0].alert_at)}°C at the station, by the same ${M.miss_cost} × missed + false alarms rule on all stations' ${M.val} days together). Scored on the test years.`;
-    $("distverdict").textContent = `Average error at the stations: ${avg("mae").toFixed(2)}°C with district lines, ${avg("hq_mae").toFixed(2)}°C using the headquarters forecast as it is. ` +
-      `Of ${sum("hot_days").toLocaleString()} station very hot days: caught ${sum("hits").toLocaleString()} (before ${sum("hq_hits").toLocaleString()}), ` +
-      `false alarms ${sum("false_alarms").toLocaleString()} (before ${sum("hq_false_alarms").toLocaleString()}).`;
+    $("distverdict").textContent = `Average error at the stations: ${avg("mae").toFixed(2)}°C now` +
+      (hasPlain ? `, ${avg("plain_mae").toFixed(2)}°C from the headquarters forecast alone (previous version)` : "") +
+      `, ${avg("hq_mae").toFixed(2)}°C using the headquarters forecast as it is. Of ${sum("hot_days").toLocaleString()} station very hot days: ` +
+      `caught ${tl("hits", "")}, missed ${tl("misses", "")}, false alarms ${tl("false_alarms", "")}` +
+      (hasPlain ? ` (previous version: ${tl("hits", "plain_")}, ${tl("misses", "plain_")}, ${tl("false_alarms", "plain_")}` : " (") +
+      `${hasPlain ? "; " : ""}headquarters forecast as it is: ${tl("hits", "hq_")}, ${tl("misses", "hq_")}, ${tl("false_alarms", "hq_")}).`;
     const rows = ds.slice().sort((a, b) => b.hot_days - a.hot_days);
     let h = `<table><thead><tr><th>District (station)</th><th>Very hot days there</th><th>Avg error, before → now</th><th>Caught, before → now</th>` +
       `<th>Missed, before → now</th><th>False alarms, before → now</th><th>Tomorrow</th></tr></thead><tbody>`;
