@@ -4,6 +4,7 @@ One entry per commit, newest first: what changed and what improved on the previo
 
 ## 2026-12-14
 
+- **Simpler Mum's screen and Family tab.** Mum's screen now shows only the temperature (bigger) and the two buttons, both on one phone screen (before, "I need help" was below the fold), with a message only when something needs doing. The Family tab drops from 7 rows to 4 in the normal app; check-in settings use defaults and privacy opens from a link at the bottom.
 - **Sensor reading counts in the risk.** Before, the reading was display only; now a reading from the last 30 minutes raises the day's risk and today's forecast if the flat is warmer than estimated, and 32 °C or more starts a check-in at once. A cooler reading never lowers the warning, since AC or open windows can change.
 
 ## 2026-12-13
