@@ -513,7 +513,7 @@ HKO + GFS against HKO alone, corrected: 0.030 °C better on average, 95% interva
 
 Also tested: ours + HKO + GFS (validation 0.904, test 0.880; our network gets weight 0.05). Not adopted: no better on validation, and it would need our observations, which are usually weeks behind.
 
-**ECMWF** (European model, usually more accurate than GFS): its open forecasts are archived on AWS only from 2023, and the archive refused requests from this environment's shared address (`SlowDown`); Open-Meteo's archive of past runs only starts in September 2026 (its API refuses most requests from here: daily limit). Revisit when either is reachable, fitting on 2023 to 2024 and testing on 2025 to 2026.
+**ECMWF** (European model, usually more accurate than GFS): tested in December 2026 from its open data, mirrored on Google Cloud from July 2023 (`storage.googleapis.com/ecmwf-open-data`; the AWS copy throttles this environment). Not adopted: it adds almost nothing to HKO + GFS + sunshine (7.21).
 
 ### 7.14 Indoor temperature model (`indoor.py`, December 2026)
 
@@ -654,6 +654,37 @@ Against the previous version: average error 1.117 → 1.007 °C, 44 fewer misses
 
 Live, today's reading needs `HKO_TODAY_MAXMIN.csv` from `fetch_forecasts.py` run after 16:00 HKT on the bulletin day (4.7). In the test it is the station's full-day maximum from the daily files; live it is the maximum since midnight, which after 16:00 is normally the same. Without it the fallback line is used (test error 1.053 °C). Each district in `forecast.js` lists the inputs used for tomorrow (`inputs`).
 
+### 7.21 Fewer false alarms at headquarters: what was tested (December 2026)
+
+Goal: fewer than the 94 false alarms of HKO + GFS + sunshine (test 2024 to 2026, 130 of 142 very hot days caught, 12 missed) without more misses. Every idea was added to the live line, fitted on 2021 to 2023 and tested on 2024 to 2026. The fair test is the number of false alarms at the same number of very hot days caught (sweeping the level on the test days, for diagnosis only): an input that really helps has fewer at every count.
+
+| Idea (source) | Test error °C | False alarms at 125 / 128 / 130 / 135 caught | Verdict |
+|---|---|---|---|
+| Live line (HKO + GFS + sunshine) | 0.859 | 84 / 89 / 94 / 114 | |
+| + GEFS ensemble mean (NOAA's 31-member ensemble, AWS `noaa-gefs-pds`) | 0.849 | 76 / 85 / 96 / 122 | Mixed |
+| + GFS 06 UTC run (published about 17:30 HKT) | 0.865 | 78 / 83 / 103 / 112 | Mixed |
+| + GEFS mean + GFS 06 UTC | 0.857 | 71 / 84 / 97 / 115 | Mixed |
+| HKO + GFS 06 UTC + its sunshine (instead of the 00 UTC run) | 0.868 | 72 / 79 / 104 / 123 | Mixed |
+| + ECMWF 2 m temperature (open data, from July 2023; fitted on 2023 only) | 0.870 (live line on the same days: 0.876) | | Under 0.01 °C better |
+| Ensemble spread to hold back unsure alerts (chance with a day-by-day spread) | | 100 false alarms, 14 missed | Worse |
+| Yes/no classifier on forecast, spread and model disagreement | | 70 to 74 false alarms, 20 to 22 missed | Same trade-off |
+
+None separates very hot days from 32.x °C days better at every count: the gains at 125 caught are lost at 130. The ensemble spread does say how wrong a day may be (average error 0.76 °C on the quarter of days with the lowest spread, 1.00 °C on the highest), but unsure days are as likely to be hotter as cooler, so it cannot remove alerts without adding misses. With these sources the headquarters forecast is at its limit; the remaining choice is the trade-off itself:
+
+| Miss counted as (`MISS_COST`) | Alert level | Caught | Missed | False alarms |
+|---|---|---|---|---|
+| **3 false alarms (now)** | 31.9 | 130 | 12 | 94 |
+| 2 or 2.5 | 32.4 | 117 | 25 | 51 |
+| 1.5 | 32.6 | 111 | 31 | 46 |
+| 1 | 33.2 | 71 | 71 | 13 |
+
+(Level chosen on 2021 to 2023 for each cost; scored on 2024 to 2026.) Halving false alarms costs 13 more missed very hot days. Not changed: misses matter more.
+
+What does cut false alarms without more misses:
+- **Score per district** (7.16, 7.20): 3,203 → 1,577 false alarms at the stations, with fewer misses than the previous district version.
+- **Two tiers.** Keep the 31.9 °C level as a "watch" and send an "alert" only when the chance of 33 °C (8.1) is high. Test 2024 to 2026: with the alert from a 40% chance, 143 alerts of which 37 false (instead of 94), plus 81 watch-only days (24 of them very hot); still 12 days missed entirely. With 50%: 26 false alerts, 114 watch days (46 very hot). Nothing more is missed; days move from "alert" to "watch". It is a decision for the app and the providers (Part B), so it is not switched on here: `chance_very_hot` in `forecast.js` already carries what is needed.
+- **Most false alarms are hot anyway.** Of the 94: 57 reached 32 to 33 °C, 28 reached 31 to 32 °C, 9 reached 30 to 31 °C, none stayed below 30 °C.
+
 ## 8. Alert logic
 
 **Thresholds in use now (pipeline run of 13 December 2026).** The alert for tomorrow is on when the predicted maximum is at or above the live model's alert level (`alert = pred >= alert_at` in `forecast.js`):
@@ -698,10 +729,10 @@ Analysis done with the live model of early December 2026 (HKO + GFS) on the test
 - **Many were very hot where people live.** On 86 of the 97 false-alarm days with station data, at least one other HKO station reached 33 °C (Ta Kwu Ling on 70, Lau Fau Shan 65, Sha Tin 40), against 78 of the 790 days with no alert. The count of false alarms depends on judging everything at one urban station.
 
 What would reduce them, in order of effect:
-1. Score and alert per client district (nearest station) and per heat episode, not per day at HKO headquarters. District alerts are now in `forecast.js` (7.16): 40% fewer false alarms at the stations.
-2. Two levels: a "watch" from the chance of a very hot day, and an "alert" only when it is high.
+1. Score and alert per client district (nearest station) and per heat episode, not per day at HKO headquarters. District alerts are in `forecast.js` (7.16, 7.20): 51% fewer false alarms at the stations than the headquarters alert for everyone (3,203 → 1,577).
+2. Two levels: a "watch" from the chance of a very hot day, and an "alert" only when it is high (tested in 7.21: 94 → 37 false alerts at a 40% chance, no more misses).
 3. Indoor sensor readings, which is what matters for the person (roadmap 6).
-4. More forecast accuracy (ECMWF, 7.13); this helps least.
+4. More forecast accuracy; this helps least. GEFS ensemble, the later GFS run and ECMWF were tested in December 2026 and did not reduce false alarms at equal misses (7.21).
 
 ### 8.1 Chance of a very hot day
 
@@ -851,7 +882,7 @@ Ordered by what most helps the January 2027 mid-term review. Items 1 to 4 are sm
 3. ~~**Hot nights:** add a second target for next-day minimum temperature and flag nights of 28°C or above.~~ Done at HKO headquarters (7.17). Still to do: show it in the app; district hot nights from the stations' minimum files.
 4. **Multi-day lead:** forecast 2 to 3 days ahead, since a provider needs time to call or visit. Partly done: 9-day outlook from HKO's bulletin (7.12); the family app does not show it yet.
 5. **Live inputs:** replace the monthly files with HKO's open data API for current observations and HKO's own multi-day forecast as a feature. **[unverified: check the HKO Open Data API documentation for available endpoints and terms of use]**
-   - ~~HKO's past forecasts~~ Done: `fetch_forecasts.py` (4.7), archive from December 2018, combined with our model (7.11). Today's bulletin is fetched from the live API (4.7), so the forecast is for tomorrow. Still to do: run fetch and pipeline automatically every day and put the result where the app can read it; real-time observations so our network can contribute day to day; ~~a second weather-model forecast~~ done with NOAA GFS (7.13); ECMWF next when its archive is reachable. **[unverified: whether the terms of use allow commercial use]**
+   - ~~HKO's past forecasts~~ Done: `fetch_forecasts.py` (4.7), archive from December 2018, combined with our model (7.11). Today's bulletin is fetched from the live API (4.7), so the forecast is for tomorrow. Still to do: run fetch and pipeline automatically every day and put the result where the app can read it; real-time observations so our network can contribute day to day; ~~a second weather-model forecast~~ done with NOAA GFS (7.13); ECMWF and the GEFS ensemble tested, no gain (7.21). **[unverified: whether the terms of use allow commercial use]**
 6. **Indoor heat estimate** (started: `indoor.py`, 7.14): model indoor temperature from outdoor forecast plus home characteristics (floor, orientation, insulation, air conditioning) and, where available, a cheap indoor sensor. AlphaEarth satellite embeddings (7.10) could describe each home's surroundings. This is the main product differentiator against outdoor-only alerts. First test on open UK data (7.19): the sensor reading matters most; a shared model works on new homes. Next: Hong Kong pilot sensor data, tested leaving whole homes out. District forecasts (7.16) give each home's outdoor input.
 7. **Personal risk:** combine indoor heat with simple personal factors (age, living alone, relevant conditions, medication) supplied by the provider, to rank who to contact first.
 8. **Delivery:** alerts via SMS, WhatsApp or a provider's dashboard, and a provider-facing API.
