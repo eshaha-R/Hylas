@@ -36,7 +36,8 @@ HOT = 33.0                             # very-hot-day threshold (HKO climatologi
 HOT_NIGHT = 28.0                       # hot night: HKO minimum of 28 °C or more (HKO's definition); README 7.17
 NIGHT_RANGE = (25.0, 30.0)             # alert levels searched for hot nights
 # District forecasts (README 7.16): HKO stations near where people live. Each gets its own straight line from the live
-# forecast for HKO headquarters to the station's maximum, and its own alert level, both fitted on the validation years.
+# forecast for HKO headquarters (plus the DIST_* inputs below) to the station's maximum, fitted on the validation years;
+# one alert level for all stations.
 # Mountain tops (Tai Mo Shan, Tate's Cairn, Ngong Ping) and Waglan Island are left out: nobody lives there.
 DISTRICTS = {"CCH": ("Cheung Chau", 22.201, 114.027), "HKA": ("Chek Lap Kok (airport)", 22.309, 113.922),
              "CWB": ("Clear Water Bay", 22.263, 114.300), "HKP": ("Central (Hong Kong Park)", 22.278, 114.162),
@@ -51,6 +52,24 @@ DISTRICTS = {"CCH": ("Cheung Chau", 22.201, 114.027), "HKA": ("Chek Lap Kok (air
              "JKB": ("Tseung Kwan O", 22.316, 114.256), "TY1": ("Tsing Yi", 22.344, 114.110), "TWN": ("Tsuen Wan Ho Koon", 22.384, 114.108),
              "TU1": ("Tuen Mun", 22.386, 113.964), "HKS": ("Wong Chuk Hang", 22.248, 114.174), "WTS": ("Wong Tai Sin", 22.339, 114.205),
              "YLP": ("Yuen Long", 22.441, 114.018)}
+# Extra inputs for the district lines (README 7.20); set any to False to leave it out. Days missing an input fall back to
+# the line without it (no wind or sunshine: without those; no live reading: without today's reading).
+DIST_SUN = True                        # GFS's forecast sunshine for tomorrow (gfs_sun)
+DIST_SEASON = True                     # time of year (sine and cosine of the day of the year)
+DIST_RAIN = True                       # HKO's chance of rain (PSR) for tomorrow, Low 0 .. High 4
+DIST_WIND = True                       # GFS's 10 m wind at 14:00 HKT tomorrow (gfs_u, gfs_v and the speed)
+DIST_TODAY = True                      # today's maximum at the station minus at headquarters (live: HKO_TODAY_MAXMIN.csv)
+TODAY_FILE = HERE / "data" / "forecasts" / "HKO_TODAY_MAXMIN.csv"  # today's readings so far, written by fetch_forecasts.py
+TODAY_FROM = 16                        # use today's readings only from 16:00 HKT, when the day's maximum is normally past
+PSR = {"Low": 0, "Medium Low": 1, "Medium": 2, "Medium High": 3, "High": 4}
+# Names in HKO's live readings (latest_since_midnight_maxmin.csv) for HKO headquarters and each DISTRICTS station
+FEED_NAMES = {"HKO": "HK Observatory", "CCH": "Cheung Chau", "HKA": "Chek Lap Kok", "CWB": "Clear Water Bay", "HKP": "HK Park",
+              "HPV": "Happy Valley", "SE1": "Kai Tak Runway Park", "KSC": "Kau Sai Chau", "KP": "King's Park", "KLT": "Kowloon City",
+              "KTG": "Kwun Tong", "LFS": "Lau Fau Shan", "TYW": "Pak Tam Chung", "PEN": "Peng Chau", "SKG": "Sai Kung", "SHA": "Sha Tin",
+              "SSP": "Sham Shui Po", "SKW": "Shau Kei Wan", "SEK": "Shek Kong", "SSH": "Sheung Shui", "TW": "Tsuen Wan Shing Mun Valley",
+              "STY": "Stanley", "TKL": "Ta Kwu Ling", "PLC": "Tai Mei Tuk", "YCT": "Tai Po", "VP1": "The Peak", "WLP": "Wetland Park",
+              "JKB": "Tseung Kwan O", "TY1": "Tsing Yi", "TWN": "Tsuen Wan Ho Koon", "TU1": "Tuen Mun", "HKS": "Wong Chuk Hang",
+              "WTS": "Wong Tai Sin", "YLP": "Yuen Long Park"}
 # Alert level: chosen per model on the validation years as the level with the lowest
 # MISS_COST x (very hot days missed) + (false alarms) there (searched over ALERT_RANGE in 0.1 °C steps).
 # Both errors hurt the app; a missed hot day hurts more (README 8).
@@ -319,14 +338,15 @@ def read_forecasts():
 
 
 def hko_forecast(index, col="max_temp"):
-    """HKO's forecast maximum (col="min_temp": minimum) for tomorrow as issued on each day of index (its last bulletin
+    """HKO's forecast maximum (col="min_temp": minimum; "psr": chance of rain as 0 to 4) for tomorrow as issued on each day of index (its last bulletin
     that day, normally 16:30), or NaN where none was archived. None if the archive is missing or USE_HKO_FORECAST is off."""
     if not (USE_HKO_FORECAST and FORECASTS.is_file()):
         return None
     fc = read_forecasts()
     issued = fc.issue_time.dt.normalize()
     fc = fc[fc.forecast_date == issued + pd.Timedelta(days=1)]
-    return fc.groupby(issued[fc.index])[col].last().astype(float).reindex(index)
+    v = fc.groupby(issued[fc.index])[col].last()
+    return (v.map(PSR) if col == "psr" else v).astype(float).reindex(index)
 
 
 def combine(t_val, X, fallback=None):
@@ -351,7 +371,7 @@ def apply_combine(comb, X, fallback):
 
 def gfs_forecast(index, col="gfs_tmax"):
     """NOAA GFS's forecast for tomorrow from the 00 UTC run of each day of index (README 4.8), or NaN: col is gfs_tmax
-    (maximum), gfs_sun (sunshine) or gfs_tmin (minimum). None if the file or the column is missing, or USE_GFS is off."""
+    (maximum), gfs_sun (sunshine), gfs_tmin (minimum) or gfs_u / gfs_v (wind). None if the file or the column is missing, or USE_GFS is off."""
     f = GFS_FILE if GFS_FILE.is_file() else GFS_OLD
     if not (USE_GFS and f.is_file()):
         return None
@@ -437,44 +457,112 @@ def hot_nights(val, test, asof):
                 **{k: (round(r[k], 3) if isinstance(r[k], float) else r[k]) for k in ("mae", "hits", "misses", "false_alarms", "hot_days")})
 
 
-def districts(pv, pt, latest, level):
+def today_readings(asof):
+    """Today's maximum so far at HKO headquarters ("HKO") and each DISTRICTS station, from HKO's live readings saved by
+    fetch_forecasts.py, if they are from asof at TODAY_FROM:00 HKT or later; else {} (README 7.20)."""
+    if not TODAY_FILE.is_file():
+        return {}
+    t = pd.read_csv(TODAY_FILE, dtype=str)
+    if t.empty:
+        return {}
+    when = pd.to_datetime(t.iloc[0, 0], format="%Y%m%d%H%M", errors="coerce")
+    if pd.isna(when) or when.normalize() != asof or when.hour < TODAY_FROM:
+        return {}
+    mx = dict(zip(t.iloc[:, 1].str.strip(), pd.to_numeric(t.iloc[:, 2], errors="coerce")))
+    return {c: float(mx[n]) for c, n in FEED_NAMES.items() if pd.notna(mx.get(n))}
+
+
+def district_inputs(idx, val_idx):
+    """The extra district inputs switched on above (DIST_*) for issue days idx. An input missing on more than 10% of
+    the validation days val_idx (file or column absent, e.g. an older GFS file without wind) is left out."""
+    X = pd.DataFrame(index=idx)
+    sun, psr = gfs_forecast(idx, "gfs_sun"), hko_forecast(idx, "psr")
+    u, v = gfs_forecast(idx, "gfs_u"), gfs_forecast(idx, "gfs_v")
+    if DIST_SUN and sun is not None:
+        X["sun"] = sun
+    if DIST_SEASON:
+        doy = idx.dayofyear.values
+        X["s1"], X["c1"] = np.sin(2 * np.pi * doy / 365.25), np.cos(2 * np.pi * doy / 365.25)
+    if DIST_RAIN and psr is not None:
+        X["psr"] = psr
+    if DIST_WIND and u is not None and v is not None:
+        X["u"], X["v"], X["spd"] = u, v, np.hypot(u, v)
+    return X.loc[:, X.loc[val_idx].notna().mean() >= 0.9]
+
+
+def districts(pv, pt, latest, level, hq_obs, asof):
     """Tomorrow's maximum at each DISTRICTS station: a straight line from the live HKO-headquarters forecast (pv on the
-    validation days, pt on the test days) to the station's maximum, fitted on the validation years. One alert level for
-    all districts (miss-cost rule on all stations' validation days together: a station alone has too few very hot days
-    to set its own level reliably; README 7.16). Test scores are compared with using the headquarters forecast and alert
-    level as they are (what the app did before). Stations without a file in data/stations or with under a year of data
-    in either period are skipped."""
+    validation days, pt on the test days, latest for asof) and the DIST_* inputs to the station's maximum, fitted on the
+    validation years (README 7.16, 7.20). hq_obs is the observed headquarters maximum (for today's reading, DIST_TODAY).
+    Days missing an input use the line without it: first without today's reading, then the headquarters forecast alone.
+    One alert level for all districts (miss-cost rule on all stations' validation days together: a station alone has
+    too few very hot days to set its own level reliably). Test scores are compared with the headquarters forecast as it
+    is (what the app did first) and with the line from the headquarters forecast alone (the previous version). Stations
+    without a file in data/stations or with under a year of data in either period are skipped."""
     day, fits = pd.Timedelta(days=1), {}
+    H = pd.concat([pv, pt]).rename("hq")
+    idx = H.index.union(pd.DatetimeIndex([asof]))
+    E = district_inputs(idx, pv.index)
+    X0 = pd.concat([H.reindex(idx), E], axis=1)
+    X0.loc[asof, "hq"] = latest
+    reads = today_readings(asof) if DIST_TODAY else {}
     for code in DISTRICTS:
         f = STATIONS_DIR / f"CLMMAXT_{code}.csv"
         if not f.is_file():
             continue
         st = read_csv(f)
-        yv = pd.Series(st.reindex(pv.index + day).values, index=pv.index)
-        yt = pd.Series(st.reindex(pt.index + day).values, index=pt.index)
-        v, t = yv.notna() & pv.notna(), yt.notna() & pt.notna()
-        if v.sum() < 365 or t.sum() < 365:  # at least a year in each period
+        X = X0.copy()
+        if DIST_TODAY:
+            X["d0"] = st.reindex(idx).values - hq_obs.reindex(idx).values
+            if "HKO" in reads and code in reads:
+                X.loc[asof, "d0"] = reads[code] - reads["HKO"]
+        y = pd.Series(st.reindex(idx + day).values, index=idx)
+        isv, ist = idx.isin(pv.index), idx.isin(pt.index)
+        sets = [list(X.columns), [c for c in X.columns if c != "d0"], ["hq"]]  # full, without today's reading, plain
+        sets = [c for i, c in enumerate(sets) if c not in sets[:i]]
+        lines = []
+        for cols in sets:
+            v = isv & y.notna().values & X[cols].notna().all(axis=1).values
+            if v.sum() < 365:
+                continue
+            m, cv = combine(y[v], X.loc[v, cols])
+            lines.append((cols, m, y[v], cv))
+        t = ist & y.notna().values & X.hq.notna().values
+        if not lines or lines[-1][0] != ["hq"] or t.sum() < 365:  # at least a year in each period
             continue
-        m, cv = combine(yv[v], pv[v].to_frame("hq"))
-        fits[code] = (m, yv[v], cv, yt[t], pt[t])
+        ps = pd.Series(np.nan, index=idx[t])
+        for cols, m, _, _ in reversed(lines):  # plain first, then overwrite with the fuller lines where they have inputs
+            ok = X.loc[t, cols].notna().all(axis=1).values
+            ps[ok] = m.predict(X.loc[t, cols].values[ok])
+        plain = lines[-1][1]
+        p0 = pd.Series(plain.predict(X.loc[t, ["hq"]].values), index=idx[t])
+        now = next((c, m) for c, m, _, _ in lines if X.loc[asof, c].notna().all())
+        fits[code] = dict(lines=lines, yt=y[t], ps=ps, p0=p0, hq=X.hq[t], now=now, p=float(now[1].predict(X.loc[[asof], now[0]].values)[0]))
     if not fits:
         return []
-    lv = choose_alert(pd.concat([f[1] for f in fits.values()]), pd.concat([f[2] for f in fits.values()]))
+    lv = choose_alert(pd.concat([f["lines"][0][2] for f in fits.values()]), pd.concat([f["lines"][0][3] for f in fits.values()]))
+    lv0 = choose_alert(pd.concat([f["lines"][-1][2] for f in fits.values()]), pd.concat([f["lines"][-1][3] for f in fits.values()]))
     out = []
-    for code, (m, yv, cv, yt, hq) in fits.items():
+    for code, f in fits.items():
         name, lat, lon = DISTRICTS[code]
-        ps = pd.Series(m.predict(hq.to_frame().values), index=hq.index)
-        r, h = score(yt, ps, alert_at=lv), score(yt, hq, alert_at=level)
-        p = float(m.predict([[latest]])[0])
-        out.append(dict(code=code, name=name, lat=lat, lon=lon, p=round(p, 1), alert_at=lv, al=int(p >= lv),
-                        c=round(float(chance(p, chance_model(yv, cv))), 2), a=round(float(m.coef_[0]), 3), b=round(float(m.intercept_), 3),
+        r, h, b = score(f["yt"], f["ps"], alert_at=lv), score(f["yt"], f["hq"], alert_at=level), score(f["yt"], f["p0"], alert_at=lv0)
+        cols, m = f["now"]
+        _, _, yv, cv = f["lines"][0]
+        out.append(dict(code=code, name=name, lat=lat, lon=lon, p=round(f["p"], 1), alert_at=lv, al=int(f["p"] >= lv),
+                        c=round(float(chance(f["p"], chance_model(yv, cv))), 2), inputs=",".join(cols),
+                        a=round(float(m.coef_[0]), 3), b=round(float(m.intercept_), 3),
                         mae=round(r["mae"], 3), hits=r["hits"], misses=r["misses"], false_alarms=r["false_alarms"], hot_days=r["hot_days"],
-                        hq_mae=round(h["mae"], 3), hq_hits=h["hits"], hq_misses=h["misses"], hq_false_alarms=h["false_alarms"]))
-    tot = {k: sum(d[k] for d in out) for k in ("hits", "misses", "false_alarms", "hq_hits", "hq_misses", "hq_false_alarms", "hot_days")}
-    print(f"  districts ({len(out)} stations, alert at {lv}), test average error {np.mean([d['mae'] for d in out]):.3f}°C "
-          f"(headquarters forecast as it is: {np.mean([d['hq_mae'] for d in out]):.3f}); station very hot days {tot['hot_days']}: "
-          f"caught {tot['hits']}, missed {tot['misses']}, false alarms {tot['false_alarms']} (headquarters alert for everyone: "
-          f"caught {tot['hq_hits']}, missed {tot['hq_misses']}, false alarms {tot['hq_false_alarms']})")
+                        hq_mae=round(h["mae"], 3), hq_hits=h["hits"], hq_misses=h["misses"], hq_false_alarms=h["false_alarms"],
+                        plain_mae=round(b["mae"], 3), plain_hits=b["hits"], plain_misses=b["misses"], plain_false_alarms=b["false_alarms"]))
+    tot = {k: sum(d[k] for d in out) for k in ("hits", "misses", "false_alarms", "hq_hits", "hq_misses", "hq_false_alarms",
+                                              "plain_hits", "plain_misses", "plain_false_alarms", "hot_days")}
+    print(f"  districts ({len(out)} stations, inputs {fits[next(iter(fits))]['lines'][0][0]}, alert at {lv}; today's readings "
+          f"{'used' if reads else 'not available'}), test average error {np.mean([d['mae'] for d in out]):.3f}°C (headquarters "
+          f"forecast alone: {np.mean([d['plain_mae'] for d in out]):.3f}; as it is: {np.mean([d['hq_mae'] for d in out]):.3f}); station "
+          f"very hot days {tot['hot_days']}: caught {tot['hits']}, missed {tot['misses']}, false alarms {tot['false_alarms']} "
+          f"(headquarters forecast alone, alert at {lv0}: caught {tot['plain_hits']}, missed {tot['plain_misses']}, false alarms "
+          f"{tot['plain_false_alarms']}; headquarters alert for everyone: caught {tot['hq_hits']}, missed {tot['hq_misses']}, "
+          f"false alarms {tot['hq_false_alarms']})")
     return out
 
 
@@ -598,7 +686,7 @@ def main():
     print(f"  chance of a very hot day ({live}, margin from validation: bias {margins[live][0]:+.2f}, spread {margins[live][1]:.2f} °C): "
           f"test Brier {brier:.3f}, skill {1 - brier / brier_clim:+.2f} vs always saying {hot.mean():.0%}")
     night = hot_nights(val, test, asof) if lines else None
-    dist = districts(p_val[live], p_test[live], latest, levels[live])
+    dist = districts(p_val[live], p_test[live], latest, levels[live], df.tmax, asof)
     rb = res_test[live]  # metrics and replay describe the model that made today's forecast
     out = dict(asof=str(asof.date()), target=str(target.date()), pred=round(latest, 1), obs_to=str(last.date()),
                hko_issued=issued, outlook=days,

@@ -2,6 +2,10 @@
 
 One entry per commit, newest first: what changed and what improved on the previous version, in one or two sentences. Each commit adds its own entry. Error figures are test-year mean absolute error (2024 to October 2026) unless stated; details in README Part A, Section 7.
 
+## 2026-12-14
+
+- **District forecasts: add sunshine, season, chance of rain, wind and today's reading.** Each district line now also uses GFS sunshine, the time of year, HKO's chance of rain, GFS 10 m wind and today's station-minus-headquarters maximum (live from HKO's since-midnight feed after 16:00): station error 1.117 → 1.007 °C, misses 766 → 722, false alarms 1,921 → 1,577 (−18%); at the same number caught, 23% fewer false alarms. `fetch_gfs.py` gains wind (old file refetched, other values unchanged), `fetch_forecasts.py` saves today's readings; each input has a switch and all off gives the old numbers exactly. Headquarters forecast unchanged (0.859 °C, 130 / 12 / 94).
+
 ## 2026-12-13
 
 - **Team summary rewritten in plain language.** Same facts, now with a one-minute overview, a glossary and short sections per change, plus the alert levels, the hot-night trade-off and the urgent note for the app team. Documentation only.
