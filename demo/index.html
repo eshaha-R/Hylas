@@ -170,9 +170,9 @@ button.link.sm{font-size:.8rem;padding:0;margin-top:2px}
 .wxlvl{font-size:1.3rem;font-weight:700;line-height:1.15;margin-top:4px}
 .wxsub{font-size:.9rem;opacity:.95}
 .wxbody{padding:0 18px 14px}
-.sensor{margin:12px 0 0;display:flex;align-items:center;gap:8px;padding:9px 12px;border-radius:14px;background:rgba(0,0,0,.16);font-size:.92rem}
+.sensor{margin:12px 0 0;display:flex;flex-wrap:wrap;align-items:center;gap:8px;padding:9px 12px;border-radius:14px;background:rgba(0,0,0,.16);font-size:.92rem}
 .sensor b{font-size:1.15rem}.sensor small{margin-left:auto;opacity:.85;font-size:.78rem;text-align:right}
-.sensor.old{opacity:.7}.sensor.bad b{color:#fff;background:#c2261b;padding:0 6px;border-radius:8px}
+.sensor.old{opacity:.7}.sensor em{flex-basis:100%;font-style:normal;font-size:.8rem;opacity:.92}.sensor.bad b{color:#fff;background:#c2261b;padding:0 6px;border-radius:8px}
 .wx.none .sensor{background:var(--surface);color:var(--ink)}
 .wxhint{margin:12px 0 0;display:flex;flex-wrap:wrap;gap:8px}
 .wxhint .chip{display:inline-flex;align-items:center;gap:7px;padding:8px 12px 8px 10px;border-radius:999px;background:rgba(255,255,255,.22);backdrop-filter:blur(6px);-webkit-backdrop-filter:blur(6px);font-size:.92rem;font-weight:700}
@@ -655,6 +655,8 @@ const T = {
     srcModel: "Model forecast from observations up to {d}.",
     srcTail: " Outdoor: Hong Kong Observatory station.", srcIn: " Indoor: Hylas home model.", srcInEst: " Indoor: estimated from the home details (floor, windows, cooling), not measured. A home sensor will make it more accurate.",
     srcNone: "Run pipeline.py to create demo/forecast.js, or use the demo buttons above.",
+    snUp: "Warmer than estimated: today's forecast raised by {d}°", snCool: "Cooler than estimated (AC on or windows open?). Warning kept in case that changes.",
+    lAskSensor: "Sensor: home is {c}° now, so Hylas asked {n} to check in.",
     snNow: "{c}° inside now", snLast: "Last reading {c}°", snJust: "just now", snMin: "{m} min ago", snHr: "{h} h ago", snSim: "simulated", snReal: "sensor",
     wxIn: "{n}'s home, indoors", wxInEst: "{n}'s home, indoors · estimate", wxOut: "Outdoors, Hong Kong", wxOutSub: "Outdoors {c}°", wxNoIn: "Indoor forecast: add the home details under Family",
     wxHot: "Hottest {a}:00–{b}:00 · fan or AC on", wxHotAll: "Hot day and night · fan or AC on", wxWarm: "Warm indoors · shade windows, drink water",
@@ -774,6 +776,8 @@ const T = {
     srcModel: "模型預報，根據截至{d}的觀測數據。",
     srcTail: "室外：香港天文台站。", srcIn: "室內：Hylas 家居模型。", srcInEst: "室內：根據家居資料（樓層、窗向、冷氣）估計，並非實測。安裝家居感應器會更準確。",
     srcNone: "執行 pipeline.py 以建立 demo/forecast.js，或使用上方的示範按鈕。",
+    snUp: "比估計熱：今日預報上調 {d}°", snCool: "比估計涼（開了冷氣或窗？）。警告保持不變，以防情況改變。",
+    lAskSensor: "感應器：家中現在 {c}°，Hylas 已請{n}報平安。",
     snNow: "家中現在 {c}°", snLast: "最後讀數 {c}°", snJust: "剛剛", snMin: "{m} 分鐘前", snHr: "{h} 小時前", snSim: "模擬", snReal: "感應器",
     wxIn: "{n}家中室內", wxInEst: "{n}家中室內 · 估計", wxOut: "室外 · 香港", wxOutSub: "室外 {c}°", wxNoIn: "室內預報：請在「家人」加入家居資料",
     wxHot: "最熱 {a}:00–{b}:00 · 請開風扇或冷氣", wxHotAll: "日夜都很熱 · 請開風扇或冷氣", wxWarm: "室內偏熱 · 拉上窗簾，多喝水",
@@ -947,12 +951,32 @@ function indoorOf(F) {
 }
 function forecast() {
   const D = SAMPLE[S.heatOverride];
-  if (D) return {date: dayKey(), asof: null, pred: D.pred, alertAt: 32, sample: true, indoor: {hours: D.hours, max: Math.max(...D.hours)}};
+  if (D) return withSensor({date: dayKey(), asof: null, pred: D.pred, alertAt: 32, sample: true, indoor: {hours: D.hours, max: Math.max(...D.hours)}});
   const F = window.FORECAST;
   if (!F) return null;
   const date = F.target || F.forecast_date, pred = F.pred ?? F.predicted_max_c, alertAt = F.alert_at ?? F.alert_at_c ?? 32;
   if (!date || pred == null) return null;
-  return {date, asof: F.asof || F.last_data_date || null, pred: Number(pred), alertAt: Number(alertAt), indoor: indoorOf(F) || indoorEstimate(date, Number(pred))};
+  return withSensor({date, asof: F.asof || F.last_data_date || null, pred: Number(pred), alertAt: Number(alertAt), indoor: indoorOf(F) || indoorEstimate(date, Number(pred))});
+}
+/* ---------- home sensor (S.sensor = {temp, at, sim}) ----------
+   A reading from the last 30 minutes is the real temperature in the flat now, so it counts in the day's risk.
+   Warmer than the forecast for this hour: the rest of today's hours are raised by the gap, fading over about
+   6 hours. Cooler: the forecast is NOT lowered, because the AC may be on or the windows open right now and
+   that can change. The fade time is an assumption until real sensor data refits it. */
+const SENSOR_OLD_MIN = 30, SENSOR_FADE_H = 6;
+function sensorNow() {
+  const r = S.sensor; if (!r || typeof r.temp !== "number" || typeof r.at !== "number") return null;
+  const age = (Date.now() - r.at) / 60000;
+  return age <= SENSOR_OLD_MIN && age > -5 && dayKey(r.at) === dayKey() ? r : null;
+}
+function withSensor(f) {
+  const r = sensorNow(); if (!f || !r || f.date !== dayKey() || !f.indoor) return f;
+  const h = new Date(r.at).getHours(), hrs = f.indoor.hours.slice(), off = r.temp - hrs[h];
+  let adj = "match";
+  if (off > 0.5) { for (let k = h; k < 24; k++) hrs[k] += off * Math.exp(-(k - h) / SENSOR_FADE_H); adj = "up"; }
+  else if (off < -1) adj = "cool";
+  hrs[h] = Math.max(hrs[h], r.temp);
+  return {...f, indoor: {...f.indoor, hours: hrs, max: Math.max(...hrs), sensor: {off, adj}}};
 }
 /* ---------- indoor estimate from the home details (same model as indoor.py on the ai branch, README Part A 7.14) ----------
    Used when forecast.js has no indoor forecast for this home. Hour by hour the flat follows the outdoor air slowly,
@@ -1005,9 +1029,11 @@ function current(f) { const d = f ? daysBetween(dayKey(), f.date) : -1; return d
 function level(f) { return !f ? null : f.pred >= f.alertAt ? "bad" : f.pred >= f.alertAt - 2 ? "watch" : "ok"; }
 function ilevel(c) { return c >= IN_BAD ? "bad" : c >= IN_WATCH ? "watch" : "ok"; }
 // Overall risk for the day: the worse of outdoor and indoor.
+// The day's risk is the worst of: outdoor forecast, indoor forecast (raised by the sensor if warmer), and the sensor now.
 function risk(f) { if (!f) return null; const a = level(f), b = f.indoor ? ilevel(f.indoor.max) : "ok", r = ["ok", "watch", "bad"];
-  return r[Math.max(r.indexOf(a), r.indexOf(b))]; }
-function hotToday() { const f = forecast(); return f && f.date === dayKey() && risk(f) === "bad"; }
+  const sn = f.date === dayKey() && sensorNow(), c = sn ? ilevel(sn.temp) : "ok";
+  return r[Math.max(r.indexOf(a), r.indexOf(b), r.indexOf(c))]; }
+function hotToday() { const f = forecast(), sn = sensorNow(); return !!(f && f.date === dayKey() && risk(f) === "bad") || !!(sn && sn.temp >= IN_BAD); }
 function slotList() { return S.slots.split(",").map(s => s.trim()).filter(s => /^\d{1,2}:\d{2}$/.test(s)); }
 function hotSpan(hrs) {  // the stretch of hours at or above IN_BAD around the hottest hour; may run past midnight
   const pk = hrs.indexOf(Math.max(...hrs)); if (hrs[pk] < IN_BAD) return null;
@@ -1035,12 +1061,12 @@ const ESC_MIN = [3, 8];
 let lastRing = 0;
 
 /* ---------- check-in logic ---------- */
-function ask(auto) {
+function ask(auto, sensorC) {
   if (S.request && S.request.status === "waiting") return;
   const now = Date.now();
   S.request = {at: now, due: now + S.windowMin * 60000, status: "waiting", auto: !!auto};
   H().asked++;
-  log(auto ? "lAskAuto" : "lAskYou");
+  log(sensorC != null ? "lAskSensor" : auto ? "lAskAuto" : "lAskYou", sensorC != null ? {c: sensorC.toFixed(1)} : null);
   save();
 }
 function answer(status) {
@@ -1090,6 +1116,12 @@ function tick() {
         return;
       }
     }
+  }
+  // The sensor says the flat is very hot now: check in at once, at most once every 3 hours.
+  const sn = sensorNow();
+  if (sn && sn.temp >= IN_BAD && !alertOpen && S.consent) {
+    const today = dayKey(), done = S.slotsDone[today] || [], key = "sensor" + Math.floor(new Date().getHours() / 3);
+    if (!done.includes(key)) { S.slotsDone = {[today]: done.concat(key)}; ask(true, sn.temp); return; }
   }
   // Reminders: expire after an hour, then show the next one that is due.
   if (S.reminder && now - S.reminder.at > REM_MIN * 60000) {
@@ -1269,15 +1301,15 @@ const CHIP = {
   home: CI('<path d="M4 11.5 12 5l8 6.5V19a1 1 0 0 1-1 1h-4v-5h-6v5H5a1 1 0 0 1-1-1z"/>')};
 /* Live indoor reading from a home sensor: S.sensor = {temp, at (ms), sim}. No sensor exists yet;
    dev mode can add a simulated one. Older than 30 minutes shows as the last reading, greyed. */
-const SENSOR_OLD_MIN = 30;
 function renderSensor() {
   const el = $("sensorNow"), r = S.sensor;
   if (!r || typeof r.temp !== "number") { el.hidden = true; return; }
   const m = Math.max(0, Math.round((Date.now() - r.at) / 60000)), old = m > SENSOR_OLD_MIN;
-  const sig = JSON.stringify([r, m, P.lang]); if (el.dataset.sig === sig && !el.hidden) return; el.dataset.sig = sig;
+  const f = forecast(), adj = !old && f && f.indoor && f.indoor.sensor, note = adj && adj.adj === "up" ? t("snUp", {d: adj.off.toFixed(1)}) : adj && adj.adj === "cool" ? t("snCool") : "";
+  const sig = JSON.stringify([r, m, P.lang, note]); if (el.dataset.sig === sig && !el.hidden) return; el.dataset.sig = sig;
   const ago = m < 1 ? t("snJust") : m < 90 ? t("snMin", {m}) : t("snHr", {h: Math.round(m / 60)});
   el.className = "sensor" + (old ? " old" : "") + (!old && r.temp >= IN_BAD ? " bad" : "");
-  el.innerHTML = `${CHIP.therm}<span>${esc(t(old ? "snLast" : "snNow", {c: "@@"})).replace("@@", `<b>${r.temp.toFixed(1)}</b>`)}</span><small>${esc(ago)} · ${esc(t(r.sim ? "snSim" : "snReal"))}</small>`;
+  el.innerHTML = `${CHIP.therm}<span>${esc(t(old ? "snLast" : "snNow", {c: "@@"})).replace("@@", `<b>${r.temp.toFixed(1)}</b>`)}</span><small>${esc(ago)} · ${esc(t(r.sim ? "snSim" : "snReal"))}</small>${note ? `<em>${esc(note)}</em>` : ""}`;
   el.hidden = false;
 }
 function renderHeat() {

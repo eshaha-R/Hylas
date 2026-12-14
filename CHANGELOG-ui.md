@@ -2,6 +2,10 @@
 
 One entry per commit, newest first: what changed and what improved on the previous version, in one or two sentences. Each commit adds its own entry. Live app: https://eshaha-r.github.io/Hylas/demo/
 
+## 2026-12-14
+
+- **Sensor reading counts in the risk.** Before, the reading was display only; now a reading from the last 30 minutes raises the day's risk and today's forecast if the flat is warmer than estimated, and 32 °C or more starts a check-in at once. A cooler reading never lowers the warning, since AC or open windows can change.
+
 ## 2026-12-13
 
 - **Live sensor reading on Today.** New: the heat card shows the home sensor's latest reading ("29.7° inside now · just now"), greyed after 30 minutes. No sensor exists yet, so dev mode has a "Simulate sensor reading" button; the reading does not change alerts yet.
