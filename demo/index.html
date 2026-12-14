@@ -149,6 +149,11 @@ button.link.sm{font-size:.8rem;padding:0;margin-top:2px}
 #status.bad .btn.call{background:#fff;color:var(--danger)}
 #checkNow{width:100%;min-height:58px;font-size:1.08rem;border-radius:18px}
 #checkNow:disabled{opacity:.45;cursor:not-allowed}
+/* User mode keeps Family short: people, home, link phones. Check-in settings and alert permission use defaults
+   (dev mode shows them); privacy and delete open from the small link at the bottom. */
+body.usermode .row[data-row=checks],body.usermode .row[data-row=alerts],body.usermode .row[data-row=privacy]:not(.show){display:none}
+.privlink{display:none;margin:14px auto 0;border:0;background:none;color:var(--mute);font:inherit;font-size:.85rem;text-decoration:underline;cursor:pointer}
+body.usermode .privlink{display:block}
 .modeln{margin:8px 0 0;text-align:center;font-size:.8rem}.modeln a{color:var(--mute);display:block;margin-top:6px}
 .nextline{margin:-4px 0 0;text-align:center;font-size:.88rem;color:var(--mute)}
 .tile{background:var(--card);border-radius:20px;padding:12px 14px;box-shadow:var(--soft)}
@@ -314,7 +319,7 @@ details.join summary{cursor:pointer;font-weight:700}
 /* ---------- home screen: drawn sky on top, a sheet with one message and two big buttons ---------- */
 .elder{min-height:788px;display:flex;flex-direction:column;background:var(--card)}
 body.single .elder{min-height:100vh}
-.ehero{position:relative;overflow:hidden;color:#fff;min-height:320px;gap:20px;padding:26px 26px 44px;display:flex;flex-direction:column;justify-content:space-between;background:#6aa3d8}
+.ehero{position:relative;overflow:hidden;color:#fff;min-height:250px;gap:20px;padding:26px 26px 44px;display:flex;flex-direction:column;justify-content:space-between;background:#6aa3d8}
 /* the drawing sits along the bottom at its own proportions, so on a tall phone the sun and clouds never grow behind the text */
 .ehero #elScene svg{position:absolute;left:0;right:0;bottom:0;width:100%;height:auto;aspect-ratio:360/200}
 .ehero>*:not(#elScene){position:relative}
@@ -325,7 +330,7 @@ body.single .elder{min-height:100vh}
 .glass{background:rgba(20,24,32,.26);text-shadow:0 1px 3px rgba(0,0,0,.3);backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);border:1px solid rgba(255,255,255,.3)}
 .indoor{display:flex;align-items:center;gap:10px;padding:6px 14px 6px 10px;border-radius:999px}
 .indoor .zh{font-size:.85rem;line-height:1.1}
-.indoor .t{order:-1;font-size:1.7rem;font-weight:700;line-height:1;font-variant-numeric:tabular-nums}
+.indoor .t{order:-1;font-size:2.4rem;font-weight:700;line-height:1;font-variant-numeric:tabular-nums}
 .indoor .en{display:block;font-size:.7rem;opacity:.9}
 .voice{display:grid;place-items:center;width:46px;height:46px;padding:0;border-radius:50%;cursor:pointer;color:#fff}
 .voice svg{width:22px;height:22px}
@@ -506,6 +511,7 @@ html.dark .msg.rem{background:#13263b;color:#dbe9fb}
                   <ul class="facts" id="privFacts"></ul>
                   <p style="margin:14px 0 0"><button class="btn warn" id="delBtn"></button></p>
                 </div></details>
+              <button class="privlink" id="privLink" type="button" data-t="privLink">Privacy and delete data</button>
               <p class="modeln"><a class="modeLink" href="?mode=dev"></a><a class="modeHome" href="?mode=user&amp;view=home"></a></p>
               <footer data-t="footer2">Prototype. Not an official warning.</footer>
             </div>
@@ -655,6 +661,7 @@ const T = {
     srcModel: "Model forecast from observations up to {d}.",
     srcTail: " Outdoor: Hong Kong Observatory station.", srcIn: " Indoor: Hylas home model.", srcInEst: " Indoor: estimated from the home details (floor, windows, cooling), not measured. A home sensor will make it more accurate.",
     srcNone: "Run pipeline.py to create demo/forecast.js, or use the demo buttons above.",
+    privLink: "Privacy and delete data",
     snUp: "Warmer than estimated: today's forecast raised by {d}°", snCool: "Cooler than estimated (AC on or windows open?). Warning kept in case that changes.",
     lAskSensor: "Sensor: home is {c}° now, so Hylas asked {n} to check in.",
     snNow: "{c}° inside now", snLast: "Last reading {c}°", snJust: "just now", snMin: "{m} min ago", snHr: "{h} h ago", snSim: "simulated", snReal: "sensor",
@@ -776,6 +783,7 @@ const T = {
     srcModel: "模型預報，根據截至{d}的觀測數據。",
     srcTail: "室外：香港天文台站。", srcIn: "室內：Hylas 家居模型。", srcInEst: "室內：根據家居資料（樓層、窗向、冷氣）估計，並非實測。安裝家居感應器會更準確。",
     srcNone: "執行 pipeline.py 以建立 demo/forecast.js，或使用上方的示範按鈕。",
+    privLink: "私隱及刪除資料",
     snUp: "比估計熱：今日預報上調 {d}°", snCool: "比估計涼（開了冷氣或窗？）。警告保持不變，以防情況改變。",
     lAskSensor: "感應器：家中現在 {c}°，Hylas 已請{n}報平安。",
     snNow: "家中現在 {c}°", snLast: "最後讀數 {c}°", snJust: "剛剛", snMin: "{m} 分鐘前", snHr: "{h} 小時前", snSim: "模擬", snReal: "感應器",
@@ -1723,10 +1731,12 @@ function renderElder() {
   const dh = "";   // the sky is a picture only; the message card below says how hot it is
   if ($("eDay").dataset.h !== dh) { $("eDay").innerHTML = dh; $("eDay").dataset.h = dh; }
   const ein = $("eIn");
-  if (f && f.indoor && f.date === dayKey()) {
-    const ci = f.indoor.hours[now.getHours()];
+  // Today's temperature: inside the home now if known (sensor, then forecast), else today's outdoor maximum.
+  const sn = sensorNow(), today = f && f.date === dayKey();
+  if (sn || today) {
+    const inside = sn || f.indoor, ci = sn ? sn.temp : inside ? f.indoor.hours[now.getHours()] : f.pred;
     ein.hidden = false;
-    const h = `${EI.home.replace(/30/g, "20")}<span class="t">${ci.toFixed(0)}°</span><span class="zh" lang="zh-HK">家中</span>`;
+    const h = `${inside ? EI.home.replace(/30/g, "20") : ICON.sun}<span class="t">${ci.toFixed(0)}°</span><span class="zh" lang="zh-HK">${inside ? "家中" : "室外"}</span>`;
     if (ein.dataset.h !== h) { ein.innerHTML = h; ein.dataset.h = h; }
   } else ein.hidden = true;
   const asking = r && r.status === "waiting", R = S.reminder;
@@ -1749,16 +1759,12 @@ function renderElder() {
     h += `<div class="mrow"><button class="mbtn" data-act="ack"><span lang="zh-HK">好</span> · Done</button>${P.voice && zhVoice ? rep : ""}</div>`;
   } else if (live && rk === "bad") {
     cls += " hot"; iconBg = rgb(c);
-    const sp = f.indoor ? hotSpan(f.indoor.hours) : null;
     h = mk(EI.sun, (f.date === dayKey() ? "今天" : "明天") + "非常炎熱", f.date === dayKey() ? "Very hot today" : "Very hot tomorrow") +
-        (sp ? `<span class="chipw" style="background:${rgb(c)}">最熱 ${pad(sp[0])}:00–${pad(sp[1] % 24)}:00</span>` : "") +
         pics([[ICON.drop, "飲水", "Water"], [ICON.fan, "開冷氣", "Cool"]]);
   } else if (!S.consent) {
     h = mk(EI.home, "家人正在設定", "Setting up");
-  } else if (S.lastOk && dayKey(S.lastOk) === dayKey()) {
-    cls += " done"; h = mk(EI.heart, "今天已報平安", "Checked in " + hm(S.lastOk));
-  } else { h = mk(EI.heart, "沒事就按綠色", "Press green if you're OK"); }
-  m.className = cls;
+  } else { h = ""; }   // calm day: nothing to read, just the two buttons
+  m.className = cls; m.hidden = !h;
   if (m.dataset.h !== h) { m.innerHTML = h; m.dataset.h = h; }
   const mi = m.querySelector(".mi"); if (mi) mi.style.background = iconBg;
   const recentOk = r && r.answeredAt && r.status === "ok" && Date.now() - r.answeredAt < 8000;
@@ -1825,7 +1831,10 @@ $("logMore").addEventListener("click", () => { logAll = !logAll; render(); });
 $("tabs").addEventListener("click", e => { const b = e.target.closest("[data-tab]"); if (!b) return; tab = b.dataset.tab; render(); $("famScreen").scrollTop = 0; });
 
 /* ---------- actions ---------- */
-$("checkNow").addEventListener("click", () => { beepPrime(); ask(false); });
+$("checkNow").addEventListener("click", () => { beepPrime(); ask(false);
+  // User mode has no alerts row: ask for alert permission on the first tap instead.
+  if (USER && "Notification" in window && Notification.permission === "default") Notification.requestPermission().catch(() => {}); });
+$("privLink").addEventListener("click", () => { const d = document.querySelector('.row[data-row=privacy]'); d.classList.add("show"); d.open = true; d.scrollIntoView({behavior: "smooth"}); });
 $("eOk").addEventListener("click", () => answer("ok"));
 $("eHelp").addEventListener("click", () => answer("help"));
 $("status").addEventListener("click", e => {
