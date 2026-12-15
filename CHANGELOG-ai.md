@@ -2,6 +2,10 @@
 
 One entry per commit, newest first: what changed and what improved on the previous version, in one or two sentences. Each commit adds its own entry. Error figures are test-year mean absolute error (2024 to October 2026) unless stated; details in README Part A, Section 7.
 
+## 2026-12-15
+
+- **District forecasts: add GFS's maximum at each station.** `fetch_gfs.py` also saves GFS's maximum on a 4 × 4 grid over Hong Kong (`GFS_DAY1_GRID.csv`), and each district line uses GFS at the station minus at headquarters: station error 1.007 → 0.986 °C (now under 1 °C), missed 722 → 685, false alarms 1,577 → 1,536. Also tried, not adopted: yesterday's and the minimum's station difference, GFS sunshine at the station, one boosted-tree model for all stations; the asked targets (under 500 missed and 1,000 false alarms) are not reached with one alert level (about 2,000 false alarms at 500 missed), README 7.22.
+
 ## 2026-12-14
 
 - **Team summary of the 14 December update.** New `reports/model-update-2026-12-14.md`: the area-forecast gains (1.12 → 1.01 °C, 1,921 → 1,577 false alarms), what was tried for the city-centre forecast, and the watch/alert rule for the app team (94 → 37 false alerts, no extra misses). Documentation only.

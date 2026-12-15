@@ -52,13 +52,15 @@ DISTRICTS = {"CCH": ("Cheung Chau", 22.201, 114.027), "HKA": ("Chek Lap Kok (air
              "JKB": ("Tseung Kwan O", 22.316, 114.256), "TY1": ("Tsing Yi", 22.344, 114.110), "TWN": ("Tsuen Wan Ho Koon", 22.384, 114.108),
              "TU1": ("Tuen Mun", 22.386, 113.964), "HKS": ("Wong Chuk Hang", 22.248, 114.174), "WTS": ("Wong Tai Sin", 22.339, 114.205),
              "YLP": ("Yuen Long", 22.441, 114.018)}
-# Extra inputs for the district lines (README 7.20); set any to False to leave it out. Days missing an input fall back to
-# the line without it (no wind or sunshine: without those; no live reading: without today's reading).
+# Extra inputs for the district lines (README 7.20, 7.22); set any to False to leave it out. Days missing an input fall
+# back to a line without it (no live reading: without today's reading; no grid: also without the grid; else HQ alone).
 DIST_SUN = True                        # GFS's forecast sunshine for tomorrow (gfs_sun)
 DIST_SEASON = True                     # time of year (sine and cosine of the day of the year)
 DIST_RAIN = True                       # HKO's chance of rain (PSR) for tomorrow, Low 0 .. High 4
 DIST_WIND = True                       # GFS's 10 m wind at 14:00 HKT tomorrow (gfs_u, gfs_v and the speed)
 DIST_TODAY = True                      # today's maximum at the station minus at headquarters (live: HKO_TODAY_MAXMIN.csv)
+DIST_GRID = True                       # GFS's maximum at the station minus at headquarters, from GFS_GRID (README 7.22)
+GFS_GRID = HERE / "data" / "forecasts" / "GFS_DAY1_GRID.csv"  # GFS maximum on a grid over Hong Kong, from fetch_gfs.py
 TODAY_FILE = HERE / "data" / "forecasts" / "HKO_TODAY_MAXMIN.csv"  # today's readings so far, written by fetch_forecasts.py
 TODAY_FROM = 16                        # use today's readings only from 16:00 HKT, when the day's maximum is normally past
 PSR = {"Low": 0, "Medium Low": 1, "Medium": 2, "Medium High": 3, "High": 4}
@@ -472,6 +474,23 @@ def today_readings(asof):
     return {c: float(mx[n]) for c, n in FEED_NAMES.items() if pd.notna(mx.get(n))}
 
 
+def gfs_at(grid, lat, lon):
+    """GFS's maximum at (lat, lon), bilinear between the 4 surrounding points of GFS_GRID (columns t_<lat>_<lon>)."""
+    lats = sorted({float(c.split("_")[1]) for c in grid.columns}); lons = sorted({float(c.split("_")[2]) for c in grid.columns})
+    i, j = np.searchsorted(lats, lat) - 1, np.searchsorted(lons, lon) - 1
+    fy, fx = (lat - lats[i]) / (lats[i + 1] - lats[i]), (lon - lons[j]) / (lons[j + 1] - lons[j])
+    g = lambda a, b: grid[f"t_{lats[a]}_{lons[b]}"]
+    return g(i, j) * (1 - fy) * (1 - fx) + g(i, j + 1) * (1 - fy) * fx + g(i + 1, j) * fy * (1 - fx) + g(i + 1, j + 1) * fy * fx
+
+
+def gfs_grid(idx):
+    """GFS_GRID for issue days idx, or None if the file is missing or DIST_GRID / USE_GFS is off."""
+    if not (DIST_GRID and USE_GFS and GFS_GRID.is_file()):
+        return None
+    g = pd.read_csv(GFS_GRID, parse_dates=["issue_date"]).drop_duplicates("issue_date", keep="last").set_index("issue_date")
+    return g.filter(regex=r"^t_").astype(float).reindex(idx)
+
+
 def district_inputs(idx, val_idx):
     """The extra district inputs switched on above (DIST_*) for issue days idx. An input missing on more than 10% of
     the validation days val_idx (file or column absent, e.g. an older GFS file without wind) is left out."""
@@ -494,7 +513,8 @@ def districts(pv, pt, latest, level, hq_obs, asof):
     """Tomorrow's maximum at each DISTRICTS station: a straight line from the live HKO-headquarters forecast (pv on the
     validation days, pt on the test days, latest for asof) and the DIST_* inputs to the station's maximum, fitted on the
     validation years (README 7.16, 7.20). hq_obs is the observed headquarters maximum (for today's reading, DIST_TODAY).
-    Days missing an input use the line without it: first without today's reading, then the headquarters forecast alone.
+    Days missing an input use the line without it: first without today's reading, then also without the GFS grid,
+    then the headquarters forecast alone.
     One alert level for all districts (miss-cost rule on all stations' validation days together: a station alone has
     too few very hot days to set its own level reliably). Test scores are compared with the headquarters forecast as it
     is (what the app did first) and with the line from the headquarters forecast alone (the previous version). Stations
@@ -506,19 +526,25 @@ def districts(pv, pt, latest, level, hq_obs, asof):
     X0 = pd.concat([H.reindex(idx), E], axis=1)
     X0.loc[asof, "hq"] = latest
     reads = today_readings(asof) if DIST_TODAY else {}
+    grid = gfs_grid(idx)
+    if grid is not None and grid.loc[pv.index].notna().all(axis=1).mean() < 0.9:
+        grid = None  # too little of it on the validation days
     for code in DISTRICTS:
         f = STATIONS_DIR / f"CLMMAXT_{code}.csv"
         if not f.is_file():
             continue
         st = read_csv(f)
         X = X0.copy()
+        if grid is not None:
+            X["gd"] = gfs_at(grid, DISTRICTS[code][1], DISTRICTS[code][2]) - gfs_at(grid, 22.302, 114.174)
         if DIST_TODAY:
             X["d0"] = st.reindex(idx).values - hq_obs.reindex(idx).values
             if "HKO" in reads and code in reads:
                 X.loc[asof, "d0"] = reads[code] - reads["HKO"]
         y = pd.Series(st.reindex(idx + day).values, index=idx)
         isv, ist = idx.isin(pv.index), idx.isin(pt.index)
-        sets = [list(X.columns), [c for c in X.columns if c != "d0"], ["hq"]]  # full, without today's reading, plain
+        sets = [list(X.columns), [c for c in X.columns if c != "d0"], [c for c in X.columns if c not in ("d0", "gd")], ["hq"]]
+        # full; without today's reading; also without the GFS grid; the headquarters forecast alone
         sets = [c for i, c in enumerate(sets) if c not in sets[:i]]
         lines = []
         for cols in sets:
