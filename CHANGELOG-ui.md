@@ -2,6 +2,10 @@
 
 One entry per commit, newest first: what changed and what improved on the previous version, in one or two sentences. Each commit adds its own entry. Live app: https://eshaha-r.github.io/Hylas/demo/
 
+## 2026-12-15
+
+- **Forecast file back in the app.** `demo/forecast.js` had been deleted on `ui` by mistake on 13 December, so the live app showed "No forecast"; it is restored from the latest model run (tomorrow, 16 December: 20.7 °C, no alert). No app code changed.
+
 ## 2026-12-14
 
 - **Simpler Mum's screen and Family tab.** Mum's screen now shows only the temperature (bigger) and the two buttons, both on one phone screen (before, "I need help" was below the fold), with a message only when something needs doing. The Family tab drops from 7 rows to 4 in the normal app; check-in settings use defaults and privacy opens from a link at the bottom.
