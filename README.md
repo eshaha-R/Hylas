@@ -66,7 +66,7 @@ Hylas/
 ├── requirements.txt   Python dependencies
 ├── fetch_data.py      downloads HKO station files into data/stations/: district forecasts (7.16), hot nights (7.17), USE_STATIONS (4.2)
 ├── fetch_forecasts.py downloads HKO's past 9-day forecasts and today's station readings into data/forecasts/ (4.7); used by default when present
-├── fetch_gfs.py       downloads NOAA GFS forecasts for tomorrow at HKO (maximum, sunshine, minimum, wind) into data/forecasts/ (4.8); used by default when present
+├── fetch_gfs.py       downloads NOAA GFS forecasts for tomorrow at HKO (maximum, sunshine, minimum, wind) and the maximum on a grid over Hong Kong into data/forecasts/ (4.8); used by default when present
 ├── indoor.py          indoor temperature of one flat from the outdoor forecast, sun and home details; `python indoor.py` tests it on simulated homes (7.14)
 ├── index.html         demo page (see Section 12 on its location)
 └── Demo/              demo folder (capital D; see Section 12)
@@ -228,7 +228,9 @@ Downloaded on 3 December 2026: 2,725 issue days from 2018-12-07, 24,525 rows. 20
 | `gfs_tmin` | 2 m minimum temperature, °C | 02:00 to 14:00 | Tonight's minimum, hot nights (7.17) |
 | `gfs_u`, `gfs_v` | 10 m wind towards the east and towards the north, m/s | 14:00 | District forecasts (7.20) |
 
-Output: `data/forecasts/GFS_DAY1.csv` (`issue_date`, `forecast_date`, `gfs_tmax`, `gfs_sun`, `gfs_tmin`, `gfs_u`, `gfs_v`), not committed. About 30 to 50 minutes the first time; reruns add new days only. A file from the previous version (without the wind columns) is renamed `GFS_DAY1.csv.old` and fetched again in full; until then the pipeline runs without wind (the values in the other columns come out the same: checked on 14 December 2026, all 2,171 days). `pipeline.py` reads it when the file exists and `USE_GFS = True` (the default). Files from the older version of the script (`GFS_DAY1_TMAX.csv`, maximum only) are still read for the maximum if the new file is missing, so the pipeline then runs as before, without sunshine. One day (2022-11-30) has a damaged file in the archive and is skipped; on such days the pipeline falls back to HKO alone.
+Output: `data/forecasts/GFS_DAY1.csv` (`issue_date`, `forecast_date`, `gfs_tmax`, `gfs_sun`, `gfs_tmin`, `gfs_u`, `gfs_v`), not committed. About 30 to 50 minutes the first time; reruns add new days only. A file from the previous version (without the wind columns) is renamed `GFS_DAY1.csv.old` and fetched again in full; until then the pipeline runs without wind (the values in the other columns come out the same: checked on 14 December 2026, all 2,171 days).
+
+The same run also writes `data/forecasts/GFS_DAY1_GRID.csv`: GFS's maximum (as `gfs_tmax`, hours 24 to 36) at the 16 grid points of the box 22.0 to 22.75 °N, 113.75 to 114.5 °E (`t_<lat>_<lon>`, °C), for the district forecasts (7.22). It costs no extra download (the whole field is read anyway). Days missing from either file are fetched for that file only, so an existing `GFS_DAY1.csv` is kept. Checked on 15 December 2026: 6 days fetched again matched a separate download exactly. `pipeline.py` reads it when the file exists and `USE_GFS = True` (the default). Files from the older version of the script (`GFS_DAY1_TMAX.csv`, maximum only) are still read for the maximum if the new file is missing, so the pipeline then runs as before, without sunshine. One day (2022-11-30) has a damaged file in the archive and is skipped; on such days the pipeline falls back to HKO alone.
 
 ---
 
@@ -407,7 +409,7 @@ Each change is chosen on the validation years (2021 to 2023); test numbers are r
 
 Overall since November: test MAE 1.424 → 0.859 °C (−40%); very hot days caught 100 → 130 of 142, with false alarms 59 → 94.
 
-New outputs in December 2026, outside this table because they forecast other things: district forecasts (7.16; improved with more inputs in 7.20: average error at the stations 1.12 → 1.01 °C, false alarms 1,921 → 1,577) and hot nights (7.17).
+New outputs in December 2026, outside this table because they forecast other things: district forecasts (7.16; improved with more inputs in 7.20 and 7.22: average error at the stations 1.12 → 0.99 °C, missed 766 → 685, false alarms 1,921 → 1,536) and hot nights (7.17).
 
 ### 7.10 Other inputs tried (December 2026)
 
@@ -681,9 +683,29 @@ None separates very hot days from 32.x °C days better at every count: the gains
 (Level chosen on 2021 to 2023 for each cost; scored on 2024 to 2026.) Halving false alarms costs 13 more missed very hot days. Not changed: misses matter more.
 
 What does cut false alarms without more misses:
-- **Score per district** (7.16, 7.20): 3,203 → 1,577 false alarms at the stations, with fewer misses than the previous district version.
+- **Score per district** (7.16, 7.20, 7.22): 3,203 → 1,536 false alarms at the stations, with fewer misses than the first district version.
 - **Two tiers.** Keep the 31.9 °C level as a "watch" and send an "alert" only when the chance of 33 °C (8.1) is high. Test 2024 to 2026: with the alert from a 40% chance, 143 alerts of which 37 false (instead of 94), plus 81 watch-only days (24 of them very hot); still 12 days missed entirely. With 50%: 26 false alerts, 114 watch days (46 very hot). Nothing more is missed; days move from "alert" to "watch". It is a decision for the app and the providers (Part B), so it is not switched on here: `chance_very_hot` in `forecast.js` already carries what is needed.
 - **Most false alarms are hot anyway.** Of the 94: 57 reached 32 to 33 °C, 28 reached 31 to 32 °C, 9 reached 30 to 31 °C, none stayed below 30 °C.
+
+### 7.22 District forecasts: GFS at each station, and what else was tried (December 2026)
+
+**Adopted: GFS's maximum at the station** (`gd`): GFS's forecast maximum interpolated at the station minus at headquarters, from `GFS_DAY1_GRID.csv` (4.8). GFS's grid is 25 km, coarse, but it knows that on a sunny day with a northerly wind the inland north warms far more than the south coast. Switch: `DIST_GRID`; off gives back 7.20 exactly (checked). Without the grid file for a day, the line without it is used.
+
+Same method as 7.20 (lines fitted on 2021 to 2023, tested on 2024 to 2026, 33 stations). "False alarms at 500 missed" moves the level until exactly 500 very hot station-days are missed (diagnosis only).
+
+| Inputs (all with those of 7.20) | Validation error °C | Test error °C | Caught | Missed | False alarms | False alarms at 500 missed |
+|---|---|---|---|---|---|---|
+| 7.20 (previous version) | 0.984 | 1.007 | 4,021 | 722 | 1,577 | 2,134 |
+| **+ GFS at the station (now)** | **0.977** | **0.986** | **4,058** | **685** | **1,536** | 2,012 |
+| + GFS at the station + GFS sunshine at the station | 0.978 | 0.987 | | | | 1,938 |
+| + yesterday's station-minus-headquarters difference | 0.982 | 1.002 | | | | 2,129 |
+| + today's minimum, station minus headquarters | 0.984 | 1.005 | | | | 2,151 |
+| + today's maximum at headquarters | 0.985 | 1.004 | | | | 2,126 |
+| One boosted-tree model for all stations (with station location, elevation and distance to sea) | 1.02 to 1.12 | 1.01 to 1.06 | | | | 2,147 to 2,408 |
+
+Rows without counts are from a scratch script; only the adopted row was run through the pipeline. Yesterday's difference would also need yesterday's live readings saved; it is within noise anyway. HKO's own location-specific forecasts would likely help most, but no archive of past ones was found, so they cannot be tested.
+
+**Targets of under 500 missed and under 1,000 false alarms (asked 15 December 2026).** With one alert level, not reached: at 500 missed the best model still gives about 2,000 false alarms. Both counts fall only as the error falls, and a next-day error of about 1 °C at a station leaves many days between 32 and 34 °C that can go either way. Two levels get closer: a "watch" at 32.3 °C and an "alert" at 33.0 °C predicted (both chosen on 2021 to 2023: watch misses at most 10% of very hot days there, false alerts at most 20%) give on the test years 573 very hot station-days missed entirely, 3,251 alerted and 906 with a watch only, against 571 false alerts and 1,188 watch-only days that were not very hot. So: under 1,000 false *alerts*, but just over 500 missed, and the watch days come on top. A lower watch level would miss fewer (at 32.0 °C: 380 on test, 282 on validation) at the cost of more watch days (2,454 not very hot). This is the same choice as at headquarters (7.21) and is for the app and providers to make; it is not switched on.
 
 ## 8. Alert logic
 
@@ -700,7 +722,7 @@ What does cut false alarms without more misses:
 - The alert level sits below 33 °C on purpose: forecasts of hot days run low, and a miss counts as 3 false alarms (`MISS_COST`).
 - The levels are recomputed on every pipeline run from the 2021 to 2023 validation years, so they can move by 0.1 °C or so when the data changes. `alert_at` in `forecast.js` is always the one in force.
 - The 9-day outlook has its own level per day ahead (31.1 to 31.3 °C, and 30.4 °C for 7 and 8 days ahead; 7.12). Days 4 to 9 are a heads-up, not an alarm.
-- District alerts (7.16, 7.20): one level for all districts, **32.4 °C** predicted at the district station (very hot there = 33 °C or more at that station).
+- District alerts (7.16, 7.20, 7.22): one level for all districts, **32.4 °C** predicted at the district station (very hot there = 33 °C or more at that station).
 - Hot-night alert (7.17): tonight's predicted minimum **27.6 °C or more** (hot night = minimum of 28 °C or more at HKO headquarters).
 - The family app (Part B) shows "bad" (alert) at `pred >= alert_at` and "watch" from 2 °C below it (29.9 °C now). The watch band is a display choice, not tested like the alert.
 
@@ -729,7 +751,7 @@ Analysis done with the live model of early December 2026 (HKO + GFS) on the test
 - **Many were very hot where people live.** On 86 of the 97 false-alarm days with station data, at least one other HKO station reached 33 °C (Ta Kwu Ling on 70, Lau Fau Shan 65, Sha Tin 40), against 78 of the 790 days with no alert. The count of false alarms depends on judging everything at one urban station.
 
 What would reduce them, in order of effect:
-1. Score and alert per client district (nearest station) and per heat episode, not per day at HKO headquarters. District alerts are in `forecast.js` (7.16, 7.20): 51% fewer false alarms at the stations than the headquarters alert for everyone (3,203 → 1,577).
+1. Score and alert per client district (nearest station) and per heat episode, not per day at HKO headquarters. District alerts are in `forecast.js` (7.16, 7.20, 7.22): 52% fewer false alarms at the stations than the headquarters alert for everyone (3,203 → 1,536).
 2. Two levels: a "watch" from the chance of a very hot day, and an "alert" only when it is high (tested in 7.21: 94 → 37 false alerts at a 40% chance, no more misses).
 3. Indoor sensor readings, which is what matters for the person (roadmap 6).
 4. More forecast accuracy; this helps least. GEFS ensemble, the later GFS run and ECMWF were tested in December 2026 and did not reduce false alarms at equal misses (7.21).
@@ -799,10 +821,10 @@ window.FORECAST = {
     val_mae: 0.6, test_from: "2024-01-01", test_to: "2026-10-30",
     mae: 0.642, hits: 105, misses: 39, false_alarms: 55, hot_days: 144 },   // test scores (hot_days = hot nights)
   districts: [{ code: "SSH", name: "Sheung Shui", lat: 22.502, lon: 114.111,   // one per district station (7.16); [] without station files
-                p: 23.6, alert_at: 32.4, al: 0, c: 0.0,     // tomorrow's maximum there, alert level (same for all), alert (1/0), chance of 33 °C there
-                inputs: "hq,sun,s1,c1,psr,u,v,spd,d0",       // inputs of the line used for tomorrow (7.20); fewer when one is missing today
-                a: 1.058, b: -1.022,                         // that line's weight on pred and its constant (it has one weight per input)
-                mae: 1.344, hits: 279, misses: 26, false_alarms: 67, hot_days: 305,              // test scores with the district line
+                p: 21.3, alert_at: 32.4, al: 0, c: 0.0,     // tomorrow's maximum there, alert level (same for all), alert (1/0), chance of 33 °C there
+                inputs: "hq,sun,s1,c1,psr,u,v,spd,gd,d0",    // inputs of the line used for tomorrow (7.20, 7.22); fewer when one is missing today
+                a: 0.998, b: 0.812,                          // that line's weight on pred and its constant (it has one weight per input)
+                mae: 1.294, hits: 279, misses: 26, false_alarms: 65, hot_days: 305,              // test scores with the district line
                 hq_mae: 2.239, hq_hits: 213, hq_misses: 92, hq_false_alarms: 11,                 // the same using pred and alert_at as they are
                 plain_mae: 1.545, plain_hits: 282, plain_misses: 23, plain_false_alarms: 87 }, ...]  // the line from pred alone (previous version, 7.16)
 };

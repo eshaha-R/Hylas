@@ -12,7 +12,11 @@ Only those fields are fetched (byte ranges from the .idx file), and only the val
 (bilinear interpolation between the 4 surrounding 0.25-degree grid points).
 
 Writes data/forecasts/GFS_DAY1.csv: issue_date, forecast_date, gfs_tmax, gfs_sun, gfs_tmin, gfs_u, gfs_v.
-A file from an older version without some of these columns is renamed GFS_DAY1.csv.old and fetched again in full."""
+A file from an older version without some of these columns is renamed GFS_DAY1.csv.old and fetched again in full.
+
+Also writes data/forecasts/GFS_DAY1_GRID.csv: the same maximum (gfs_tmax) at the 16 grid points of the box
+22.0-22.75 N, 113.75-114.5 E (columns t_<lat>_<lon>, degrees C), so the district forecasts can use GFS's maximum at
+each station (README 7.22). Days already in both files are skipped; a day missing from one is fetched for that one."""
 import csv, sys, time, urllib.error, urllib.request
 from concurrent.futures import ThreadPoolExecutor
 from datetime import date, datetime, timedelta, timezone
@@ -31,6 +35,9 @@ FIELDS = {"gfs_tmax": [("030", ":TMAX:2 m above ground:"), ("036", ":TMAX:2 m ab
 COMBINE = {"gfs_tmax": max, "gfs_sun": lambda v: sum(v) / len(v), "gfs_tmin": min, "gfs_u": max, "gfs_v": max}
 KELVIN = {"gfs_tmax", "gfs_tmin"}
 HKT = timezone(timedelta(hours=8))
+GRID_OUT = OUT.with_name("GFS_DAY1_GRID.csv")
+GRID_LATS, GRID_LONS = (22.0, 22.25, 22.5, 22.75), (113.75, 114.0, 114.25, 114.5)
+GRID_COLS = [f"t_{la}_{lo}" for la in GRID_LATS for lo in GRID_LONS]
 
 
 def get(url, rng=None):
@@ -60,44 +67,62 @@ def read_idx(day, step):
     return None
 
 
-def value_at_hko(base, idx, label):
-    """The first field whose .idx line contains label, at HKO (raw units), or None if the file has no such field."""
+def field(base, idx, label):
+    """The first field whose .idx line contains label, as the global 0.25-degree grid (raw units; rows 90N..90S,
+    columns 0..359.75E), or None if the file has no such field."""
     for i, line in enumerate(idx):
         if label in line:
             start = int(line.split(":")[1])
             end = int(idx[i + 1].split(":")[1]) - 1 if i + 1 < len(idx) else ""
             msg = eccodes.codes_new_from_message(get(base, (start, end)))
             try:
-                vals = eccodes.codes_get_values(msg).reshape(721, 1440)  # 90N..90S, 0..359.75E
+                return eccodes.codes_get_values(msg).reshape(721, 1440)
             finally:
                 eccodes.codes_release(msg)
-            y, x = (90 - LAT) / 0.25, LON / 0.25
-            y0, x0 = int(y), int(x)
-            fy, fx = y - y0, x - x0
-            return float(vals[y0, x0] * (1 - fy) * (1 - fx) + vals[y0, x0 + 1] * (1 - fy) * fx
-                         + vals[y0 + 1, x0] * fy * (1 - fx) + vals[y0 + 1, x0 + 1] * fy * fx)
     return None
 
 
-def one(day):
+def at_hko(vals):
+    """Bilinear interpolation of a global grid at HKO headquarters."""
+    y, x = (90 - LAT) / 0.25, LON / 0.25
+    y0, x0 = int(y), int(x)
+    fy, fx = y - y0, x - x0
+    return float(vals[y0, x0] * (1 - fy) * (1 - fx) + vals[y0, x0 + 1] * (1 - fy) * fx
+                 + vals[y0 + 1, x0] * fy * (1 - fx) + vals[y0 + 1, x0 + 1] * fy * fx)
+
+
+def one(day, main=True, grid=True):
+    """(row for GFS_DAY1.csv or None, row for GFS_DAY1_GRID.csv or None); main / grid: which ones are wanted."""
     try:
-        files, row = {}, dict(issue_date=str(day), forecast_date=str(day + timedelta(days=1)))
-        for col, parts in FIELDS.items():
-            vals = []
-            for step, label in parts:
+        files, cache = {}, {}
+        dates = dict(issue_date=str(day), forecast_date=str(day + timedelta(days=1)))
+        def get_field(step, label):
+            if (step, label) not in cache:
                 if step not in files:
                     files[step] = read_idx(day, step)
-                if files[step] is None:
-                    return None  # not archived or not yet published
-                vals.append(value_at_hko(*files[step], label))
-            if any(v is None for v in vals):
-                return None
-            v = COMBINE[col](vals)
-            row[col] = round(v - 273.15 if col in KELVIN else v, 2)
-        return row
+                cache[step, label] = None if files[step] is None else field(*files[step], label)
+            return cache[step, label]
+        row = None
+        if main:
+            row = dict(dates)
+            for col, parts in FIELDS.items():
+                vals = [get_field(step, label) for step, label in parts]
+                if any(v is None for v in vals):
+                    row = None  # not archived, not yet published, or a field missing
+                    break
+                v = COMBINE[col]([at_hko(f) for f in vals])
+                row[col] = round(v - 273.15 if col in KELVIN else v, 2)
+        grow = None
+        if grid:
+            vals = [get_field(step, label) for step, label in FIELDS["gfs_tmax"]]
+            if all(v is not None for v in vals):
+                t = np.maximum(*vals) - 273.15
+                grow = dict(dates, **{f"t_{la}_{lo}": round(float(t[int(round((90 - la) / 0.25)), int(round(lo / 0.25))]), 2)
+                                      for la in GRID_LATS for lo in GRID_LONS})
+        return row, grow
     except Exception as e:  # a damaged or unusual file: skip the day, a rerun tries it again
         print(f"  {day}: skipped ({type(e).__name__})")
-        return None
+        return None, None
 
 
 def main():
@@ -114,20 +139,30 @@ def main():
                 old = None
         if old:
             OUT.replace(old)
+    gdone = set()
+    if GRID_OUT.exists():
+        with GRID_OUT.open() as f:
+            gdone = {r["issue_date"] for r in csv.DictReader(f)}
     today = datetime.now(HKT).date()
-    days = [START + timedelta(days=i) for i in range((today - START).days + 1) if str(START + timedelta(days=i)) not in done]
-    new = not OUT.exists()
-    n = 0
-    with OUT.open("a", newline="") as f, ThreadPoolExecutor(12) as ex:
+    days = [START + timedelta(days=i) for i in range((today - START).days + 1)]
+    days = [d for d in days if str(d) not in done or str(d) not in gdone]
+    new, gnew = not OUT.exists(), not GRID_OUT.exists()
+    n = gn = 0
+    with OUT.open("a", newline="") as f, GRID_OUT.open("a", newline="") as gf, ThreadPoolExecutor(12) as ex:
         w = csv.DictWriter(f, ["issue_date", "forecast_date", *FIELDS])
+        gw = csv.DictWriter(gf, ["issue_date", "forecast_date", *GRID_COLS])
         if new:
             w.writeheader()
-        for row in ex.map(one, days):
+        if gnew:
+            gw.writeheader()
+        for row, grow in ex.map(lambda d: one(d, str(d) not in done, str(d) not in gdone), days):
             if row:
                 w.writerow(row); f.flush(); n += 1
                 if n % 200 == 0:
                     print(f"  {row['issue_date']}: {n} days saved")
-    print(f"wrote {OUT}: {n} new days ({len(days) - n} not archived or not yet published)")
+            if grow:
+                gw.writerow(grow); gf.flush(); gn += 1
+    print(f"wrote {OUT}: {n} new days; {GRID_OUT.name}: {gn} new days ({len(days)} tried; the rest not archived or not yet published)")
 
 
 if __name__ == "__main__":
