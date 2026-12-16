@@ -2,6 +2,10 @@
 
 One entry per commit, newest first: what changed and what improved on the previous version, in one or two sentences. Each commit adds its own entry. Error figures are test-year mean absolute error (2024 to October 2026) unless stated; details in README Part A, Section 7.
 
+## 2026-12-17
+
+- **Daily experiment log, 2026-12-17.** New `reports/experiment-log.md` (listed in CLAUDE.md). Tried shrinking each district line toward one shared line: best on validation 1.0130 → 1.0120 °C, but on test 1.013 → 1.016 °C and 1,932 → 1,949 false alarms at about the same misses, so not adopted. Today's baseline with fresh station files is 1.013 °C, 586 missed, 1,932 false alarms (15 Dec: 0.986, 685, 1,536).
+
 ## 2026-12-16
 
 - **District forecasts: two tiers (watch and alert).** Each district now also gets a watch from 32.0 °C and an alert from 33.0 °C (both chosen on 2021 to 2023), in `forecast.js` as `tier`: test missed 685 → 391 and false alerts 1,536 → 571, both under the targets, at the cost of 1,885 watch-only days that were not very hot. Also tried, none better than the live line (README 7.23): per-station chance alerts, weighted and quantile lines, logistic and boosted classifiers, and 7 more GFS fields at each station; the one-level `al` is unchanged.
