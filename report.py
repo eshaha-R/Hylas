@@ -291,13 +291,16 @@ $("verdict").textContent = `Average error, best first: ` + rank.map(n => `${N[n]
       `, ${avg("hq_mae").toFixed(2)}°C using the headquarters forecast as it is. Of ${sum("hot_days").toLocaleString()} station very hot days: ` +
       `caught ${tl("hits", "")}, missed ${tl("misses", "")}, false alarms ${tl("false_alarms", "")}` +
       (hasPlain ? ` (first district version: ${tl("hits", "plain_")}, ${tl("misses", "plain_")}, ${tl("false_alarms", "plain_")}` : " (") +
-      `${hasPlain ? "; " : ""}headquarters forecast as it is: ${tl("hits", "hq_")}, ${tl("misses", "hq_")}, ${tl("false_alarms", "hq_")}).`;
+      `${hasPlain ? "; " : ""}headquarters forecast as it is: ${tl("hits", "hq_")}, ${tl("misses", "hq_")}, ${tl("false_alarms", "hq_")}).` +
+      (ds[0].watch_at !== undefined ? ` Two tiers (watch from ${f1(ds[0].watch_at)}°C, alert from ${f1(ds[0].alert2_at)}°C, chosen on ${M.val}): ` +
+        `missed entirely ${tl("t_missed", "")}, ${(sum("t_alert_hits") + sum("t_false_alerts")).toLocaleString()} alerts of which ${tl("t_false_alerts", "")} false, ` +
+        `${(sum("t_watch_hot") + sum("t_watch_not_hot")).toLocaleString()} watch-only days of which ${tl("t_watch_not_hot", "")} not very hot.` : "");
     const rows = ds.slice().sort((a, b) => b.hot_days - a.hot_days);
     let h = `<table><thead><tr><th>District (station)</th><th>Very hot days there</th><th>Avg error, before → now</th><th>Caught, before → now</th>` +
       `<th>Missed, before → now</th><th>False alarms, before → now</th><th>Tomorrow</th></tr></thead><tbody>`;
     for (const d of rows) h += `<tr><td>${d.name}</td><td>${d.hot_days}</td><td>${f2(d.hq_mae)} → <b>${f2(d.mae)}</b></td>` +
       `<td>${d.hq_hits} → ${d.hits}</td><td>${d.hq_misses} → ${d.misses}</td><td>${d.hq_false_alarms} → ${d.false_alarms}</td>` +
-      `<td>${f1(d.p)}°C${d.al ? " · alert" : ""}</td></tr>`;
+      `<td>${f1(d.p)}°C${d.tier ? (d.tier === "none" ? "" : " · " + d.tier) : d.al ? " · alert" : ""}</td></tr>`;
     $("dist").innerHTML = h + "</tbody></table>";
   }
   const n = M.night;
