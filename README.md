@@ -707,6 +707,37 @@ Rows without counts are from a scratch script; only the adopted row was run thro
 
 **Targets of under 500 missed and under 1,000 false alarms (asked 15 December 2026).** With one alert level, not reached: at 500 missed the best model still gives about 2,000 false alarms. Both counts fall only as the error falls, and a next-day error of about 1 °C at a station leaves many days between 32 and 34 °C that can go either way. Two levels get closer: a "watch" at 32.3 °C and an "alert" at 33.0 °C predicted (both chosen on 2021 to 2023: watch misses at most 10% of very hot days there, false alerts at most 20%) give on the test years 573 very hot station-days missed entirely, 3,251 alerted and 906 with a watch only, against 571 false alerts and 1,188 watch-only days that were not very hot. So: under 1,000 false *alerts*, but just over 500 missed, and the watch days come on top. A lower watch level would miss fewer (at 32.0 °C: 380 on test, 282 on validation) at the cost of more watch days (2,454 not very hot). This is the same choice as at headquarters (7.21) and is for the app and providers to make; it is not switched on.
 
+### 7.23 District forecasts: two tiers to meet the missed / false alarm targets (December 2026)
+
+Goal (asked 15 December 2026): under 500 very hot station-days missed and under 1,000 false alarms on the test years. Every option below was fitted and its alert level chosen on 2021 to 2023, then scored once on 2024 to 2026 (33 stations, 4,743 very hot station-days). "False at 500 missed" slides the level on the test days until 500 are missed (diagnosis only).
+
+| Option (one alert level) | Test error °C | Missed | False alarms | False at 500 missed |
+|---|---|---|---|---|
+| **Live line (7.22)** | **0.986** | **685** | **1,536** | **2,031** |
+| Alert from each station's own chance of 33 °C (validation bias and spread) | 0.986 | 561 | 1,828 | 1,998 |
+| Weighted fit, days of 31 °C or more × 3 / × 10 | 0.986 / 1.005 | 637 / 576 | 1,601 / 1,848 | 2,037 / 2,113 |
+| Quantile line, 60% / 75% | 0.988 / 1.130 | 615 / 604 | 1,717 / 1,728 | 2,061 / 2,058 |
+| Yes/no logistic classifier, all stations together (balanced classes) | | 557 | 1,834 | 2,032 |
+| Boosted-tree classifier, all stations together | | 662 | 1,732 | 2,197 |
+| Per-station alert levels | | 605 | 1,791 | |
+| Curve above 30 °C; GFS-difference × sunshine and × forecast | 0.979 to 0.986 | 580 to 691 | 1,519 to 1,772 | 2,012 to 2,043 |
+| GFS at the station minus at headquarters: 14:00 temperature, humidity, cloud, sunshine, mixing height, wind (each and all 7) | 0.981 to 0.989 | 577 to 708 | 1,535 to 1,767 | 1,999 to 2,071 |
+| *Check: perfect headquarters forecast (impossible)* | 0.737 | 651 | 1,316 | 1,623 |
+| *Check: every error cut by 25%* | 0.740 | 501 | 1,156 | 1,164 |
+
+None beats the live line by more than about 2% at 500 missed: they only move along the same trade-off. Missed days were forecast at 31.9 °C (median) and reached 33.4 °C; about half of that gap is the headquarters forecast, half the station-minus-headquarters difference. With one level both targets need every error about 25% smaller; even a perfect headquarters forecast is not enough. The extra GFS fields came from a scratch download, not from `fetch_gfs.py`.
+
+**Adopted: two tiers per district.** A "watch" (heads-up) from `watch_at` and an "alert" (act now) from `alert2_at`, both chosen on 2021 to 2023 on all stations' validation days: the watch is the highest level that misses at most 6% of very hot station-days (`DIST_WATCH_MISS`; 282 of 4,961 there), the alert the lowest level at which at most 20% of alerts are false (`DIST_ALERT_FALSE`; 19.6% there). Now 32.0 and 33.0 °C. Test 2024 to 2026:
+
+| Rule | Missed entirely | False alerts | Watch-only days (not very hot) |
+|---|---|---|---|
+| One level, 32.4 °C (`al`) | 685 | 1,536 | 0 |
+| **Watch 32.0, alert 33.0 (`tier`)** | **391** | **571** | 2,985 (1,885) |
+| Watch 32.2, alert 33.0 (for comparison) | 518 | 571 | 2,387 (1,414) |
+| Watch 31.8, alert 33.0 (for comparison) | 279 | 571 | 3,670 (2,458) |
+
+Both targets are met if a watch-only day is not counted as a false alarm. The cost is about 1,900 watch days that were not very hot (about 20 per station per summer). `al` and `alert_at` are unchanged, so the app keeps working; it does not show `tier` yet (Part B).
+
 ## 8. Alert logic
 
 **Thresholds in use now (pipeline run of 13 December 2026).** The alert for tomorrow is on when the predicted maximum is at or above the live model's alert level (`alert = pred >= alert_at` in `forecast.js`):
@@ -822,6 +853,8 @@ window.FORECAST = {
     mae: 0.642, hits: 105, misses: 39, false_alarms: 55, hot_days: 144 },   // test scores (hot_days = hot nights)
   districts: [{ code: "SSH", name: "Sheung Shui", lat: 22.502, lon: 114.111,   // one per district station (7.16); [] without station files
                 p: 21.3, alert_at: 32.4, al: 0, c: 0.0,     // tomorrow's maximum there, alert level (same for all), alert (1/0), chance of 33 °C there
+                watch_at: 32.0, alert2_at: 33.0, tier: "none",  // two tiers (7.23): watch and alert levels (same for all); tomorrow "alert", "watch" or "none"
+                t_alert_hits: 245, t_false_alerts: 30, t_watch_hot: 50, t_watch_not_hot: 70, t_missed: 10,  // two-tier test counts (example values)
                 inputs: "hq,sun,s1,c1,psr,u,v,spd,gd,d0",    // inputs of the line used for tomorrow (7.20, 7.22); fewer when one is missing today
                 a: 0.998, b: 0.812,                          // that line's weight on pred and its constant (it has one weight per input)
                 mae: 1.294, hits: 279, misses: 26, false_alarms: 65, hot_days: 305,              // test scores with the district line

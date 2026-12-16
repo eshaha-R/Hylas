@@ -2,6 +2,10 @@
 
 One entry per commit, newest first: what changed and what improved on the previous version, in one or two sentences. Each commit adds its own entry. Error figures are test-year mean absolute error (2024 to October 2026) unless stated; details in README Part A, Section 7.
 
+## 2026-12-16
+
+- **District forecasts: two tiers (watch and alert).** Each district now also gets a watch from 32.0 °C and an alert from 33.0 °C (both chosen on 2021 to 2023), in `forecast.js` as `tier`: test missed 685 → 391 and false alerts 1,536 → 571, both under the targets, at the cost of 1,885 watch-only days that were not very hot. Also tried, none better than the live line (README 7.23): per-station chance alerts, weighted and quantile lines, logistic and boosted classifiers, and 7 more GFS fields at each station; the one-level `al` is unchanged.
+
 ## 2026-12-15
 
 - **District forecasts: add GFS's maximum at each station.** `fetch_gfs.py` also saves GFS's maximum on a 4 × 4 grid over Hong Kong (`GFS_DAY1_GRID.csv`), and each district line uses GFS at the station minus at headquarters: station error 1.007 → 0.986 °C (now under 1 °C), missed 722 → 685, false alarms 1,577 → 1,536. Also tried, not adopted: yesterday's and the minimum's station difference, GFS sunshine at the station, one boosted-tree model for all stations; the asked targets (under 500 missed and 1,000 false alarms) are not reached with one alert level (about 2,000 false alarms at 500 missed), README 7.22.

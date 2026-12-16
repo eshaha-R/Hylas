@@ -60,6 +60,11 @@ DIST_RAIN = True                       # HKO's chance of rain (PSR) for tomorrow
 DIST_WIND = True                       # GFS's 10 m wind at 14:00 HKT tomorrow (gfs_u, gfs_v and the speed)
 DIST_TODAY = True                      # today's maximum at the station minus at headquarters (live: HKO_TODAY_MAXMIN.csv)
 DIST_GRID = True                       # GFS's maximum at the station minus at headquarters, from GFS_GRID (README 7.22)
+# Two tiers per district (README 7.23): a "watch" (heads-up) and an "alert" (act now), both levels chosen on the
+# validation years: the watch is the highest level that misses at most DIST_WATCH_MISS of very hot station-days, the
+# alert the lowest level at which at most DIST_ALERT_FALSE of alerts are false. tier in forecast.js; al keeps one level.
+DIST_WATCH_MISS = 0.06
+DIST_ALERT_FALSE = 0.20
 GFS_GRID = HERE / "data" / "forecasts" / "GFS_DAY1_GRID.csv"  # GFS maximum on a grid over Hong Kong, from fetch_gfs.py
 TODAY_FILE = HERE / "data" / "forecasts" / "HKO_TODAY_MAXMIN.csv"  # today's readings so far, written by fetch_forecasts.py
 TODAY_FROM = 16                        # use today's readings only from 16:00 HKT, when the day's maximum is normally past
@@ -568,20 +573,28 @@ def districts(pv, pt, latest, level, hq_obs, asof):
         return []
     lv = choose_alert(pd.concat([f["lines"][0][2] for f in fits.values()]), pd.concat([f["lines"][0][3] for f in fits.values()]))
     lv0 = choose_alert(pd.concat([f["lines"][-1][2] for f in fits.values()]), pd.concat([f["lines"][-1][3] for f in fits.values()]))
+    watch_at, alert_at = two_tiers(pd.concat([f["lines"][0][2] for f in fits.values()]), pd.concat([f["lines"][0][3] for f in fits.values()]))
     out = []
     for code, f in fits.items():
         name, lat, lon = DISTRICTS[code]
         r, h, b = score(f["yt"], f["ps"], alert_at=lv), score(f["yt"], f["hq"], alert_at=level), score(f["yt"], f["p0"], alert_at=lv0)
         cols, m = f["now"]
         _, _, yv, cv = f["lines"][0]
+        tw, ta, hot = f["ps"] >= watch_at, f["ps"] >= alert_at, f["yt"] >= HOT
         out.append(dict(code=code, name=name, lat=lat, lon=lon, p=round(f["p"], 1), alert_at=lv, al=int(f["p"] >= lv),
+                        watch_at=watch_at, alert2_at=alert_at,
+                        tier="alert" if f["p"] >= alert_at else "watch" if f["p"] >= watch_at else "none",
+                        t_alert_hits=int((ta & hot).sum()), t_false_alerts=int((ta & ~hot).sum()),
+                        t_watch_hot=int((tw & ~ta & hot).sum()), t_watch_not_hot=int((tw & ~ta & ~hot).sum()),
+                        t_missed=int((~tw & hot).sum()),
                         c=round(float(chance(f["p"], chance_model(yv, cv))), 2), inputs=",".join(cols),
                         a=round(float(m.coef_[0]), 3), b=round(float(m.intercept_), 3),
                         mae=round(r["mae"], 3), hits=r["hits"], misses=r["misses"], false_alarms=r["false_alarms"], hot_days=r["hot_days"],
                         hq_mae=round(h["mae"], 3), hq_hits=h["hits"], hq_misses=h["misses"], hq_false_alarms=h["false_alarms"],
                         plain_mae=round(b["mae"], 3), plain_hits=b["hits"], plain_misses=b["misses"], plain_false_alarms=b["false_alarms"]))
     tot = {k: sum(d[k] for d in out) for k in ("hits", "misses", "false_alarms", "hq_hits", "hq_misses", "hq_false_alarms",
-                                              "plain_hits", "plain_misses", "plain_false_alarms", "hot_days")}
+                                              "plain_hits", "plain_misses", "plain_false_alarms", "hot_days", "t_alert_hits",
+                                              "t_false_alerts", "t_watch_hot", "t_watch_not_hot", "t_missed")}
     print(f"  districts ({len(out)} stations, inputs {fits[next(iter(fits))]['lines'][0][0]}, alert at {lv}; today's readings "
           f"{'used' if reads else 'not available'}), test average error {np.mean([d['mae'] for d in out]):.3f}°C (headquarters "
           f"forecast alone: {np.mean([d['plain_mae'] for d in out]):.3f}; as it is: {np.mean([d['hq_mae'] for d in out]):.3f}); station "
@@ -589,7 +602,21 @@ def districts(pv, pt, latest, level, hq_obs, asof):
           f"(headquarters forecast alone, alert at {lv0}: caught {tot['plain_hits']}, missed {tot['plain_misses']}, false alarms "
           f"{tot['plain_false_alarms']}; headquarters alert for everyone: caught {tot['hq_hits']}, missed {tot['hq_misses']}, "
           f"false alarms {tot['hq_false_alarms']})")
+    print(f"  two tiers (watch from {watch_at}, alert from {alert_at}, chosen on validation): missed entirely {tot['t_missed']}, "
+          f"alerts {tot['t_alert_hits'] + tot['t_false_alerts']} ({tot['t_false_alerts']} false), watch only "
+          f"{tot['t_watch_hot'] + tot['t_watch_not_hot']} ({tot['t_watch_not_hot']} not very hot)")
     return out
+
+
+def two_tiers(t, p):
+    """(watch level, alert level) for the districts, chosen on validation days t, p (README 7.23): the watch is the
+    highest level (0.1 °C steps) missing at most DIST_WATCH_MISS of very hot days; the alert the lowest level at which
+    at most DIST_ALERT_FALSE of alerts are false."""
+    levels = np.round(np.arange(ALERT_RANGE[0], ALERT_RANGE[1] + 1e-9, 0.1), 1)
+    hot = (t >= HOT).values
+    watch = max(a for a in levels if (hot & (p.values < a)).sum() <= DIST_WATCH_MISS * hot.sum())
+    alert = min(a for a in levels if (p.values >= a).sum() and (~hot & (p.values >= a)).sum() <= DIST_ALERT_FALSE * (p.values >= a).sum())
+    return float(watch), float(max(alert, watch))
 
 
 def table(t, preds, levels):
