@@ -2,6 +2,10 @@
 
 One entry per commit, newest first: what changed and what improved on the previous version, in one or two sentences. Each commit adds its own entry. Error figures are test-year mean absolute error (2024 to October 2026) unless stated; details in README Part A, Section 7.
 
+## 2026-12-18
+
+- **Daily experiment log, 2026-12-18.** Tried adding GFS minus HKO at headquarters to each district line: station error 1.013 → 0.987 °C and 8 to 12% fewer false alarms at the same number missed, but at the levels today's rules choose, misses rise (two tiers 333 → 404), so not adopted; with levels held at today's validation misses it would give 332 missed, 556 false alerts (was 620). The decision is left to the team.
+
 ## 2026-12-17
 
 - **Daily experiment log, 2026-12-17.** New `reports/experiment-log.md` (listed in CLAUDE.md). Tried shrinking each district line toward one shared line: best on validation 1.0130 → 1.0120 °C, but on test 1.013 → 1.016 °C and 1,932 → 1,949 false alarms at about the same misses, so not adopted. Today's baseline with fresh station files is 1.013 °C, 586 missed, 1,932 false alarms (15 Dec: 0.986, 685, 1,536).
