@@ -2,6 +2,23 @@
 
 One entry per daily run, newest first: the idea tried, before and after numbers, and whether it was adopted. Test years 2024 to October 2026; everything fitted and every level chosen on 2021 to 2023 only. District counts are summed over the 33 stations (4,743 very hot station-days). "False at 500 missed" slides the one-level alert on the test days until 500 are missed (diagnosis only: it shows whether an idea is really better or only moves along the same trade-off).
 
+## 2026-12-19
+
+**Data.** Station files, HKO's forecast archive and GFS all downloaded fresh; nothing blocked (`fetch_gfs.py` needed the `eccodes` Python package installed in this environment first). The two-tier district alert is on `ai`.
+
+**Baseline (`python pipeline.py`, unchanged code).** Same as 17 and 18 December: headquarters test error 0.859 °C, 130 very hot days caught, 12 missed, 94 false alarms. Districts: station error 1.013 °C (validation 1.0130); one level 32.3 °C: 586 missed, 1,932 false alarms (2,205 at 500 missed); two tiers, watch 31.9 / alert 33.1 °C: 333 missed entirely, 620 false alerts, 2,307 watch-only days that were not very hot.
+
+**Idea: correct each district by its own recent error.** For each station and issue day, add k × the station's average error (observed minus forecast) over a past window of W days that ends 62 days earlier, because the station files arrive about once a month. Aimed at stations whose difference from headquarters drifts, such as the coastal ones that ran hotter in 2024 to 2026 (7.16). Not tried before: 7.18 tested correcting the *headquarters* forecast by HKO's errors of the last 3 or 7 days, never a lagged per-station correction. W (60, 120, 180, 365) and k (0.25 to 1) chosen on 2021 to 2023 only, with each validation year's errors from lines fitted on the other two; on test the error history is the lines' own errors on 2021 to 2023, then on the test days as they pass.
+
+| | Validation error °C | Test error °C | One level: missed / false alarms | False at 333 / 400 / 500 missed | Two tiers: missed / false alerts / watch-only not hot |
+|---|---|---|---|---|---|
+| **Live** | **1.0130** | **1.013** | **586 / 1,932** (32.3 °C) | **2,925 / 2,580 / 2,205** | **333 / 620 / 2,307** (31.9 / 33.1) |
+| + lagged station error, W 120 days, k 0.25 (best on validation) | 1.0116 | 1.008 | 539 / 2,017 (32.3 °C) | 2,926 / 2,589 / 2,190 | 310 / 663 / 2,367 (31.9 / 33.1) |
+
+Larger k or a shorter window made validation worse (k 1, W 60: 1.0318 °C). Test error by year 2024 1.037 → 1.032, 2025 1.005 → 1.000, 2026 0.992 → 0.988 °C; better at 23 of 33 stations.
+
+**Not adopted.** The error gain is small (0.005 °C on test, 0.001 on validation) and the alerts only move along the same trade-off: fewer misses (586 → 539; two tiers 333 → 310) but more false alarms (1,932 → 2,017; false alerts 620 → 663), and at the same number missed the false alarms are unchanged (2,925 → 2,926 at 333 missed). A two-month-old error says little about tomorrow. Scripts: `/mnt/project-files/daily-experiments/2026-12-19/` (scratch).
+
 ## 2026-12-18
 
 **Data.** Station files, HKO's forecast archive and GFS all downloaded fresh; nothing blocked (the HKO archive download is slow, about an hour). The two-tier district alert is on `ai`.
