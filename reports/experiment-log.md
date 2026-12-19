@@ -2,6 +2,24 @@
 
 One entry per daily run, newest first: the idea tried, before and after numbers, and whether it was adopted. Test years 2024 to October 2026; everything fitted and every level chosen on 2021 to 2023 only. District counts are summed over the 33 stations (4,743 very hot station-days). "False at 500 missed" slides the one-level alert on the test days until 500 are missed (diagnosis only: it shows whether an idea is really better or only moves along the same trade-off).
 
+## 2026-12-20
+
+**Data.** Station files, HKO's forecast archive and GFS all downloaded fresh; nothing blocked (the HKO archive took about an hour; `eccodes` and `joblib` had to be installed in this environment first). GFS has no run yet for 21 December, so tonight's live forecast fell back to HKO alone. The two-tier district alert is on `ai`.
+
+**Baseline (`python pipeline.py`, unchanged code).** Same as 17 to 19 December: headquarters test error 0.859 °C, 130 very hot days caught, 12 missed, 94 false alarms. Districts: station error 1.013 °C (validation 1.0130); one level 32.3 °C: 586 missed, 1,932 false alarms (2,205 at 500 missed); two tiers, watch 31.9 / alert 33.1 °C: 333 missed entirely, 620 false alerts, 2,307 watch-only days that were not very hot.
+
+**Idea: today's station difference beyond what GFS expected.** Each district line already has `d0` (today's maximum at the station minus at headquarters) and `gd` (GFS's difference for tomorrow). Added `gd0`, GFS's difference for *today* (the run issued yesterday), so the line can keep only the part of today's difference that GFS did not expect, a local effect more likely to last, rather than the part that came from today's weather. Variant: `d0 − gd0` in place of `d0`. Not tried before: 7.22 added yesterday's difference, today's minimum difference and today's headquarters maximum, never GFS's forecast for today. Fitted on 2021 to 2023, levels by the existing rules on validation, scored once on test.
+
+| | Validation error °C | Test error °C | One level: missed / false alarms | False at 333 / 400 / 500 missed | Two tiers: missed / false alerts / watch-only not hot |
+|---|---|---|---|---|---|
+| **Live** | **1.0130** | **1.013** | **586 / 1,932** (32.3 °C) | **2,925 / 2,580 / 2,205** | **333 / 620 / 2,307** (31.9 / 33.1) |
+| + `gd0` | 1.0150 | 1.012 | 579 / 1,938 (32.3 °C) | 2,917 / 2,583 / 2,186 | 328 / 615 / 2,307 (31.9 / 33.1) |
+| `d0 − gd0` instead of `d0` | 1.0165 | 1.014 | 508 / 2,140 (32.2 °C) | 2,883 / 2,587 / 2,177 | 316 / 616 / 2,312 (31.9 / 33.1) |
+
+Test error by year unchanged (2024 1.037, 2025 1.005, 2026 0.992 °C); better at 20 of 33 stations. Today's and GFS's differences are only loosely related (correlation 0.40).
+
+**Not adopted.** Validation error got worse (1.0130 → 1.0150 °C), so it would not be chosen on 2021 to 2023; the test changes (5 fewer missed, 5 fewer false alerts, 0.001 °C) are within the 1% noise allowance, and at the same number missed the false alarms barely move. Today's station difference already carries what it can; what GFS expected for today adds nothing. Scripts: `/mnt/project-files/daily-experiments/2026-12-20/` (scratch).
+
 ## 2026-12-19
 
 **Data.** Station files, HKO's forecast archive and GFS all downloaded fresh; nothing blocked (`fetch_gfs.py` needed the `eccodes` Python package installed in this environment first). The two-tier district alert is on `ai`.

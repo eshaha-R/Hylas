@@ -2,6 +2,10 @@
 
 One entry per commit, newest first: what changed and what improved on the previous version, in one or two sentences. Each commit adds its own entry. Error figures are test-year mean absolute error (2024 to October 2026) unless stated; details in README Part A, Section 7.
 
+## 2026-12-20
+
+- **Daily experiment log, 2026-12-20.** Tried adding GFS's station-minus-headquarters difference for today to each district line, so it keeps only the part of today's difference GFS did not expect: validation error 1.0130 → 1.0150 °C (worse), test 1.013 → 1.012 °C, two tiers 333 → 328 missed and 620 → 615 false alerts (within noise), so not adopted.
+
 ## 2026-12-19
 
 - **Daily experiment log, 2026-12-19.** Tried correcting each district by its own error over a past window (120 days, ending 62 days back because the station files arrive monthly, weight 0.25, chosen on 2021 to 2023): station error 1.013 → 1.008 °C, but misses 586 → 539 came with false alarms 1,932 → 2,017 (two tiers: 333 → 310 missed, 620 → 663 false alerts) and no change at the same number missed (2,925 → 2,926), so not adopted.
