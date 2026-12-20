@@ -1094,6 +1094,8 @@ The demo page shows the two screens as a phone and a tablet side by side, with t
 
 The family app has three tabs at the bottom: **Today**, **Week** and **Family**.
 
+**Style (family app).** Minimal and quiet: the Inter typeface in light weights (Noto Sans HK for Chinese), flat white cards with a hairline edge on an off-white page, small upper-case section labels, thin numerals on the heat card, and soft tinted icons in the Family rows. The main action, **Check on Mum now**, is a dark pill with an orange bell and an arrow (light pill in dark mode). The home screen keeps Atkinson Hyperlegible in bold for the older person.
+
 The heat forecast on Today is a weather-app style card:
 
 - **Colour follows the temperature**, not just the level: blue when cool, amber when warm, orange to deep red as it gets hotter (`heatRGB()` in the script). The same colour tints the page background, the week view and the tablet.

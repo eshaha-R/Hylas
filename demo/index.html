@@ -14,7 +14,7 @@
 <title>Hylas check-in</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Atkinson+Hyperlegible:wght@400;700&family=Noto+Sans+HK:wght@400;500;700&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Atkinson+Hyperlegible:wght@400;700&family=Inter:wght@300;400;500;600&family=Noto+Sans+HK:wght@300;400;500;700&display=swap" rel="stylesheet">
 <script>
 // Theme before first paint, so a dark-mode phone never flashes the wrong colours. Default: light.
 (function () { var th = "light"; try { th = (JSON.parse(localStorage.getItem("hylas-prefs-v1") || "{}").theme) || "light"; } catch (e) {}
@@ -315,6 +315,79 @@ details.join summary{cursor:pointer;font-weight:700}
 .tabs button{display:flex;flex-direction:column;align-items:center;gap:2px;padding:6px 0;border:0;border-radius:12px;background:none;font-size:.75rem;color:var(--mute);cursor:pointer}
 .tabs button[aria-current=page]{color:var(--ink);font-weight:700}
 .tabs button[aria-current=page] svg{color:#e0522a}
+
+/* ---------- refined look for the family app (Dec 2026): one lighter typeface, flat cards on a quiet
+   off-white, thinner weights, hairlines instead of shadows. Mum's screen keeps Atkinson Hyperlegible. ---------- */
+.app{--bg:#f7f6f4;--card:#fff;--surface:#f2f0ed;--ink:#171615;--ink2:#55514c;--mute:#8d8780;--line:#ece8e3;--soft:none;--hair:0 0 0 1px rgba(23,22,21,.05);
+  font-family:Inter,"Noto Sans HK",system-ui,-apple-system,"PingFang HK","Microsoft JhengHei",sans-serif;letter-spacing:-.005em;-webkit-font-smoothing:antialiased}
+html.dark .app{--bg:#0f0e0d;--card:#1a1918;--surface:#141312;--ink:#f2efeb;--ink2:#c9c3bc;--mute:#8f8880;--line:#2a2725;--hair:0 0 0 1px rgba(255,255,255,.06)}
+.app :lang(zh-HK){font-family:"Noto Sans HK",Inter,system-ui,"PingFang HK",sans-serif;letter-spacing:0}
+.screen:has(.app){background:var(--bg)}
+html:not(.dark) .screen:has(.app){background:#f7f6f4}html.dark .screen:has(.app){background:#0f0e0d}
+.app{padding-left:20px;padding-right:20px}
+.main,.pane{gap:18px}
+.hello{padding:4px 2px 6px}
+.hello p{font-size:1.6rem;font-weight:500;letter-spacing:-.025em;line-height:1.15}
+.hello .g2{font-weight:300;color:var(--mute)}
+.prefs{gap:4px}
+.prefs button{min-width:38px;height:38px;padding:0 10px;border-radius:999px;background:transparent;box-shadow:none;font-weight:500;font-size:.78rem;color:var(--ink2)}
+.prefs button:hover{background:var(--surface)}
+.prefs button[aria-pressed=true]{background:var(--ink);color:var(--card)}
+.card,#status,details.row,.tile,.famtop,details.join{box-shadow:var(--hair)}
+.card,#status{border-radius:22px;padding:18px 20px}
+.card h2{font-size:.72rem;font-weight:600;letter-spacing:.08em;text-transform:uppercase;color:var(--mute);margin-bottom:12px}
+.card h2 small{text-transform:none;letter-spacing:0}
+#status .big{font-size:1.12rem;font-weight:600;letter-spacing:-.015em;color:inherit}
+#status p{color:var(--mute);font-size:.9rem}
+.avatar{font-weight:500}
+#status .avatar{width:46px;height:46px}
+#status.waiting{box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--watch) 30%,transparent)}
+.btn{font-weight:500;border-width:1px;border-radius:999px}
+.btn.solid{border-color:var(--ink)}
+/* the main action: a quiet dark pill with a small accent bell and an arrow */
+#checkNow{position:relative;min-height:60px;border-radius:999px;padding:0 58px 0 64px;justify-content:flex-start;font-size:1.02rem;font-weight:500;letter-spacing:-.01em;
+  background:var(--ink);color:var(--card);border:0;box-shadow:0 14px 28px -18px rgba(23,22,21,.55);transition:transform .15s ease,box-shadow .15s ease}
+#checkNow::before{content:"";position:absolute;left:8px;top:8px;width:44px;height:44px;border-radius:50%;
+  background:#e8683a url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='20' height='20' viewBox='0 0 24 24' fill='none' stroke='white' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9'/%3E%3Cpath d='M10.3 21a1.94 1.94 0 0 0 3.4 0'/%3E%3C/svg%3E") center/20px no-repeat}
+#checkNow::after{content:"";position:absolute;right:24px;top:50%;width:9px;height:9px;margin-top:-5px;border-top:1.5px solid currentColor;border-right:1.5px solid currentColor;transform:rotate(45deg);opacity:.6}
+#checkNow:hover:not(:disabled){transform:translateY(-1px);box-shadow:0 18px 32px -18px rgba(23,22,21,.6)}
+#checkNow:active:not(:disabled){transform:scale(.985)}
+#checkNow:disabled{opacity:1;background:var(--surface);color:var(--mute);box-shadow:none}
+#checkNow:disabled::before{background-color:var(--mute)}#checkNow:disabled::after{display:none}
+html.dark #checkNow{background:#f2efeb;color:#171615}html.dark #checkNow:disabled{background:var(--surface);color:var(--mute)}
+.nextline{font-size:.82rem;margin-top:-8px}
+/* heat card: thin numerals, quieter chips */
+.wx{border-radius:26px}
+.wxtop{font-weight:500;font-size:.8rem;letter-spacing:.01em}
+.wxdeg{font-size:5.2rem;font-weight:300;letter-spacing:-.06em;text-shadow:none;margin-top:6px}
+.wxlvl{font-size:1.15rem;font-weight:500;letter-spacing:-.01em}
+.wxsub{font-size:.85rem;opacity:.85}
+.wxhint{gap:6px}
+.wxhint .chip{font-weight:500;font-size:.84rem;padding:7px 12px 7px 10px;background:rgba(255,255,255,.18)}
+.wxhint .chip svg{width:16px;height:16px}
+.sensor{font-size:.88rem;background:rgba(0,0,0,.12)}.sensor b{font-weight:500}
+.hours{border-top-color:rgba(255,255,255,.22)}
+.hours li{font-size:.72rem;opacity:.95}.hours b{font-weight:500;font-size:.9rem}
+.hours .bar{width:6px;height:40px}.hours li.now span{font-weight:600}
+.wx.none .wxhint{font-size:.88rem}
+/* lists and rows */
+details summary{font-weight:500}
+details.row{border-radius:20px}
+details.row>summary{padding:14px 16px}
+details.row .rt b{font-weight:500}
+#log{font-size:.86rem}#log li{border-bottom-color:var(--line);padding:9px 0}
+#log li>i{width:22px;height:22px}
+.wkrows .d{font-weight:500}.wkrows b{font-weight:500}
+.wkrows li{border-top-color:rgba(255,255,255,.18)}.wk.none .wkrows li{border-color:var(--line)}
+.tabs{margin:0 -20px;padding:8px 20px 16px;border-top:0;box-shadow:0 -1px 0 var(--line)}
+.tabs button{font-weight:400;font-size:.72rem}
+.tabs button[aria-current=page]{font-weight:600}
+.tabs button svg{stroke-width:1.8}
+.ri{border-radius:13px}
+.famtop{background:var(--card)}html.dark .famtop{background:var(--card)}
+.ftname{font-weight:500;font-size:.72rem;letter-spacing:.08em;text-transform:uppercase;color:var(--mute)}
+.ftcare b,.ftmem b{font-weight:500}
+.app footer{font-size:.72rem}
 
 /* ---------- home screen: drawn sky on top, a sheet with one message and two big buttons ---------- */
 .elder{min-height:788px;display:flex;flex-direction:column;background:var(--card)}
@@ -1405,7 +1478,7 @@ function renderWeek() {
   }).join("");
   box.innerHTML = `<div class="wxhead wkhead">${top == null ? "" : scene(top, "wk")}
       <div class="wxtop"><span>${esc(t("wkTitle"))}${sample ? ` · ${esc(t("wkSample"))}` : ""}</span><span>${esc(range)}</span></div>
-      <span class="wxdeg">${top == null ? "–" : Math.round(top) + "°"}</span>
+      ${top == null ? "" : `<span class="wxdeg">${Math.round(top)}°</span>`}
       <div class="wxlvl">${esc(top == null ? t("wkNoTemp") : t("wkHottest", {d: topDay === 6 ? t("today") : wd(days[topDay])}))}</div>
       <div class="wxsub">${esc(t(hot === 1 ? "wkHot1" : "wkHotN", {k: hot}))}</div></div>
     <div class="wxbody">
@@ -1433,7 +1506,7 @@ const RI = {
   alerts: ['#8a5bd0', '<path d="M6 16V11a6 6 0 0 1 12 0v5l2 2H4z"/><path d="M10 21h4"/>'],
   privacy: ['#5f6b7a', '<rect x="5" y="10.5" width="14" height="10" rx="2"/><path d="M8 10.5V8a4 4 0 0 1 8 0v2.5"/>']};
 document.querySelectorAll("[data-ri]").forEach(el => { const [c, d] = RI[el.dataset.ri];
-  el.style.background = c; el.innerHTML = `<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">${d}</svg>`; });
+  el.style.background = `color-mix(in srgb, ${c} 13%, transparent)`; el.innerHTML = `<svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="${c}" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">${d}</svg>`; });
 function renderFamTop() {
   const box = $("famTop"), sig = JSON.stringify([S.account, S.members, S.name, S.careRole, S.photo, P.lang]);
   if (box.dataset.sig === sig) return; box.dataset.sig = sig;
