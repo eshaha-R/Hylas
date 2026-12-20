@@ -18,10 +18,10 @@ Inputs that need no indoor data:
   - sun on each wall and on the roof: from HKO's daily global solar radiation at King's Park, spread over the day
     by the sun's position over Hong Kong, split into direct and diffuse light.
 
-All starting values (PRIOR, FLOOR_SUN, AC) are assumptions to be replaced by sensor data. They were set so that a
-top-floor west-facing flat without AC peaks about 2 to 3 °C above the outdoor maximum on a sunny 33 °C day and a
-low-floor north-facing one stays near the outdoor maximum. [unverified: check against published Hong Kong indoor
-measurements and the first sensor readings]"""
+All starting values (PRIOR, FLOOR_SUN, AC) are assumptions to be replaced by sensor data. With them, on a sunny
+33 °C August day (King's Park sun 22 MJ/m2), a top-floor west-facing flat without AC peaks at about 33.7 °C in the
+evening and a low-floor north-facing one at about 32.3 °C. [unverified: real Hong Kong flats may differ by much more;
+check against published indoor measurements and the first sensor readings]"""
 import sys
 from pathlib import Path
 import numpy as np, pandas as pd

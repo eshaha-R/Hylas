@@ -5,6 +5,8 @@ Writes data/forecasts/HKO_9DAY_FORECAST_ARCHIVE.csv with one row per (issue_time
 issue_time, forecast_date, max_temp, min_temp, max_rh, min_rh, psr, weather.
 The archive only holds days up to yesterday (Hong Kong time), so today's newest bulletin is also read from HKO's
 live API (data.weather.gov.hk, dataType=fnd) into HKO_9DAY_FORECAST_LATEST.csv, same columns, replaced on every run.
+It also saves HKO's live readings of each station's maximum and minimum since midnight into HKO_TODAY_MAXMIN.csv
+(replaced on every run; the district forecasts use today's maximums from 16:00 HKT on, README 7.20).
 For each day it keeps the last bulletin archived that day (normally HKO's 16:30 update), so a forecast for
 tomorrow is one that was really available the evening before. README Part A, 4.7.
 
@@ -17,6 +19,8 @@ from pathlib import Path
 OUT = Path(__file__).parent / "data" / "forecasts" / "HKO_9DAY_FORECAST_ARCHIVE.csv"
 LATEST = OUT.with_name("HKO_9DAY_FORECAST_LATEST.csv")
 LIVE = "https://data.weather.gov.hk/weatherAPI/opendata/weather.php?dataType=fnd&lang=en"
+TODAY = OUT.with_name("HKO_TODAY_MAXMIN.csv")
+TODAY_URL = "https://data.weather.gov.hk/weatherAPI/hko_data/regional-weather/latest_since_midnight_maxmin.csv"
 HKT = timezone(timedelta(hours=8))
 API = "https://api.data.gov.hk/v1/historical-archive/"
 FEEDS = [("https://rss.weather.gov.hk/rss/SeveralDaysWeatherForecast.xml", date(2018, 12, 7), date(2021, 4, 12)),
@@ -115,6 +119,16 @@ def main():
     with LATEST.open("w", newline="") as f:
         w = csv.DictWriter(f, FIELDS); w.writeheader(); w.writerows(rows)
     print(f"wrote {LATEST}: bulletin of {rows[0]['issue_time']} HKT")
+    try:  # today's readings so far; optional, so a failure here does not stop the run
+        with urllib.request.urlopen(TODAY_URL, timeout=60) as r:
+            text = r.read().decode("utf-8-sig")
+        lines = text.strip().splitlines()
+        if len(lines) < 2:
+            raise ValueError("no readings")
+        TODAY.write_text(text, encoding="utf-8")
+        print(f"wrote {TODAY}: {len(lines) - 1} stations at {lines[1].split(',')[0]}")
+    except Exception as e:
+        print(f"today's readings not saved ({type(e).__name__}: {e}); district forecasts will do without them")
 
 
 if __name__ == "__main__":

@@ -1,12 +1,12 @@
-"""Download HKO station temperature files into data/stations/, read by pipeline.py only when USE_STATIONS = True (off by default).
-Run: python fetch_data.py            (or: python fetch_data.py <folder> to save somewhere else)
+"""Download HKO station temperature files into data/stations/ for pipeline.py (README Part A, 4.2, 7.10, 7.16, 7.17).
+Run: python fetch_data.py            (or: python fetch_data.py <folder> to save somewhere else; about 2 minutes)
 
-Gets daily maximum (CLMMAXT) and minimum (CLMMINT) temperature for the stations in STATIONS, plus the
-HKO headquarters minimum, from HKO's Open Data API (data.weather.gov.hk, opendata.php). Station codes and
-year ranges are from the HKO Open Data API documentation. Files are saved as CLMMAXT_<STATION>.csv etc.
+Gets daily maximum (CLMMAXT) and minimum (CLMMINT) temperature for the stations in STATIONS, the daily maximum
+for the district stations in pipeline.DISTRICTS, and the HKO headquarters minimum, from HKO's Open Data API
+(data.weather.gov.hk, opendata.php). Files are saved as CLMMAXT_<STATION>.csv etc.
 
-pipeline.py uses the HKO minimum, Ta Kwu Ling (TKL) and Waglan Island (WGL); the other stations are downloaded
-for later work (district-level forecasts, hot nights). README Part A, 4.2 and 7.10."""
+pipeline.py uses: the HKO minimum for hot nights; the district maxima for district forecasts; and, only when
+USE_STATIONS = True (off by default), the HKO minimum, Ta Kwu Ling (TKL) and Waglan Island (WGL) as model inputs."""
 import sys, time, urllib.request
 from pathlib import Path
 
@@ -31,12 +31,19 @@ def get(kind, station, name):
 def main():
     global RAW
     if len(sys.argv) > 1:
+        if sys.argv[1].startswith("-"):  # e.g. --help: print the description instead of saving into a folder called "--help"
+            print(__doc__)
+            return
         RAW = Path(sys.argv[1])
     RAW.mkdir(parents=True, exist_ok=True)
     get("CLMMINT", "HKO", "CLMMINT_HKO_.csv")  # same naming as the existing CLMMAXT_HKO_.csv, read as tmin
     for station in STATIONS:
         for kind in KINDS:
             get(kind, station, f"{kind}_{station}.csv")
+    from pipeline import DISTRICTS  # station codes for the district forecasts
+    for station in DISTRICTS:
+        if station not in STATIONS:
+            get("CLMMAXT", station, f"CLMMAXT_{station}.csv")
 
 
 if __name__ == "__main__":

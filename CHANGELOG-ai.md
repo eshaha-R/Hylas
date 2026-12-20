@@ -2,6 +2,46 @@
 
 One entry per commit, newest first: what changed and what improved on the previous version, in one or two sentences. Each commit adds its own entry. Error figures are test-year mean absolute error (2024 to October 2026) unless stated; details in README Part A, Section 7.
 
+## 2026-12-20
+
+- **Model report: big numbers and charts, less text.** The report now opens with four headline numbers and a bar chart of average error per model, and districts and hot nights lead with big numbers; explanations and full tables fold under "Details". Visible text 2,307 → about 355 words; same data, no model change.
+- **District forecasts: same history whether or not GFS is out yet.** Districts are now fitted on the history of the model chosen on validation (HKO + GFS + sunshine) instead of tonight's live model, which is HKO alone when the pipeline runs before GFS publishes. Without tomorrow's GFS the districts went from station error 0.986 to 1.013 °C and the levels moved; now both cases give 0.986 °C, 685 missed / 1,536 false alarms, two tiers 391 / 571 / 1,885 (README 7.16).
+- **Daily experiment log: GFS minus HKO rechecked, not adopted.** Adopting the 18 December district input as the team asked, the rerun with GFS present showed no gain (station error 0.986 → 0.987 °C, two-tier misses 391 → 401): it had only looked good because the 17 to 20 December runs fitted the districts on the HKO-only history (GFS for tomorrow was not yet published at run time). Logged; no model change.
+- **Daily experiment log, 2026-12-20.** Tried adding GFS's station-minus-headquarters difference for today to each district line, so it keeps only the part of today's difference GFS did not expect: validation error 1.0130 → 1.0150 °C (worse), test 1.013 → 1.012 °C, two tiers 333 → 328 missed and 620 → 615 false alerts (within noise), so not adopted.
+
+## 2026-12-19
+
+- **Daily experiment log, 2026-12-19.** Tried correcting each district by its own error over a past window (120 days, ending 62 days back because the station files arrive monthly, weight 0.25, chosen on 2021 to 2023): station error 1.013 → 1.008 °C, but misses 586 → 539 came with false alarms 1,932 → 2,017 (two tiers: 333 → 310 missed, 620 → 663 false alerts) and no change at the same number missed (2,925 → 2,926), so not adopted.
+
+## 2026-12-18
+
+- **Daily experiment log, 2026-12-18.** Tried adding GFS minus HKO at headquarters to each district line: station error 1.013 → 0.987 °C and 8 to 12% fewer false alarms at the same number missed, but at the levels today's rules choose, misses rise (two tiers 333 → 404), so not adopted; with levels held at today's validation misses it would give 332 missed, 556 false alerts (was 620). The decision is left to the team.
+
+## 2026-12-17
+
+- **Daily experiment log, 2026-12-17.** New `reports/experiment-log.md` (listed in CLAUDE.md). Tried shrinking each district line toward one shared line: best on validation 1.0130 → 1.0120 °C, but on test 1.013 → 1.016 °C and 1,932 → 1,949 false alarms at about the same misses, so not adopted. Today's baseline with fresh station files is 1.013 °C, 586 missed, 1,932 false alarms (15 Dec: 0.986, 685, 1,536).
+
+## 2026-12-16
+
+- **District forecasts: two tiers (watch and alert).** Each district now also gets a watch from 32.0 °C and an alert from 33.0 °C (both chosen on 2021 to 2023), in `forecast.js` as `tier`: test missed 685 → 391 and false alerts 1,536 → 571, both under the targets, at the cost of 1,885 watch-only days that were not very hot. Also tried, none better than the live line (README 7.23): per-station chance alerts, weighted and quantile lines, logistic and boosted classifiers, and 7 more GFS fields at each station; the one-level `al` is unchanged.
+
+## 2026-12-15
+
+- **District forecasts: add GFS's maximum at each station.** `fetch_gfs.py` also saves GFS's maximum on a 4 × 4 grid over Hong Kong (`GFS_DAY1_GRID.csv`), and each district line uses GFS at the station minus at headquarters: station error 1.007 → 0.986 °C (now under 1 °C), missed 722 → 685, false alarms 1,577 → 1,536. Also tried, not adopted: yesterday's and the minimum's station difference, GFS sunshine at the station, one boosted-tree model for all stations; the asked targets (under 500 missed and 1,000 false alarms) are not reached with one alert level (about 2,000 false alarms at 500 missed), README 7.22.
+
+## 2026-12-14
+
+- **Team summary of the 14 December update.** New `reports/model-update-2026-12-14.md`: the area-forecast gains (1.12 → 1.01 °C, 1,921 → 1,577 false alarms), what was tried for the city-centre forecast, and the watch/alert rule for the app team (94 → 37 false alerts, no extra misses). Documentation only.
+- **Headquarters false alarms: ensemble, later GFS run, ECMWF and two tiers tested (README 7.21).** None of NOAA's GEFS ensemble mean or spread, the 06 UTC GFS run or ECMWF open data cut false alarms at the same number of very hot days caught (best test error 0.849 vs 0.859 °C, but e.g. 96 vs 94 false alarms at 130 caught), so the live model stays. Documented the trade-off (a miss counted as 2 false alarms: 51 false alarms but 25 misses) and a two-tier watch/alert that cuts false alerts 94 → 37 with no extra misses, for the app team to decide. Documentation only.
+- **District forecasts: add sunshine, season, chance of rain, wind and today's reading.** Each district line now also uses GFS sunshine, the time of year, HKO's chance of rain, GFS 10 m wind and today's station-minus-headquarters maximum (live from HKO's since-midnight feed after 16:00): station error 1.117 → 1.007 °C, misses 766 → 722, false alarms 1,921 → 1,577 (−18%); at the same number caught, 23% fewer false alarms. `fetch_gfs.py` gains wind (old file refetched, other values unchanged), `fetch_forecasts.py` saves today's readings; each input has a switch and all off gives the old numbers exactly. Headquarters forecast unchanged (0.859 °C, 130 / 12 / 94).
+
+## 2026-12-13
+
+- **Team summary rewritten in plain language.** Same facts, now with a one-minute overview, a glossary and short sections per change, plus the alert levels, the hot-night trade-off and the urgent note for the app team. Documentation only.
+- **Team summary of the 13 December model update.** New `reports/model-update-2026-12-13.md`: one page on what worked, what didn't, the indoor test on open data and what data to collect in the pilot. Documentation only; the model is unchanged.
+- **Add GFS sunshine to the live forecast, district forecasts and hot nights.** Live model now HKO + GFS + GFS sunshine: error 0.884 → 0.859 °C, false alarms 102 → 94 (caught 131 → 130), better in all six years. New in `forecast.js`: tomorrow's maximum and alert for 33 districts (station error 1.33 → 1.12 °C, 40% fewer false alarms, 15% more misses, moved from hot inland to cool coastal districts) and a hot-night forecast (0.64 °C, 105 of 144 hot nights caught). Tried and not adopted: GFS cloud and humidity, HKO humidity and weather words, recent-error correction, refitting on more years, other chance calibrations (README 7.18); first indoor test on open data from 43 UK elderly homes (7.19).
+- **Indoor model: corrected the stated example.** The docs said a top-floor west-facing flat peaks 2–3 °C above outdoors on a sunny 33 °C day; the model actually gives about 33.7 °C (low-floor north-facing: 32.3 °C). Numbers unchanged, only the description fixed.
+
 ## 2026-12-11
 
 - **Merged `main` (with the `ui` work) into `ai`.** README Part A from `ai` and Part B from `ui` combined into one file, and one CLAUDE.md for both, so `ai` can merge into `main`.
