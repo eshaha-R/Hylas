@@ -2,6 +2,22 @@
 
 One entry per daily run, newest first: the idea tried, before and after numbers, and whether it was adopted. Test years 2024 to October 2026; everything fitted and every level chosen on 2021 to 2023 only. District counts are summed over the 33 stations (4,743 very hot station-days). "False at 500 missed" slides the one-level alert on the test days until 500 are missed (diagnosis only: it shows whether an idea is really better or only moves along the same trade-off).
 
+## 2026-12-20 (third entry): why the numbers dropped, and retraining on all the latest data; adopted
+
+**The drop was not the new data.** From 17 December the district numbers looked worse (1.013 °C, 586 missed, 1,932 false alarms against 0.986, 685, 1,536) because the daily runs at about 03:17 HKT came before GFS's next run was out, so the district history was built from HKO's forecast alone (see the second entry; fixed in PR 22). With today's fresh data and GFS present the baseline is exactly 15 December's: 0.986 °C, 685 / 1,536, two tiers 391 / 571 / 1,885.
+
+**Idea: retrain tomorrow's forecast on all the latest data.** Until now the live headquarters line and the 33 district lines were fitted on 2021 to 2023 only, so data from 2024 on never reached tomorrow's forecast. Now they and their alert levels are refitted every run on every day with observations (README 7.24). Checked walk-forward: each test year predicted by lines refitted on all years before it.
+
+| | Station error °C (2026 alone) | One level: missed / false alarms | Two tiers: missed / false alerts / watch-only not hot |
+|---|---|---|---|
+| **Fitted on 2021-2023 only (before)** | **0.986 (0.970)** | **685 / 1,536** | **391 / 571 / 1,885** |
+| Lines refitted each year, levels kept | 0.980 (0.949) | 675 / 1,544 | 379 / 573 / 1,904 |
+| Lines and levels refitted each year (adopted) | 0.980 (0.949) | 609 / 1,687 | 336 / 573 / 2,081 |
+
+Headquarters: 0.859 → 0.860 °C, 130 / 12 / 94 → 130 / 12 / 93 (no real change).
+
+**Adopted.** More data helps and the gain grows each year (2026 error −2%); with levels chosen on all years, 55 fewer very hot station-days are missed entirely at the same number of false alerts, for 196 more watch-only days. The reported test scores in `pipeline.py` stay those of the 2021-2023 fit, so later entries compare like with like. Scripts: `/mnt/project-files/daily-experiments/retrain/` (scratch).
+
 ## 2026-12-20 (second entry): GFS minus HKO, rechecked before adopting; not adopted
 
 The team chose to adopt the 18 December idea (`gh`, GFS minus HKO at headquarters, in each district line) with the district levels held at the validation misses of the lines without it. Implemented behind `DIST_GH` and `DIST_HOLD_MISSES` and rerun after a fresh download: GFS now had a run for tomorrow, and the result changed.
