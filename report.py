@@ -93,32 +93,45 @@ td .sw{display:inline-block;width:8px;height:8px;border-radius:50%;background:va
 td.win{font-weight:600}
 .verdict{font-size:1.05rem;margin:4px 0 12px}
 .note{color:var(--ink2);font-size:.85rem;margin:8px 0 0}
+/* Big numbers first; long explanations and full tables fold away under "Details". */
+.kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:12px;margin:14px 0}
+@media (max-width:560px){.kpis{grid-template-columns:1fr 1fr}.kpi b{font-size:1.45rem}}
+.kpi b.sm{font-size:1.45rem}
+.kpi{background:var(--surface);border-radius:8px;box-shadow:0 0 0 1px var(--ring);padding:14px 16px}
+.kpi b{display:block;font-size:1.9rem;line-height:1.1;font-variant-numeric:tabular-nums}
+.kpi span{color:var(--ink2);font-size:.85rem}
+.kpis.in{margin:10px 0 4px}.kpis.in .kpi{box-shadow:none;background:var(--page)}
+details.more{margin:10px 0 0}details.more>summary{cursor:pointer;color:var(--ink2);font-size:.85rem}
+details.more[open]>summary{margin-bottom:8px}
+details.tech{margin:16px 0}details.tech>summary{cursor:pointer;font-weight:600;padding:8px 0}
 </style>
 </head>
 <body>
 <main>
 <h1>Hylas forecast models on the test years</h1>
-<p class="sub" id="intro"></p>
+<p class="sub" id="lead"></p>
+<div class="kpis" id="kpis"></div>
+<details class="more"><summary>How it was tested</summary><p class="sub" id="intro"></p></details>
 
 <div class="card">
-  <h2>Head to head on the test years</h2>
-  <p class="verdict" id="verdict"></p>
-  <div id="cmp"></div>
-  <p class="note" id="cmpnote"></p>
+  <h2>Average error by model</h2>
+  <p class="sub">°C, lower is better. Coloured bar = live forecast.</p>
+  <div id="bars"></div>
+  <details class="more"><summary>Full table</summary><p class="verdict" id="verdict"></p><div id="cmp" style="overflow-x:auto"></div><p class="note" id="cmpnote"></p></details>
 </div>
 
 <div class="card" id="distcard" hidden>
   <h2>Districts: tomorrow's maximum where people live</h2>
-  <p class="sub" id="distsub"></p>
-  <p class="verdict" id="distverdict"></p>
+  <div class="kpis in" id="distkpis"></div>
+  <details class="more"><summary>Details and every district</summary><p class="sub" id="distsub"></p><p class="verdict" id="distverdict"></p>
   <div id="dist" style="overflow-x:auto"></div>
-  <p class="note">A very hot day here means 33°C or more at that station. "Before" = the headquarters forecast and alert used for everyone, as the app did until now. Sorted by the number of very hot days at the station.</p>
+  <p class="note">A very hot day here means 33°C or more at that station. "Before" = the headquarters forecast and alert used for everyone, as the app did until now. Sorted by the number of very hot days at the station.</p></details>
 </div>
 
 <div class="card" id="nightcard" hidden>
   <h2>Hot nights</h2>
-  <p class="sub" id="nightsub"></p>
-  <div id="night"></div>
+  <div class="kpis in" id="nightkpis"></div>
+  <details class="more"><summary>Details</summary><p class="sub" id="nightsub"></p><div id="night"></div></details>
 </div>
 
 <div class="card">
@@ -131,16 +144,16 @@ td.win{font-weight:600}
 
 <div class="card">
   <h2>Catching very hot days: the trade-off</h2>
-  <p class="sub">Each line moves the alert level from 30°C (top right: catches almost every very hot day, many false alarms) upwards (towards bottom left), stopping where fewer than 15 alerts fire. Higher and further left is better. Dots mark <span id="alertat"></span>.</p>
+  <p class="sub">Higher and further left is better. Dots mark <span id="alertat"></span>.</p>
   <div class="legend" id="sweepLegend"></div>
   <div id="sweep"></div>
+  <details class="more"><summary>How to read it</summary><p class="note">Each line moves the alert level from 30°C (top right: catches almost every very hot day, many false alarms) upwards (towards bottom left), stopping where fewer than 15 alerts fire.</p></details>
 </div>
 
 <div class="card">
   <h2>Chance of a very hot day: does it come true?</h2>
-  <p class="sub" id="relsub"></p>
   <div id="rel"></div>
-  <p class="note">Each dot groups test days by the chance the model gave. On the diagonal, a stated chance comes true exactly that often; above it, the model was too cautious. Dot size shows how many days are in the group.</p>
+  <details class="more"><summary>How to read it</summary><p class="sub" id="relsub"></p><p class="note">Each dot groups test days by the chance the model gave. On the diagonal, a stated chance comes true exactly that often; above it, the model was too cautious. Dot size shows how many days are in the group.</p></details>
 </div>
 
 <div class="card">
@@ -148,7 +161,7 @@ td.win{font-weight:600}
   <div class="chips" id="scModels"></div>
   <p class="sub" id="scsub"></p>
   <div id="scatter"></div>
-  <p class="note">Top right: very hot days the alert caught. Top left: very hot days it missed. Bottom right: false alarms. The diagonal is a perfect forecast.</p>
+  <details class="more"><summary>How to read it</summary><p class="note">Top right: very hot days the alert caught. Top left: very hot days it missed. Bottom right: false alarms. The diagonal is a perfect forecast.</p></details>
 </div>
 
 <div class="two">
@@ -166,6 +179,7 @@ td.win{font-weight:600}
   </div>
 </div>
 
+<details class="tech"><summary>Technical details: tuning and all test numbers</summary>
 <div class="card">
   <h2>Hyperparameter tuning</h2>
   <p class="sub" id="tunsub"></p>
@@ -177,6 +191,7 @@ td.win{font-weight:600}
   <div id="table"></div>
   <p class="note">Hit rate = very hot days caught ÷ very hot days. False alarm ratio = false alarms ÷ alerts. CSI = hits ÷ (hits + misses + false alarms). Skill = error reduction vs "tomorrow = today".</p>
 </div>
+</details>
 <p class="note">Research prototype. It does not replace official Hong Kong Observatory warnings.</p>
 </main>
 <script>
@@ -251,6 +266,24 @@ $("intro").textContent = `Our models get the same inputs (${M.n_vars} HKO weathe
   `Each model's alert level is chosen on ${M.val}: the level with the fewest ${M.miss_cost} × missed very hot days + false alarms there (` +
   [...D.ml, "persistence"].map(n => `${N[n]} ${M.levels[n].toFixed(1)}°C`).join(", ") + `). The live forecast alerts at ${M.alert_at.toFixed(1)}°C.`;
 const rank = D.ml.slice().sort((a, b) => D.metrics[a].mae - D.metrics[b].mae);
+{ const L = D.metrics[M.best];
+  $("lead").textContent = `Live forecast: ${N[M.best]}. Tested on ${fmtD(M.test_from)} to ${fmtD(M.test_to)}, days it never saw.`;
+  const k = (v, l) => `<div class="kpi"><b>${v}</b><span>${l}</span></div>`;
+  $("kpis").innerHTML = k(L.mae.toFixed(2) + "°C", "average error, tomorrow's maximum") +
+    k(`${L.hits}<small style="font-size:1rem;font-weight:400"> / ${M.hot_days}</small>`, `very hot days (${M.hot}°C+) caught`) +
+    k(L.false_alarms, "false alarms in " + Math.round(M.n / 365.25 * 10) / 10 + " years") +
+    k(Math.round(L.within2 * 100) + "%", "of days within 2°C"); }
+// bar chart: average error per model, live model dark, others light
+(function () {
+  const ms = [...rank, "persistence"], W = Math.max(330, Math.min(640, $("bars").clientWidth || 640)), rh = 26, lw = W < 500 ? 180 : 210, H = ms.length * rh + 6, mx = Math.max(...ms.map(n => D.metrics[n].mae)) * 1.12;
+  const svg = el("svg", {viewBox: `0 0 ${W} ${H}`, role: "img", "aria-label": "Average error by model"}, $("bars"));
+  const x = v => lw + v / mx * (W - lw - 50);
+  ms.forEach((n, i) => { const v = D.metrics[n].mae, y = i * rh + 4, live = n === M.best;
+    el("text", {x: lw - 10, y: y + 13, "text-anchor": "end", class: live ? "lbl" : ""}, svg, N[n]);
+    const r = el("rect", {x: lw, y, width: Math.max(2, x(v) - lw), height: rh - 8, rx: 4, fill: live ? col("hko_gfs_sun") : col("axis")}, svg);
+    el("title", {}, r, `${N[n]}: ${v.toFixed(3)}°C average error`);
+    el("text", {x: x(v) + 6, y: y + 13, class: live ? "lbl" : ""}, svg, v.toFixed(2) + "°C"); });
+})();
 $("verdict").textContent = `Average error, best first: ` + rank.map(n => `${N[n]} ${D.metrics[n].mae.toFixed(3)}°C`).join(", ") +
   `; "tomorrow = today" ${f2(P.mae)}°C. Very hot days caught at each model's alert level: ` + D.ml.map(n => `${N[n]} ${D.metrics[n].hits}`).join(", ") + ` of ${M.hot_days}.`;
 (function () {
@@ -296,6 +329,11 @@ $("verdict").textContent = `Average error, best first: ` + rank.map(n => `${N[n]
       (ds[0].watch_at !== undefined ? ` Two tiers (watch from ${f1(ds[0].watch_at)}°C, alert from ${f1(ds[0].alert2_at)}°C, chosen on ${M.val}): ` +
         `missed entirely ${tl("t_missed", "")}, ${(sum("t_alert_hits") + sum("t_false_alerts")).toLocaleString()} alerts of which ${tl("t_false_alerts", "")} false, ` +
         `${(sum("t_watch_hot") + sum("t_watch_not_hot")).toLocaleString()} watch-only days of which ${tl("t_watch_not_hot", "")} not very hot.` : "");
+    { const k = (v, l) => `<div class="kpi"><b>${v}</b><span>${l}</span></div>`, two = ds[0].watch_at !== undefined;
+      $("distkpis").innerHTML = k(ds.length, "districts, each with its own forecast") +
+        `<div class="kpi"><b class="sm">${avg("hq_mae").toFixed(2)} → ${avg("mae").toFixed(2)}°C</b><span>average error, city forecast → district</span></div>` +
+        (two ? k(tl("t_missed", ""), "very hot days missed (watch or alert)") + k(tl("t_false_alerts", ""), "false alerts")
+             : k(tl("misses", ""), "very hot days missed") + k(tl("false_alarms", ""), "false alarms")); }
     const rows = ds.slice().sort((a, b) => b.hot_days - a.hot_days);
     let h = `<table><thead><tr><th>District (station)</th><th>Very hot days there</th><th>Avg error, before → now</th><th>Caught, before → now</th>` +
       `<th>Missed, before → now</th><th>False alarms, before → now</th><th>Tomorrow</th></tr></thead><tbody>`;
@@ -309,6 +347,9 @@ $("verdict").textContent = `Average error, best first: ` + rank.map(n => `${N[n]
     $("nightcard").hidden = false;
     $("nightsub").textContent = `Tonight's minimum at HKO headquarters (a hot night is ${f1(n.hot_at)}°C or more), from a straight line through ` +
       (n.model === "hko_gfs" ? "HKO's forecast minimum and GFS's" : "HKO's forecast minimum") + `, fitted on ${M.val}; alert level by the same rule.`;
+    { const k = (v, l) => `<div class="kpi"><b>${v}</b><span>${l}</span></div>`;
+      $("nightkpis").innerHTML = k(f2(n.mae) + "°C", "average error, tonight's minimum") + k(`${n.hits} / ${n.hot_days}`, `hot nights (${f1(n.hot_at)}°C+) caught`) +
+        k(n.false_alarms, "false alarms") + k(`${f1(n.pred)}°C`, `night of ${fmtD(n.night_of)}${n.alert ? " · alert" : ""}`); }
     $("night").innerHTML = `<table><tbody>` +
       `<tr><td>Test years (${fmtD(n.test_from)} to ${fmtD(n.test_to)}): average error</td><td>${f2(n.mae)}°C</td></tr>` +
       `<tr><td>Hot nights caught</td><td>${n.hits} of ${n.hot_days}</td></tr><tr><td>Missed</td><td>${n.misses}</td></tr>` +
