@@ -2,6 +2,23 @@
 
 One entry per daily run, newest first: the idea tried, before and after numbers, and whether it was adopted. Test years 2024 to October 2026; everything fitted and every level chosen on 2021 to 2023 only. District counts are summed over the 33 stations (4,743 very hot station-days). "False at 500 missed" slides the one-level alert on the test days until 500 are missed (diagnosis only: it shows whether an idea is really better or only moves along the same trade-off).
 
+## 2026-12-20 (fourth entry): HKO's earlier forecast for the same day; not adopted
+
+**Data.** Station files, HKO's forecast archive and today's readings downloaded fresh; GFS had no new run yet (0 new days), so tonight's live forecast is HKO alone, as expected at this hour. The two-tier district alert is on `ai`.
+
+**Baseline (`python pipeline.py`, unchanged code).** Headquarters test error 0.859 °C, 130 very hot days caught, 12 missed, 94 false alarms. Districts: station error 0.986 °C; one level 32.4 °C: 685 missed, 1,536 false alarms; two tiers 32.0 / 33.0 °C: 391 missed entirely, 571 false alerts, 1,885 watch-only days not very hot. Same as the 15 December reference.
+
+**Idea: HKO's forecast revision.** Half the missed very hot days come from a headquarters forecast that is too low. Forecasters often move toward a hot day in steps, so the change between HKO's forecast for the same day issued two days ahead and one day ahead might show which way the latest forecast is still off. Added `prev` (HKO's maximum for tomorrow as issued yesterday, two days ahead) to the HKO + GFS + sunshine line; a line through both is the same as using the revision. Not tried before: every earlier input used only the latest bulletin. Fitted on 2021 to 2023, level chosen on validation, scored once on test; districts then refitted on the new headquarters history.
+
+| | HQ validation / test error °C | HQ caught / missed / false (level) | HQ false at 127-128 caught | Districts error °C | One level: missed / false alarms | Two tiers: missed / false alerts / watch-only not hot |
+|---|---|---|---|---|---|---|
+| **Live** | **0.870 / 0.859** | **130 / 12 / 94** (31.9) | **88 at 127** | **0.986** | **685 / 1,536** (32.4) | **391 / 571 / 1,885** |
+| + `prev` | 0.871 / 0.859 | 128 / 14 / 88 (32.0) | 88 at 128 | 0.986 | 586 / 1,761 (32.3) | 389 / 572 / 1,890 |
+
+The line gives `prev` a weight of 0.02 (HKO's latest forecast 0.65 → 0.63).
+
+**Not adopted.** HKO's latest bulletin already contains what its earlier one knew: validation error is slightly worse, test error unchanged, and the alert counts only move along the same trade-off (the levels shifted by 0.1 °C; at the same number caught, false alarms are equal). Two-tier changes are within the 1% noise allowance. Patch and logs: `/mnt/project-files/daily-experiments/2026-12-20b/` (scratch).
+
 ## 2026-12-20 (third entry): why the numbers dropped, and retraining on all the latest data; adopted
 
 **The drop was not the new data.** From 17 December the district numbers looked worse (1.013 °C, 586 missed, 1,932 false alarms against 0.986, 685, 1,536) because the daily runs at about 03:17 HKT came before GFS's next run was out, so the district history was built from HKO's forecast alone (see the second entry; fixed in PR 22). With today's fresh data and GFS present the baseline is exactly 15 December's: 0.986 °C, 685 / 1,536, two tiers 391 / 571 / 1,885.
