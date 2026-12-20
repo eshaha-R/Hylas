@@ -2,6 +2,21 @@
 
 One entry per daily run, newest first: the idea tried, before and after numbers, and whether it was adopted. Test years 2024 to October 2026; everything fitted and every level chosen on 2021 to 2023 only. District counts are summed over the 33 stations (4,743 very hot station-days). "False at 500 missed" slides the one-level alert on the test days until 500 are missed (diagnosis only: it shows whether an idea is really better or only moves along the same trade-off).
 
+## 2026-12-20 (second entry): GFS minus HKO, rechecked before adopting; not adopted
+
+The team chose to adopt the 18 December idea (`gh`, GFS minus HKO at headquarters, in each district line) with the district levels held at the validation misses of the lines without it. Implemented behind `DIST_GH` and `DIST_HOLD_MISSES` and rerun after a fresh download: GFS now had a run for tomorrow, and the result changed.
+
+**Why the 17 to 20 December baselines differed from 15 December.** `districts()` fits and scores the district lines on the history of *tonight's* live headquarters model (`p_val[live]`, `p_test[live]`). When GFS has no run yet for tomorrow, tonight's live model is HKO alone (`hko_cal`), so the whole district history, levels and test counts are computed from HKO alone. That happened on every daily run from 17 to 20 December (they run at about 03:17 HKT, before GFS's 00 UTC run is published). With GFS present, the baseline is exactly the 15 December reference: station error 0.986 °C, one level 685 missed / 1,536 false alarms, two tiers 391 / 571 / 1,885.
+
+**`gh` with the proper headquarters forecast (HKO + GFS + sunshine).** On 18 December `gh` looked strong only because it supplied the GFS information that the HKO-only history lacked.
+
+| | Test error °C | One level: missed / false alarms | Two tiers: missed / false alerts / watch-only not hot |
+|---|---|---|---|
+| **Live (HKO + GFS + sunshine history)** | **0.986** | **685 / 1,536** (32.4 °C) | **391 / 571 / 1,885** (32.0 / 33.0) |
+| + `gh`, levels held at live's validation misses | 0.987 | 597 / 1,692 (32.3 °C) | 401 / 553 / 1,859 (32.0 / 33.0) |
+
+**Not adopted.** No gain in error (0.986 → 0.987 °C); with one level it only trades misses for false alarms, and with two tiers misses rise 391 → 401 (2.6%, beyond the 1% allowance). The code is kept as a patch in `/mnt/project-files/daily-experiments/2026-12-18/dist_gh.patch` (scratch). The comparisons in the 17, 19 and 20 December entries were all made on the HKO-only history; their conclusions (not adopted) stand, but should be rechecked once districts use the full history.
+
 ## 2026-12-20
 
 **Data.** Station files, HKO's forecast archive and GFS all downloaded fresh; nothing blocked (the HKO archive took about an hour; `eccodes` and `joblib` had to be installed in this environment first). GFS has no run yet for 21 December, so tonight's live forecast fell back to HKO alone. The two-tier district alert is on `ai`.
