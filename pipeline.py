@@ -32,6 +32,9 @@ GFS_FILE = HERE / "data" / "forecasts" / "GFS_DAY1.csv"  # filled by fetch_gfs.p
 GFS_OLD = HERE / "data" / "forecasts" / "GFS_DAY1_TMAX.csv"  # older fetch_gfs.py output (maximum only), read if GFS_FILE is missing
 USE_GFS = True                         # add NOAA GFS's forecast to HKO's, if the file above exists (README 7.13)
 USE_GFS_SUN = True                     # also add GFS's forecast sunshine (README 7.15); False = HKO + GFS as before
+RETRAIN_ALL = True                     # live forecast: refit the HQ and district lines (and their alert levels) on every day with
+                                       # observations, 2021 to the latest; test scores stay from 2021-2023 fits (README 7.24)
+HQ_NEW = STATIONS_DIR / "CLMMAXT_HKO.csv"  # HKO headquarters maximum from fetch_data.py: days newer than data/raw (README 7.24)
 HOT = 33.0                             # very-hot-day threshold (HKO climatological definition)
 HOT_NIGHT = 28.0                       # hot night: HKO minimum of 28 °C or more (HKO's definition); README 7.17
 NIGHT_RANGE = (25.0, 30.0)             # alert levels searched for hot nights
@@ -514,7 +517,45 @@ def district_inputs(idx, val_idx):
     return X.loc[:, X.loc[val_idx].notna().mean() >= 0.9]
 
 
-def districts(pv, pt, latest, level, hq_obs, asof):
+def observed_hq(tmax):
+    """Observed headquarters maximum: data/raw, plus the newer days in HQ_NEW (fetch_data.py) after data/raw ends."""
+    if not HQ_NEW.is_file():
+        return tmax
+    s = read_csv(HQ_NEW)
+    return pd.concat([tmax, s[s.index > tmax.last_valid_index()]]).asfreq("D")
+
+
+CHAIN = ("hko_cal", "hko_gfs", "hko_gfs_sun")  # fallback order of the published-forecast lines
+
+
+def retrain_hq(lines, best, t_val, t_test, ours, inputs, hq_obs):
+    """README 7.24. Forecasts by the 2021-2023 lines for issue days after the test days whose tomorrow is observed
+    (hq_obs runs past data/raw), for the district lines; and every line refitted on all days 2021 to the latest, with
+    its alert level and chance margin chosen on leave-one-year-out predictions over all those days.
+    Returns (extra days' forecasts of best, refitted lines, levels, margins, last issue day used)."""
+    day = pd.Timedelta(days=1)
+    start, end = t_test.index[-1] + day, hq_obs.last_valid_index() - day
+    ext = pd.date_range(start, end) if end >= start else pd.DatetimeIndex([])
+    t_ext = pd.Series(hq_obs.reindex(ext + day).values, index=ext).dropna()
+    pe = pd.Series(np.nan, index=t_ext.index)
+    if best in CHAIN and len(t_ext):
+        I = inputs(t_ext.index, np.nan)
+        for n in CHAIN[:CHAIN.index(best) + 1]:
+            if n in lines:
+                pe = apply_combine(lines[n][0], I[lines[n][1]], pe)
+    pe = pe.dropna()
+    t_all = pd.concat([t_val, t_test, t_ext])
+    I = inputs(t_all.index, ours.reindex(t_all.index))
+    new, lv, mg = {}, {}, {}
+    for n, (m, cols) in lines.items():
+        ok = I[cols].notna().all(axis=1).values
+        refit, cv = combine(t_all[ok], I.loc[ok, cols])
+        new[n] = (refit, cols)
+        lv[n], mg[n] = choose_alert(t_all[ok], cv), chance_model(t_all[ok], cv)
+    return pe, new, lv, mg, t_all.index[-1]
+
+
+def districts(pv, pt, latest, level, hq_obs, asof, pe=None):
     """Tomorrow's maximum at each DISTRICTS station: a straight line from the live HKO-headquarters forecast (pv on the
     validation days, pt on the test days, latest for asof) and the DIST_* inputs to the station's maximum, fitted on the
     validation years (README 7.16, 7.20). hq_obs is the observed headquarters maximum (for today's reading, DIST_TODAY).
@@ -523,9 +564,13 @@ def districts(pv, pt, latest, level, hq_obs, asof):
     One alert level for all districts (miss-cost rule on all stations' validation days together: a station alone has
     too few very hot days to set its own level reliably). Test scores are compared with the headquarters forecast as it
     is (what the app did first) and with the line from the headquarters forecast alone (the previous version). Stations
-    without a file in data/stations or with under a year of data in either period are skipped."""
+    without a file in data/stations or with under a year of data in either period are skipped.
+    With RETRAIN_ALL (README 7.24), tomorrow's value, al, tier and the chance come from the same lines refitted on every
+    day with observations (validation, test and pe, the days after the test days), with the levels chosen again on
+    leave-one-year-out predictions over all those days; the test scores are unchanged (lines fitted on 2021-2023)."""
     day, fits = pd.Timedelta(days=1), {}
-    H = pd.concat([pv, pt]).rename("hq")
+    pe = pd.Series(dtype=float) if pe is None else pe
+    H = pd.concat([pv, pt, pe]).rename("hq")
     idx = H.index.union(pd.DatetimeIndex([asof]))
     E = district_inputs(idx, pv.index)
     X0 = pd.concat([H.reindex(idx), E], axis=1)
@@ -547,17 +592,21 @@ def districts(pv, pt, latest, level, hq_obs, asof):
             if "HKO" in reads and code in reads:
                 X.loc[asof, "d0"] = reads[code] - reads["HKO"]
         y = pd.Series(st.reindex(idx + day).values, index=idx)
-        isv, ist = idx.isin(pv.index), idx.isin(pt.index)
+        isv, ist, ise = idx.isin(pv.index), idx.isin(pt.index), idx.isin(pe.index)
         sets = [list(X.columns), [c for c in X.columns if c != "d0"], [c for c in X.columns if c not in ("d0", "gd")], ["hq"]]
         # full; without today's reading; also without the GFS grid; the headquarters forecast alone
         sets = [c for i, c in enumerate(sets) if c not in sets[:i]]
-        lines = []
+        lines, lines_all = [], []
         for cols in sets:
             v = isv & y.notna().values & X[cols].notna().all(axis=1).values
             if v.sum() < 365:
                 continue
             m, cv = combine(y[v], X.loc[v, cols])
             lines.append((cols, m, y[v], cv))
+            if RETRAIN_ALL:
+                a = (isv | ist | ise) & y.notna().values & X[cols].notna().all(axis=1).values
+                m, cv = combine(y[a], X.loc[a, cols])
+                lines_all.append((cols, m, y[a], cv))
         t = ist & y.notna().values & X.hq.notna().values
         if not lines or lines[-1][0] != ["hq"] or t.sum() < 365:  # at least a year in each period
             continue
@@ -567,10 +616,15 @@ def districts(pv, pt, latest, level, hq_obs, asof):
             ps[ok] = m.predict(X.loc[t, cols].values[ok])
         plain = lines[-1][1]
         p0 = pd.Series(plain.predict(X.loc[t, ["hq"]].values), index=idx[t])
-        now = next((c, m) for c, m, _, _ in lines if X.loc[asof, c].notna().all())
-        fits[code] = dict(lines=lines, yt=y[t], ps=ps, p0=p0, hq=X.hq[t], now=now, p=float(now[1].predict(X.loc[[asof], now[0]].values)[0]))
+        live = lines_all or lines
+        now = next((c, m) for c, m, _, _ in live if X.loc[asof, c].notna().all())
+        fits[code] = dict(lines=lines, live=live, yt=y[t], ps=ps, p0=p0, hq=X.hq[t], now=now,
+                          p=float(now[1].predict(X.loc[[asof], now[0]].values)[0]))
     if not fits:
         return []
+    # levels for tomorrow: from the live lines' leave-one-year-out predictions (all years with RETRAIN_ALL)
+    yl, pl = pd.concat([f["live"][0][2] for f in fits.values()]), pd.concat([f["live"][0][3] for f in fits.values()])
+    lv_now, (watch_now, alert_now) = choose_alert(yl, pl), two_tiers(yl, pl)
     lv = choose_alert(pd.concat([f["lines"][0][2] for f in fits.values()]), pd.concat([f["lines"][0][3] for f in fits.values()]))
     lv0 = choose_alert(pd.concat([f["lines"][-1][2] for f in fits.values()]), pd.concat([f["lines"][-1][3] for f in fits.values()]))
     watch_at, alert_at = two_tiers(pd.concat([f["lines"][0][2] for f in fits.values()]), pd.concat([f["lines"][0][3] for f in fits.values()]))
@@ -579,11 +633,13 @@ def districts(pv, pt, latest, level, hq_obs, asof):
         name, lat, lon = DISTRICTS[code]
         r, h, b = score(f["yt"], f["ps"], alert_at=lv), score(f["yt"], f["hq"], alert_at=level), score(f["yt"], f["p0"], alert_at=lv0)
         cols, m = f["now"]
-        _, _, yv, cv = f["lines"][0]
+        _, _, yv, cv = f["live"][0]
         tw, ta, hot = f["ps"] >= watch_at, f["ps"] >= alert_at, f["yt"] >= HOT
-        out.append(dict(code=code, name=name, lat=lat, lon=lon, p=round(f["p"], 1), alert_at=lv, al=int(f["p"] >= lv),
+        out.append(dict(code=code, name=name, lat=lat, lon=lon, p=round(f["p"], 1), alert_at=lv, al=int(f["p"] >= lv_now),
                         watch_at=watch_at, alert2_at=alert_at,
-                        tier="alert" if f["p"] >= alert_at else "watch" if f["p"] >= watch_at else "none",
+                        tier="alert" if f["p"] >= alert_now else "watch" if f["p"] >= watch_now else "none",
+                        live_alert_at=lv_now, live_watch_at=watch_now, live_alert2_at=alert_now,
+                        trained_to=str(yv.index[-1].date()) if RETRAIN_ALL else None,
                         t_alert_hits=int((ta & hot).sum()), t_false_alerts=int((ta & ~hot).sum()),
                         t_watch_hot=int((tw & ~ta & hot).sum()), t_watch_not_hot=int((tw & ~ta & ~hot).sum()),
                         t_missed=int((~tw & hot).sum()),
@@ -605,6 +661,8 @@ def districts(pv, pt, latest, level, hq_obs, asof):
     print(f"  two tiers (watch from {watch_at}, alert from {alert_at}, chosen on validation): missed entirely {tot['t_missed']}, "
           f"alerts {tot['t_alert_hits'] + tot['t_false_alerts']} ({tot['t_false_alerts']} false), watch only "
           f"{tot['t_watch_hot'] + tot['t_watch_not_hot']} ({tot['t_watch_not_hot']} not very hot)")
+    print(f"  tomorrow's district forecasts: lines {'refitted on all days to ' + out[0]['trained_to'] if RETRAIN_ALL else 'fitted on validation'}"
+          f" ({len(fits[next(iter(fits))]['live'][0][2])} days at {next(iter(fits))}); levels: one {lv_now}, watch {watch_now}, alert {alert_now}")
     return out
 
 
@@ -721,7 +779,16 @@ def main():
     now = inputs(pd.DatetimeIndex([asof]), ours if asof == last else np.nan).iloc[0]
     usable = [n for n in cands if (n in lines and now[lines[n][1]].notna().all()) or (n == core and asof == last)]
     live = min(usable, key=lambda n: res_val[n]["mae"]) if usable else core  # best on validation among those with inputs today
-    latest = float(lines[live][0].predict([now[lines[live][1]].values])[0]) if live in lines else ours
+    hq_obs, pe, lines_now, lv_now, mg_now, trained_to = observed_hq(df.tmax), None, lines, levels, margins, None
+    if RETRAIN_ALL and lines:  # README 7.24: tomorrow's forecast from lines refitted on every day with observations
+        pe, lines_now, lv_all, mg_all, trained_to = retrain_hq(lines, best, t_val, t_test,
+                                                               pd.concat([p_val[core], p_test[core]]), inputs, hq_obs)
+        lv_now, mg_now = {**levels, **lv_all}, {**margins, **mg_all}
+        m, cols = lines_now[live] if live in lines_now else (None, None)
+        print(f"  retrained on all days to {trained_to:%Y-%m-%d} ({len(t_val) + len(t_test) + len(pe)} issue days; {len(pe)} after data/raw ends)"
+              + (f": {live} = " + " + ".join(f"{w:.4g} x {c}" for c, w in zip(cols, m.coef_)) + f" {m.intercept_:+.2f}°C, "
+                 f"alert at {lv_now[live]} (was {levels[live]} fitted on 2021-2023)" if m is not None else ""))
+    latest = float(lines_now[live][0].predict([now[lines_now[live][1]].values])[0]) if live in lines_now else ours
     h_now, g_now = (None if pd.isna(now.hko) else float(now.hko)), (None if pd.isna(now.gfs) else round(float(now.gfs), 1))
     s_now = None if pd.isna(now.sun) else round(float(now.sun))
     print(f"  {core}: {ours:.1f}°C for {last + pd.Timedelta(days=1):%Y-%m-%d} (observations end {last:%Y-%m-%d}); "
@@ -729,7 +796,7 @@ def main():
     for r in days:
         print(f"    outlook {r['d']} (+{r['lead']}): HKO {r['hko']:.0f}, corrected {r['p']}, chance {r['c']:.0%}, alert at {r['alert_at']}, "
               f"test MAE {r['mae']:.2f}, caught {r['hits']}, missed {r['misses']}, false alarms {r['false_alarms']}")
-    p_hot = float(chance(latest, margins[live]))
+    p_hot = float(chance(latest, mg_now[live]))
     hot = (t_test >= HOT).values
     brier_clim = float(np.mean((hot.mean() - hot) ** 2))
     c_best = chance(p_test[best], margins[best])  # the report describes the model chosen on validation
@@ -743,14 +810,15 @@ def main():
     # otherwise a night without GFS (the 03:17 HKT runs, before GFS is published) refits every district on HKO alone
     # (README 7.16). Tonight's value (latest) is still the live model's; without GFS the district falls back to its
     # line from the headquarters forecast alone.
-    dist = districts(p_val[best], p_test[best], latest, levels[best], df.tmax, asof)
+    dist = districts(p_val[best], p_test[best], latest, levels[best], hq_obs, asof, pe)
     rb = res_test[live]  # metrics and replay describe the model that made today's forecast
     out = dict(asof=str(asof.date()), target=str(target.date()), pred=round(latest, 1), obs_to=str(last.date()),
                hko_issued=issued, outlook=days,
-               alert_at=levels[live], very_hot_at=HOT, alert=latest >= levels[live], model=live, params=params[core],
+               alert_at=lv_now[live], very_hot_at=HOT, alert=latest >= lv_now[live], model=live, params=params[core],
+               trained_to=str(trained_to.date()) if trained_to is not None else None, test_alert_at=levels[live],
                ours=round(ours, 1) if asof == last else None, hko_forecast=h_now, gfs_forecast=g_now, gfs_sun=s_now, core=core,
-               weights=({**{c: round(float(w), 4) for c, w in zip(lines[live][1], lines[live][0].coef_)},
-                         "intercept": round(float(lines[live][0].intercept_), 3)} if live in lines else None),
+               weights=({**{c: round(float(w), 4) for c, w in zip(lines_now[live][1], lines_now[live][0].coef_)},
+                         "intercept": round(float(lines_now[live][0].intercept_), 3)} if live in lines_now else None),
                miss_cost=MISS_COST, chance_very_hot=round(p_hot, 2), hot_night=night, districts=dist,
                chance_brier=round(brier, 3), chance_skill=round(1 - brier / brier_clim, 3),
                test_from=str(test.date()), test_to=str(t_test.index[-1].date()),

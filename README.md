@@ -64,7 +64,7 @@ Hylas/
 ├── README.md          this file
 ├── pipeline.py        data loading, feature building, training, evaluation, export
 ├── requirements.txt   Python dependencies
-├── fetch_data.py      downloads HKO station files into data/stations/: district forecasts (7.16), hot nights (7.17), USE_STATIONS (4.2)
+├── fetch_data.py      downloads HKO station files into data/stations/: district forecasts (7.16), hot nights (7.17), newest headquarters maximum (7.24), USE_STATIONS (4.2)
 ├── fetch_forecasts.py downloads HKO's past 9-day forecasts and today's station readings into data/forecasts/ (4.7); used by default when present
 ├── fetch_gfs.py       downloads NOAA GFS forecasts for tomorrow at HKO (maximum, sunshine, minimum, wind) and the maximum on a grid over Hong Kong into data/forecasts/ (4.8); used by default when present
 ├── indoor.py          indoor temperature of one flat from the outdoor forecast, sun and home details; `python indoor.py` tests it on simulated homes (7.14)
@@ -181,7 +181,7 @@ From other stations, downloaded by `fetch_data.py` into `data/stations/` (HKO Op
 | Daily maximum and minimum (`tmax_TKL`, `tmin_TKL`) | `CLMMAXT_TKL.csv`, `CLMMINT_TKL.csv` | Ta Kwu Ling (inland, north) | 1988-06 | Today's difference from HKO headquarters (`dtmax_TKL`, `dtmin_TKL`) |
 | Daily maximum and minimum (`tmax_WGL`, `tmin_WGL`) | `CLMMAXT_WGL.csv`, `CLMMINT_WGL.csv` | Waglan Island (sea, south-east) | 1989-09 | Today's difference from HKO headquarters (`dtmax_WGL`, `dtmin_WGL`) |
 
-`STATIONS` in `pipeline.py` lists the stations used as inputs. `fetch_data.py` also downloads 5 more stations' maximum and minimum (Sha Tin, Lau Fau Shan, Wong Chuk Hang, Tseung Kwan O, Cheung Chau) and the daily maximum of every district station (7.16); the HKO minimum is also the truth for hot nights (7.17). These are not model inputs. Any minimum temperature file in `data/raw/` is replaced by the one in `data/stations/`, so `tmin` has one source. No daily mean temperature file yet; the code would pick one up as `tmean`.
+`STATIONS` in `pipeline.py` lists the stations used as inputs. `fetch_data.py` also downloads 5 more stations' maximum and minimum (Sha Tin, Lau Fau Shan, Wong Chuk Hang, Tseung Kwan O, Cheung Chau) and the daily maximum of every district station (7.16); the HKO minimum is also the truth for hot nights (7.17), and the HKO maximum (`CLMMAXT_HKO.csv`) adds the days after `data/raw` ends to the retraining of tomorrow's forecast (7.24). These are not model inputs. Any minimum temperature file in `data/raw/` is replaced by the one in `data/stations/`, so `tmin` has one source. No daily mean temperature file yet; the code would pick one up as `tmean`.
 
 ### 4.3 Files deliberately ignored
 
@@ -739,6 +739,27 @@ None beats the live line by more than about 2% at 500 missed: they only move alo
 | Watch 31.8, alert 33.0 (for comparison) | 279 | 571 | 3,670 (2,458) |
 
 Both targets are met if a watch-only day is not counted as a false alarm. The cost is about 1,900 watch days that were not very hot (about 20 per station per summer). `al` and `alert_at` are unchanged, so the app keeps working; it does not show `tier` yet (Part B).
+
+### 7.24 Retrain on all the latest data for tomorrow's forecast (December 2026)
+
+**Before.** The test scores come from lines fitted on 2021 to 2023 and scored once on 2024 to 2026, which keeps them honest. But tomorrow's forecast used those same lines: the HKO + GFS + sunshine line at headquarters and the 33 district lines were never refitted, so nearly three years of newer data (2024 to now) did not reach the live forecast. Only our own network was refitted on all data, and it is not the live model.
+
+**Now (`RETRAIN_ALL = True`).** For tomorrow's forecast only:
+- The headquarters lines are refitted on every issue day from 2021 whose next-day maximum is observed, and the live alert level (`alert_at`) and chance margin are chosen again by the same rules on leave-one-year-out predictions over all those years. The level chosen on 2021 to 2023 stays in `forecast.js` as `test_alert_at`; `trained_to` is the last issue day used.
+- The district lines are refitted the same way (2,038 days per station instead of 986), with the one-level, watch and alert levels chosen again by the same rules on all years (`live_alert_at`, `live_watch_at`, `live_alert2_at`; `al` and `tier` use them; `alert_at`, `watch_at`, `alert2_at` stay the ones the test scores use; `trained_to` per district).
+- `fetch_data.py` also downloads HKO headquarters' daily maximum (`data/stations/CLMMAXT_HKO.csv`), so the days after `data/raw` ends (it stops at October 2026; the station files reach the end of last month) are used too: headquarters forecasts for those days come from the 2021-2023 lines (out of sample), and they join the refit.
+
+Test scores and everything chosen on validation are unchanged; switching `RETRAIN_ALL` off gives back the previous forecast exactly.
+
+**Does it help? Walk-forward check** (scratch script `walk.py`): each test year is predicted by lines refitted on all years before it (2024 from 2021-2023, 2025 from 2021-2024, 2026 from 2021-2025), the way the daily run now works, against the lines fitted on 2021-2023 only.
+
+| Districts, test 2024 to October 2026 | Station error °C | One level: missed / false alarms | Two tiers: missed / false alerts / watch-only not hot |
+|---|---|---|---|
+| Lines fitted on 2021-2023 only (before) | 0.986 (2026: 0.970) | 685 / 1,536 | 391 / 571 / 1,885 |
+| Lines refitted each year, levels kept | 0.980 (2026: 0.949) | 675 / 1,544 | 379 / 573 / 1,904 |
+| **Lines and levels refitted each year (now)** | **0.980 (2026: 0.949)** | **609 / 1,687** | **336 / 573 / 2,081** |
+
+2024 is the same in every row (same training years); 2025 is the same error, 2026 is 2% better, so the gain grows as data is added. Choosing the levels on more years lowers them (watch 32.0 → 31.9, one level 32.4 → 32.3): 55 fewer very hot station-days missed entirely with the same false alerts, at the cost of 196 more watch-only days that were not very hot (about 2 per station per summer). At headquarters refitting changes nothing that matters (0.859 → 0.860 °C, 130 caught, 12 missed, 94 → 93 false alarms): the HKO + GFS + sunshine line is stable.
 
 ## 8. Alert logic
 

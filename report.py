@@ -285,7 +285,8 @@ $("verdict").textContent = `Average error, best first: ` + rank.map(n => `${N[n]
     const used = (ds[0].inputs || "hq").split(",").map(k => IN[k]).filter(Boolean);
     const hasPlain = ds[0].plain_mae !== undefined, tl = (k, b) => sum(b + k).toLocaleString();
     $("distsub").textContent = `Each of ${ds.length} HKO stations gets its own straight line from ${used.join(", ")} (headquarters forecast: ${N[M.live] || M.live}) to the station's maximum, ` +
-      `fitted on ${M.val}, and one alert level for all districts (${f1(ds[0].alert_at)}°C at the station, by the same ${M.miss_cost} × missed + false alarms rule on all stations' ${M.val} days together). Scored on the test years.`;
+      `fitted on ${M.val}, and one alert level for all districts (${f1(ds[0].alert_at)}°C at the station, by the same ${M.miss_cost} × missed + false alarms rule on all stations' ${M.val} days together). Scored on the test years.` +
+      (ds[0].trained_to ? ` Tomorrow's district forecasts use the same lines refitted on every day up to ${ds[0].trained_to}, with the levels chosen again on all those days (one ${f1(ds[0].live_alert_at)}°C, watch ${f1(ds[0].live_watch_at)}°C, alert ${f1(ds[0].live_alert2_at)}°C).` : "");
     $("distverdict").textContent = `Average error at the stations: ${avg("mae").toFixed(2)}°C now` +
       (hasPlain ? `, ${avg("plain_mae").toFixed(2)}°C from the headquarters forecast alone (first district version)` : "") +
       `, ${avg("hq_mae").toFixed(2)}°C using the headquarters forecast as it is. Of ${sum("hot_days").toLocaleString()} station very hot days: ` +

@@ -2,10 +2,10 @@
 Run: python fetch_data.py            (or: python fetch_data.py <folder> to save somewhere else; about 2 minutes)
 
 Gets daily maximum (CLMMAXT) and minimum (CLMMINT) temperature for the stations in STATIONS, the daily maximum
-for the district stations in pipeline.DISTRICTS, and the HKO headquarters minimum, from HKO's Open Data API
+for the district stations in pipeline.DISTRICTS, and the HKO headquarters minimum and maximum, from HKO's Open Data API
 (data.weather.gov.hk, opendata.php). Files are saved as CLMMAXT_<STATION>.csv etc.
 
-pipeline.py uses: the HKO minimum for hot nights; the district maxima for district forecasts; and, only when
+pipeline.py uses: the HKO minimum for hot nights; the HKO maximum for the days after data/raw ends (README 7.24); the district maxima for district forecasts; and, only when
 USE_STATIONS = True (off by default), the HKO minimum, Ta Kwu Ling (TKL) and Waglan Island (WGL) as model inputs."""
 import sys, time, urllib.request
 from pathlib import Path
@@ -37,6 +37,7 @@ def main():
         RAW = Path(sys.argv[1])
     RAW.mkdir(parents=True, exist_ok=True)
     get("CLMMINT", "HKO", "CLMMINT_HKO_.csv")  # same naming as the existing CLMMAXT_HKO_.csv, read as tmin
+    get("CLMMAXT", "HKO", "CLMMAXT_HKO.csv")  # headquarters maximum up to last month: pipeline.py retrains on the days after data/raw
     for station in STATIONS:
         for kind in KINDS:
             get(kind, station, f"{kind}_{station}.csv")
