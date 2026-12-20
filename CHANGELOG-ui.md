@@ -4,6 +4,7 @@ One entry per commit, newest first: what changed and what improved on the previo
 
 ## 2026-12-20
 
+- **Fix: "I'm on it" button was blank.** In the help alert its white text sat on a white button; it now shows in red.
 - **Calmer, minimal look for the family app.** Before: heavy bold type, shadowed boxes, a black slab button and solid colour icon blocks; now one light typeface (Inter), flat cards with hairline edges, thin heat numerals, tinted icons and a refined "Check on Mum now" pill with a bell. Also removed the stray black dash on an empty Week. Mum's screen unchanged.
 
 ## 2026-12-15
