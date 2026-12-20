@@ -739,7 +739,11 @@ def main():
     print(f"  chance of a very hot day ({live}, margin from validation: bias {margins[live][0]:+.2f}, spread {margins[live][1]:.2f} °C): "
           f"test Brier {brier:.3f}, skill {1 - brier / brier_clim:+.2f} vs always saying {hot.mean():.0%}")
     night = hot_nights(val, test, asof) if lines else None
-    dist = districts(p_val[live], p_test[live], latest, levels[live], df.tmax, asof)
+    # Districts are fitted and scored on the history of the model chosen on validation (best), not tonight's live one:
+    # otherwise a night without GFS (the 03:17 HKT runs, before GFS is published) refits every district on HKO alone
+    # (README 7.16). Tonight's value (latest) is still the live model's; without GFS the district falls back to its
+    # line from the headquarters forecast alone.
+    dist = districts(p_val[best], p_test[best], latest, levels[best], df.tmax, asof)
     rb = res_test[live]  # metrics and replay describe the model that made today's forecast
     out = dict(asof=str(asof.date()), target=str(target.date()), pred=round(latest, 1), obs_to=str(last.date()),
                hko_issued=issued, outlook=days,
