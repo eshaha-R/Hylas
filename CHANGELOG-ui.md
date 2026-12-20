@@ -2,6 +2,10 @@
 
 One entry per commit, newest first: what changed and what improved on the previous version, in one or two sentences. Each commit adds its own entry. Live app: https://eshaha-r.github.io/Hylas/demo/
 
+## 2026-12-20
+
+- **Calmer, minimal look for the family app.** Before: heavy bold type, shadowed boxes, a black slab button and solid colour icon blocks; now one light typeface (Inter), flat cards with hairline edges, thin heat numerals, tinted icons and a refined "Check on Mum now" pill with a bell. Also removed the stray black dash on an empty Week. Mum's screen unchanged.
+
 ## 2026-12-15
 
 - **Forecast file back in the app.** `demo/forecast.js` had been deleted on `ui` by mistake on 13 December, so the live app showed "No forecast"; it is restored from the latest model run (tomorrow, 16 December: 20.7 °C, no alert). No app code changed.
