@@ -2,6 +2,10 @@
 
 One entry per commit, newest first: what changed and what improved on the previous version, in one or two sentences. Each commit adds its own entry. Error figures are test-year mean absolute error (2024 to October 2026) unless stated; details in README Part A, Section 7.
 
+## 2026-12-21
+
+- **Daily experiment log: GFS upper-air temperature, not adopted.** Tried adding GFS's 925 hPa temperature and 500 hPa height (chosen on 2021 to 2023 over 850 / 925 hPa and 500 hPa) to the headquarters line: test error 0.859 → 0.838 °C (district 0.986 → 0.976), but almost all of it in winter; at headquarters misses rose 12 → 20 with no fewer false alarms at the same misses, and district false alerts rose 571 → 589. No model change.
+
 ## 2026-12-20
 
 - **Daily experiment log: HKO's earlier forecast, not adopted.** Tried adding HKO's two-day-ahead forecast for the same day to the headquarters line, so it could use how HKO's forecast was revised: weight 0.02, validation error 0.870 → 0.871 °C, test 0.859 °C unchanged, districts 0.986 °C unchanged, two tiers 391 → 389 missed and 571 → 572 false alerts (noise); the one-level counts only moved along the same trade-off. No model change.

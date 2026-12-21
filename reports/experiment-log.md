@@ -2,6 +2,26 @@
 
 One entry per daily run, newest first: the idea tried, before and after numbers, and whether it was adopted. Test years 2024 to October 2026; everything fitted and every level chosen on 2021 to 2023 only. District counts are summed over the 33 stations (4,743 very hot station-days). "False at 500 missed" slides the one-level alert on the test days until 500 are missed (diagnosis only: it shows whether an idea is really better or only moves along the same trade-off).
 
+## 2026-12-21: GFS upper-air temperature and 500 hPa height at headquarters; not adopted
+
+**Data.** Station files, HKO's forecast archive, today's readings and GFS downloaded fresh; nothing blocked (`scipy`, `eccodes` and `joblib` had to be installed in this environment first). GFS had no run yet for tomorrow, so tonight's live forecast is HKO alone, as expected at this hour; the districts use the full history (fixed 20 December). The two-tier district alert is on `ai`.
+
+**Baseline (`python pipeline.py`, unchanged code).** Same as the 15 December reference: headquarters test error 0.859 °C, 130 very hot days caught, 12 missed, 94 false alarms. Districts: station error 0.986 °C; one level 32.4 °C: 685 missed, 1,536 false alarms; two tiers 32.0 / 33.0 °C: 391 missed entirely, 571 false alerts, 1,885 watch-only days not very hot.
+
+**Idea: GFS's air temperature above the ground.** Every GFS input so far was at the surface (2 m maximum, sunshine, minimum, 10 m wind, and in 7.23 surface fields at each station). Weather forecasters use the temperature at 850 and 925 hPa (about 1.5 km and 750 m up) and the height of the 500 hPa level (high under the subtropical ridge that brings Hong Kong's heatwaves) because GFS forecasts them better than its own surface maximum. Scratch download from the same NOAA archive (00 UTC run, 14:00 HKT tomorrow, at headquarters; 2,179 days, about 4 minutes), added to the HKO + GFS + sunshine line. Which fields: chosen on 2021 to 2023 (each year predicted from the other two); the best there was 925 hPa temperature + 500 hPa height.
+
+| | HQ validation / test error °C | HQ caught / missed / false (level) | HQ false at 12 / 15 / 20 missed | Districts error °C | One level: missed / false alarms | Two tiers: missed / false alerts / watch-only not hot |
+|---|---|---|---|---|---|---|
+| **Live** | **0.870 / 0.859** | **130 / 12 / 94** (31.9) | **94 / 86 / 67** | **0.986** | **685 / 1,536** (32.4) | **391 / 571 / 1,885** |
+| + 850 hPa only (scan) | 0.873 / 0.857 | 127 / 15 / 87 (32.0) | | 0.985 | 587 / 1,754 | 387 / 567 / 1,890 |
+| + 925 hPa + 500 hPa height (best on validation) | 0.861 / 0.838 | 122 / 20 / 76 (32.2) | 99 / 87 / 70 | 0.976 | 559 / 1,811 | 368 / 589 / 1,955 |
+
+Other combinations (scan, validation / test error): 925 hPa 0.866 / 0.849; 500 hPa height 0.868 / 0.853; all three 0.863 / 0.837. Line: 0.60 × HKO + 0.24 × GFS + 0.0023 × sunshine + 0.12 × 925 hPa temperature + 0.0056 × 500 hPa height − 30.7 °C.
+
+The average error does improve: test gain 0.021 °C, 95% interval 0.009 to 0.036 (paired block bootstrap, 30-day blocks), in every year (2024 0.871 → 0.866, 2025 0.884 → 0.849, 2026 0.814 → 0.791 °C). But the gain is almost all in the cool season: May to October 0.844 → 0.838, very hot days 0.787 → 0.783 °C, and very hot days are still forecast 0.6 °C low.
+
+**Not adopted.** It does not help the alerts, which is the main weakness. At the level chosen on validation, headquarters misses rise 12 → 20 (8 more very hot days missed for 18 fewer false alarms), and at the same number missed false alarms are no better (12 missed: 94 → 99). Districts get a slightly better error (0.986 → 0.976 °C) and fewer misses (two tiers 391 → 368), but false alerts rise 571 → 589 (3%, beyond the 1% allowance) and watch-only days 1,885 → 1,955: the same trade-off. The air above Hong Kong helps forecast winter cold surges, not how hot a summer afternoon gets. Worth keeping in mind if the product ever forecasts cold spells (older people are at risk from those too). Scripts and the downloaded fields: `/mnt/project-files/daily-experiments/2026-12-21/` (scratch).
+
 ## 2026-12-20 (fourth entry): HKO's earlier forecast for the same day; not adopted
 
 **Data.** Station files, HKO's forecast archive and today's readings downloaded fresh; GFS had no new run yet (0 new days), so tonight's live forecast is HKO alone, as expected at this hour. The two-tier district alert is on `ai`.
