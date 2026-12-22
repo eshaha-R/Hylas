@@ -2,6 +2,10 @@
 
 One entry per commit, newest first: what changed and what improved on the previous version, in one or two sentences. Each commit adds its own entry. Error figures are test-year mean absolute error (2024 to October 2026) unless stated; details in README Part A, Section 7.
 
+## 2026-12-23
+
+- **Daily experiment log: GFS soil moisture, not adopted.** Tried GFS's forecast soil moisture over Hong Kong (top 10 cm and 10 to 40 cm), on the idea that dry ground makes hot days hotter: at headquarters no gain (validation 0.870 → 0.871 °C or worse); in the districts station error 0.986 → 0.982 °C and two-tier misses 391 → 366, but false alerts 571 → 581 (+1.8%, beyond the 1% allowance), and the weights point the wrong way physically, so not adopted. No model change.
+
 ## 2026-12-21
 
 - **Daily experiment log: GFS upper-air temperature, not adopted.** Tried adding GFS's 925 hPa temperature and 500 hPa height (chosen on 2021 to 2023 over 850 / 925 hPa and 500 hPa) to the headquarters line: test error 0.859 → 0.838 °C (district 0.986 → 0.976), but almost all of it in winter; at headquarters misses rose 12 → 20 with no fewer false alarms at the same misses, and district false alerts rose 571 → 589. No model change.
