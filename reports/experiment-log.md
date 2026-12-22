@@ -2,6 +2,26 @@
 
 One entry per daily run, newest first: the idea tried, before and after numbers, and whether it was adopted. Test years 2024 to October 2026; everything fitted and every level chosen on 2021 to 2023 only. District counts are summed over the 33 stations (4,743 very hot station-days). "False at 500 missed" slides the one-level alert on the test days until 500 are missed (diagnosis only: it shows whether an idea is really better or only moves along the same trade-off).
 
+## 2026-12-23: GFS soil moisture; not adopted
+
+**Data.** Station files, HKO's forecast archive, today's readings and GFS downloaded fresh; nothing blocked (one GFS day, 30 November 2022, was skipped as a damaged file, as before). GFS had no run yet for tomorrow, so tonight's live forecast is HKO alone, as expected at this hour; the districts use the full history. The two-tier district alert is on `ai`.
+
+**Baseline (`python pipeline.py`, unchanged code).** Same as the 15 December reference: headquarters test error 0.859 °C, 130 very hot days caught, 12 missed, 94 false alarms. Districts: station error 0.986 °C; one level 32.4 °C: 685 missed, 1,536 false alarms; two tiers 32.0 / 33.0 °C: 391 missed entirely, 571 false alerts, 1,885 watch-only days not very hot.
+
+**Idea: how wet the ground is.** Dry ground puts more of the sun's heat into the air, so a dry spell could make a hot afternoon hotter than HKO and GFS expect, more so inland. Not tried before: every GFS input so far was air temperature, sunshine, cloud, humidity, wind or mixing height. Scratch download of GFS's soil moisture (00 UTC run, 14:00 HKT tomorrow, top layer 0 to 10 cm `sw1` and 10 to 40 cm `sw2`) at the 6 land points of the 16-point grid over Hong Kong (2,181 days, about 3 minutes), averaged. Tried in the headquarters line (HKO + GFS + sunshine) and, separately, in every district line (each station its own weight). Fitted and chosen on 2021 to 2023, scored once on the test years.
+
+| | HQ validation / test error °C | HQ caught / missed / false (level) | HQ false at 12 / 15 / 20 missed | Districts validation / test error °C | One level: missed / false alarms | False at 391 / 500 / 685 missed | Two tiers: missed / false alerts / watch-only not hot |
+|---|---|---|---|---|---|---|---|
+| **Live** | **0.870 / 0.859** | **130 / 12 / 94** (31.9) | **94 / 86 / 67** | **0.977 / 0.986** | **685 / 1,536** (32.4) | **2,456 / 2,031 / 1,533** | **391 / 571 / 1,885** |
+| HQ + `sw1` | 0.871 / 0.858 | 128 / 14 / 89 (32.0) | 97 / 89 / 70 | | | | |
+| HQ + `sw2` | 0.873 / 0.859 | 128 / 14 / 89 (32.0) | 97 / 89 / 68 | | | | |
+| Districts + `sw1` | | | | 0.975 / 0.983 | 571 / 1,778 (32.3) | 2,383 / 2,011 / 1,556 | 370 / 591 / 1,896 |
+| Districts + `sw2` (best on validation) | | | | 0.975 / 0.982 | 570 / 1,770 (32.3) | 2,373 / 2,007 / 1,538 | 366 / 581 / 1,892 |
+
+Other headquarters variants (nearest land point, southern row only, both layers, sunshine × soil): validation 0.871 to 0.873 °C, all worse than live. Districts + `sw2`, test error by year: 2024 1.007 → 1.001, 2025 0.978 → 0.976, 2026 0.969 → 0.966 °C; very hot station-days forecast −0.68 → −0.65 °C low.
+
+**Not adopted.** At headquarters it adds nothing (validation worse for every variant; correlation with the line's error 0.03). In the districts the error improves a little (0.986 → 0.982 °C) and two-tier misses fall 391 → 366, but false alerts rise 571 → 581 (1.8%, beyond the 1% allowance), so the adoption rule is not met. At equal operating points it is slightly better (false alerts at the same very hot days alerted 571 → 567; watch-only non-hot days at 391 missed 1,885 → 1,792; one level, false at 500 missed 2,031 → 2,007), but the gain is small and its sign is odd: every inland station gets a *positive* weight (wetter ground, hotter than headquarters), the opposite of the physical idea, so it most likely stands in for the rainy season's timing rather than for dry ground, and may not hold up. Scripts: `/mnt/project-files/daily-experiments/2026-12-23/` (scratch).
+
 ## 2026-12-21: GFS upper-air temperature and 500 hPa height at headquarters; not adopted
 
 **Data.** Station files, HKO's forecast archive, today's readings and GFS downloaded fresh; nothing blocked (`scipy`, `eccodes` and `joblib` had to be installed in this environment first). GFS had no run yet for tomorrow, so tonight's live forecast is HKO alone, as expected at this hour; the districts use the full history (fixed 20 December). The two-tier district alert is on `ai`.
