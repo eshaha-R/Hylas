@@ -2,6 +2,10 @@
 
 One entry per commit, newest first: what changed and what improved on the previous version, in one or two sentences. Each commit adds its own entry. Error figures are test-year mean absolute error (2024 to October 2026) unless stated; details in README Part A, Section 7.
 
+## 2026-12-24
+
+- **Daily experiment log, 2026-12-24 (warm-season district lines, not adopted).** Tried giving each district station a separate line for May to October and for the rest of the year: two-tier misses 391 → 346 and false alerts 571 → 499 (error 0.986 → 0.983 °C), but watch-only days rose 1,885 → 2,121 and at equal operating points it is the same trade-off (false alerts at the same very hot days alerted 571 → 567), with validation error worse (0.977 → 0.983 °C). No model change.
+
 ## 2026-12-23
 
 - **Daily experiment log: GFS soil moisture, not adopted.** Tried GFS's forecast soil moisture over Hong Kong (top 10 cm and 10 to 40 cm), on the idea that dry ground makes hot days hotter: at headquarters no gain (validation 0.870 → 0.871 °C or worse); in the districts station error 0.986 → 0.982 °C and two-tier misses 391 → 366, but false alerts 571 → 581 (+1.8%, beyond the 1% allowance), and the weights point the wrong way physically, so not adopted. No model change.
