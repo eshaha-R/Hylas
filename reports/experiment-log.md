@@ -2,6 +2,27 @@
 
 One entry per daily run, newest first: the idea tried, before and after numbers, and whether it was adopted. Test years 2024 to October 2026; everything fitted and every level chosen on 2021 to 2023 only. District counts are summed over the 33 stations (4,743 very hot station-days). "False at 500 missed" slides the one-level alert on the test days until 500 are missed (diagnosis only: it shows whether an idea is really better or only moves along the same trade-off).
 
+## 2026-12-24: separate warm-season district lines; not adopted
+
+**Data.** Station files, HKO's forecast archive, today's readings and GFS downloaded fresh; nothing blocked (the HKO archive was seeded from the project's cached copy so only new days were fetched; one GFS day, 30 November 2022, skipped as a damaged file, as before). GFS had no run yet for tomorrow, so tonight's live forecast is HKO alone, as expected at this hour; the districts use the full history. The two-tier district alert is on `ai`.
+
+**Baseline (`python pipeline.py`, unchanged code).** Same as the 15 December reference: headquarters test error 0.859 °C, 130 very hot days caught, 12 missed, 94 false alarms. Districts: station error 0.986 °C; one level 32.4 °C: 685 missed, 1,536 false alarms; two tiers 32.0 / 33.0 °C: 391 missed entirely, 571 false alerts, 1,885 watch-only days not very hot.
+
+**Idea: one district line for the hot season, another for the rest of the year.** Each station's line is fitted on every day of the year, so its weights (how much sunshine, wind or today's difference move the station away from headquarters) are a compromise between winter and summer, while very hot days only come in summer. Very hot station-days are still forecast about 0.7 °C low. Each station now gets two lines with the same inputs, one fitted on days whose target falls in the warm months and one on the others. Not tried before: the season so far was only a sine / cosine input (7.20), a weighted fit on hot days (15 December) and a curve above 30 °C, never separate lines. Which months: compared on 2021 to 2023 (each year predicted from lines fitted on the other two), levels by the existing rules on validation, scored once on test.
+
+| | Validation error °C | Validation two tiers: missed / false alerts / watch-only not hot | Test error °C | Two tiers (levels): missed / false alerts / watch-only not hot | At 32.0 / 33.0: missed / false alerts | False alerts at 3,252 very hot alerted | Watch-only not hot at 391 / 346 missed | One level: missed / false alarms | False at 391 / 500 / 685 missed |
+|---|---|---|---|---|---|---|---|---|---|
+| **Live (one line all year)** | **0.977** | **282 / 903 / 2,071** | **0.986** | **391 / 571 / 1,885** (32.0 / 33.0) | **391 / 571** | **571** | **1,885 / 2,074** | **685 / 1,536** (32.4) | **2,456 / 2,031 / 1,533** |
+| May to October (best on validation alerts) | 0.983 | 264 / 837 / 2,323 | 0.983 | 346 / 499 / 2,121 (31.9 / 33.0) | 404 / 499 | 567 | 1,892 / 2,117 | 632 / 1,645 (32.3) | 2,391 / 2,007 / 1,546 |
+| May to September | 0.981 | 274 / 846 / 2,359 | 0.982 | 319 / 532 / 2,163 | 391 / 532 | 540 | 1,878 / 2,075 | 596 / 1,703 | 2,410 / 1,954 / 1,506 |
+| April to October | 0.992 | 272 / 866 / 2,304 | 0.977 | 341 / 513 / 2,100 | 400 / 513 | 551 | 1,881 / 2,091 | 613 / 1,654 | 2,394 / 1,996 / 1,526 |
+| April to November | 1.011 | 265 / 879 / 2,313 | 0.975 | 338 / 521 / 2,119 | 398 / 521 | | | 600 / 1,685 | 2,426 / 2,003 / 1,519 |
+| June to September | 0.985 | 277 / 866 / 2,359 | 0.986 | 318 / 532 / 2,192 | 382 / 532 | | | 595 / 1,734 | 2,443 / 1,955 / 1,508 |
+
+Very hot station-days forecast −0.68 °C low (live) → −0.74 °C (May to October).
+
+**Not adopted.** On the headline numbers it looks good (May to October: two-tier misses 391 → 346 and false alerts 571 → 499, station error 0.986 → 0.983 °C), but watch-only days not very hot rise 1,885 → 2,121 (+12.5%) because the watch level moved down 0.1 °C, and the fair comparisons show the same trade-off curve: at the same levels misses rise 391 → 404; at the same number of very hot days alerted false alerts are 571 → 567 (under 1%); at the same misses watch-only days are 1,885 → 1,892. The fewer false alerts come from alerting fewer very hot days (3,252 → 3,163), not from a sharper forecast. Every window is also worse on validation error (0.977 → 0.981 to 1.011 °C): splitting the year halves the days behind each line (about 550 warm-season days over the three years, about 370 in each validation fold), and the summer weights it gains are lost to noise. The bias on very hot days, the main weakness, gets slightly worse, not better. Scripts: `/mnt/project-files/daily-experiments/2026-12-24/` (scratch).
+
 ## 2026-12-23: GFS soil moisture; not adopted
 
 **Data.** Station files, HKO's forecast archive, today's readings and GFS downloaded fresh; nothing blocked (one GFS day, 30 November 2022, was skipped as a damaged file, as before). GFS had no run yet for tomorrow, so tonight's live forecast is HKO alone, as expected at this hour; the districts use the full history. The two-tier district alert is on `ai`.
