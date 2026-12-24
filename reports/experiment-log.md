@@ -2,6 +2,27 @@
 
 One entry per daily run, newest first: the idea tried, before and after numbers, and whether it was adopted. Test years 2024 to October 2026; everything fitted and every level chosen on 2021 to 2023 only. District counts are summed over the 33 stations (4,743 very hot station-days). "False at 500 missed" slides the one-level alert on the test days until 500 are missed (diagnosis only: it shows whether an idea is really better or only moves along the same trade-off).
 
+## 2026-12-25: district lines fitted to absolute error (Huber / median) instead of squared error; not adopted
+
+**Data.** Station files, HKO's forecast archive, today's readings and GFS downloaded fresh; nothing blocked (`scikit-learn`, `eccodes`, `scipy` and `joblib` installed in this environment first; the HKO archive and GFS seeded from the project's cached copy, so only new days were fetched; one GFS day, 30 November 2022, skipped as a damaged file, as before). GFS had no run yet for tomorrow, so tonight's live forecast is HKO alone, as expected at this hour; the districts use the full history. The two-tier district alert is on `ai`.
+
+**Baseline (`python pipeline.py`, unchanged code).** Same as the 15 December reference: headquarters test error 0.859 °C, 130 very hot days caught, 12 missed, 94 false alarms. Districts: station error 0.986 °C; one level 32.4 °C: 685 missed, 1,536 false alarms; two tiers 32.0 / 33.0 °C: 391 missed entirely, 571 false alerts, 1,885 watch-only days not very hot.
+
+**Idea: fit each district line to absolute error, not squared error.** The lines are least-squares fits, but the score is the average absolute error, and next-day errors have a long cool tail (a shower or an early sea breeze can take 3 to 5 °C off a station's maximum). Least squares lets those days pull every line down, which may be part of why very hot station-days are forecast about 0.7 °C low. A Huber fit (squared error for small errors, absolute beyond `epsilon` standard deviations) or a median line gives those days less weight. Same inputs and same fallback lines; only the loss changes. Not tried before: 7.23 tried weighted fits on hot days and 60% / 75% quantile lines (aimed at raising the forecast), never a robust fit or the median. `epsilon` (1.1, 1.35, 1.7, 2.5) and median chosen on 2021 to 2023 (each year predicted from lines fitted on the other two), levels by the existing rules on validation, scored once on test.
+
+| | Validation error °C | Validation two tiers: missed / false alerts / watch-only not hot | Test error °C | Two tiers (levels): missed / false alerts / watch-only not hot | At 32.0 / 33.0: missed / false alerts / watch-only | False alerts at 3,252 very hot alerted | Watch-only not hot at 391 missed | One level: missed / false alarms | False at 391 / 500 / 685 missed |
+|---|---|---|---|---|---|---|---|---|---|
+| **Live (least squares)** | **0.9771** | **282 / 903 / 2,071** | **0.986** | **391 / 571 / 1,885** (32.0 / 33.0) | **391 / 571 / 1,885** | **571** | **1,885** | **685 / 1,536** (32.4) | **2,456 / 2,031 / 1,533** |
+| Huber 1.7 (best on validation) | 0.9753 | 273 / 790 / 2,253 | 0.984 | 390 / 488 / 1,984 (32.0 / 33.1) | 390 / 594 / 1,878 | 569 | 1,865 | 572 / 1,783 (32.3) | 2,459 / 2,033 / 1,516 |
+| Huber 1.35 | 0.9754 | 274 / 804 / 2,252 | 0.983 | 383 / 500 / 1,993 (32.0 / 33.1) | 383 / 605 / 1,888 | 575 | 1,841 | 574 / 1,799 (32.3) | 2,446 / 2,031 / 1,538 |
+| Huber 1.1 | 0.9757 | 274 / 819 / 2,239 | 0.983 | 377 / 510 / 1,993 (32.0 / 33.1) | 377 / 617 / 1,886 | 566 | 1,820 | 660 / 1,615 (32.4) | 2,437 / 2,031 / 1,539 |
+| Huber 2.5 | 0.9762 | 279 / 907 / 2,086 | 0.985 | 394 / 577 / 1,876 (32.0 / 33.0) | 394 / 577 / 1,876 | 572 | 1,879 | 580 / 1,763 (32.3) | 2,456 / 2,027 / 1,538 |
+| Median line | 0.9772 | 278 / 826 / 2,204 | 0.983 | 379 / 504 / 2,005 (32.0 / 33.1) | 379 / 615 / 1,894 | 570 | 1,799 | 663 / 1,607 (32.4) | 2,414 / 2,019 / 1,544 |
+
+Very hot station-days forecast −0.68 °C low (live) → −0.65 °C (Huber 1.7); all days −0.12 → −0.11 °C.
+
+**Not adopted.** The robust fits lift the forecast only a little (hot-day bias −0.68 → −0.63 to −0.67 °C) and the average error barely moves (validation 0.9771 → 0.9753, test 0.986 → 0.984 °C for the variant chosen on validation, within the 0.005 °C allowance). At the levels the rules choose, false alerts fall 571 → 488, but only because the alert level moves up 0.1 °C to 33.1: watch-only days not very hot rise 1,885 → 1,984 (+5%) and the one level drops to 32.3 (false alarms 1,536 → 1,783). The fair comparisons show the same trade-off curve: at the same levels false alerts rise 571 → 594; at the same very hot days alerted they are 571 → 569; at the same misses, one level, 2,031 → 2,033. The cool tail is not what keeps hot days low: they are low because the forecast cannot tell a 34 °C day from a 32 °C one, and no loss function fixes that. Scripts: `/mnt/project-files/daily-experiments/2026-12-25/` (scratch).
+
 ## 2026-12-24: separate warm-season district lines; not adopted
 
 **Data.** Station files, HKO's forecast archive, today's readings and GFS downloaded fresh; nothing blocked (the HKO archive was seeded from the project's cached copy so only new days were fetched; one GFS day, 30 November 2022, skipped as a damaged file, as before). GFS had no run yet for tomorrow, so tonight's live forecast is HKO alone, as expected at this hour; the districts use the full history. The two-tier district alert is on `ai`.
