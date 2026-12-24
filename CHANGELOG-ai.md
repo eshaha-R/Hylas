@@ -2,6 +2,10 @@
 
 One entry per commit, newest first: what changed and what improved on the previous version, in one or two sentences. Each commit adds its own entry. Error figures are test-year mean absolute error (2024 to October 2026) unless stated; details in README Part A, Section 7.
 
+## 2026-12-25
+
+- **Daily experiment log, 2026-12-25 (robust district lines, not adopted).** Tried fitting each district line to absolute error (Huber, chosen on validation, or the median) instead of squared error, so showery days pull the lines down less: station error 0.986 → 0.984 °C and two-tier false alerts 571 → 488 at the levels chosen, but only because the alert level moved up to 33.1 °C; watch-only days rose 1,885 → 1,984 and at the same levels false alerts rose 571 → 594, so it is the same trade-off. No model change.
+
 ## 2026-12-24
 
 - **Daily experiment log, 2026-12-24 (warm-season district lines, not adopted).** Tried giving each district station a separate line for May to October and for the rest of the year: two-tier misses 391 → 346 and false alerts 571 → 499 (error 0.986 → 0.983 °C), but watch-only days rose 1,885 → 2,121 and at equal operating points it is the same trade-off (false alerts at the same very hot days alerted 571 → 567), with validation error worse (0.977 → 0.983 °C). No model change.
