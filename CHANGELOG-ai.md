@@ -4,6 +4,7 @@ One entry per commit, newest first: what changed and what improved on the previo
 
 ## 2026-12-26
 
+- **Daily experiment log, 2026-12-26 (today's district difference × chance of rain, adopted).** Tried scaling today's station-minus-headquarters difference by tomorrow's chance of rain, sunshine or wind; the rain version, chosen on validation, was adopted (station error 0.986 → 0.984 °C, two-tier missed 391 → 386, false alerts 571 → 563, false alerts at the same very hot days alerted 571 → 552). No further model change.
 - **District lines: today's difference × tomorrow's chance of rain (DIST_TODAY_RAIN).** Each district line also takes today's station-minus-headquarters difference times HKO's chance of rain for tomorrow, so a showery tomorrow leans less on today's local difference. Station error 0.986 → 0.984 °C; two tiers (32.0 / 33.0, unchanged): missed 391 → 386, false alerts 571 → 563, watch-only days not very hot 1,885 → 1,873.
 
 ## 2026-12-25
