@@ -565,7 +565,7 @@ Other GFS fields tested the same way and not adopted: cloud cover (validation 0.
 
 ### 7.16 District forecasts (December 2026)
 
-An older person in Sheung Shui and one in Stanley do not get the same day. HKO headquarters is one urban station; on the test years the 33 district stations below had between 0 (The Peak) and 305 (Sheung Shui) very hot days each, against 142 at headquarters. `districts` gives each station its own straight line from the live headquarters forecast to that station's maximum (`a × forecast + b`, fitted on 2021 to 2023), and one alert level for all districts, chosen by the same miss-cost rule on all stations' validation days together (32.4 °C at the station now). Since 14 December 2026 the line also takes sunshine, time of year, chance of rain, wind and today's reading at the station (7.20); the numbers in this section are for the headquarters forecast alone. One level is used because a station alone has too few very hot days to set its own reliably: per-station levels were tried and missed more (797 against 766 on test, with a few coastal stations far worse).
+An older person in Sheung Shui and one in Stanley do not get the same day. HKO headquarters is one urban station; on the test years the 33 district stations below had between 0 (The Peak) and 305 (Sheung Shui) very hot days each, against 142 at headquarters. `districts` gives each station its own straight line from the live headquarters forecast to that station's maximum (`a × forecast + b`, fitted on 2021 to 2023), and one alert level for all districts, chosen by the same miss-cost rule on all stations' validation days together (32.3 °C at the station now, 7.25). Since 14 December 2026 the line also takes sunshine, time of year, chance of rain, wind and today's reading at the station (7.20); the numbers in this section are for the headquarters forecast alone. One level is used because a station alone has too few very hot days to set its own reliably: per-station levels were tried and missed more (797 against 766 on test, with a few coastal stations far worse).
 
 **History used (fixed 20 December 2026).** The district lines are fitted and scored on the history of the headquarters model chosen on validation (HKO + GFS + sunshine), whatever model makes tonight's forecast. Before, they used the history of tonight's live model, so on a night when GFS had not yet published tomorrow's run (the daily 03:17 HKT runs) every district was refitted on HKO alone: station error 1.013 instead of 0.986 °C, and the levels in `forecast.js` moved (watch 31.9 / alert 33.1 instead of 32.0 / 33.0). Now both cases give the numbers in 7.22 and 7.23 (checked by rerunning with tomorrow's GFS removed). On such a night each district uses its line from the headquarters forecast alone, fed with the fallback forecast.
 
@@ -761,6 +761,19 @@ Test scores and everything chosen on validation are unchanged; switching `RETRAI
 
 2024 is the same in every row (same training years); 2025 is the same error, 2026 is 2% better, so the gain grows as data is added. Choosing the levels on more years lowers them (watch 32.0 → 31.9, one level 32.4 → 32.3): 55 fewer very hot station-days missed entirely with the same false alerts, at the cost of 196 more watch-only days that were not very hot (about 2 per station per summer). At headquarters refitting changes nothing that matters (0.859 → 0.860 °C, 130 caught, 12 missed, 94 → 93 false alarms): the HKO + GFS + sunshine line is stable.
 
+### 7.25 District forecasts: today's difference × tomorrow's chance of rain (December 2026)
+
+**Adopted (`DIST_TODAY_RAIN`, daily run of 26 December 2026).** Each district line also takes `d0r`, today's station-minus-headquarters difference (`d0`) times HKO's chance of rain for tomorrow (`psr`, Low 0 to High 4). Today's difference is mostly sunshine and wind on the day; if tomorrow is showery it washes out, so the line should lean on it less. This lets each station weigh `d0` by tomorrow's rain chance instead of with one fixed weight. Days without today's reading drop `d0r` with `d0` (same fallback lines as before). Off gives back 7.24 exactly.
+
+Chosen on 2021 to 2023 against `d0` × GFS sunshine, × wind speed, × sunshine and rain, and × all three (scratch script); `d0` × rain had the best validation error (0.9771 → 0.9749 °C). Test 2024 to October 2026, levels by the existing rules on validation:
+
+| Districts | Station error °C | Two tiers 32.0 / 33.0: missed / false alerts / watch-only not hot | False alerts at 3,252 very hot alerted | Watch-only not hot at 391 missed | One level: missed / false alarms | False at 500 / 685 missed |
+|---|---|---|---|---|---|---|
+| Before (7.24) | 0.986 | 391 / 571 / 1,885 | 571 | 1,885 | 685 / 1,536 (32.4) | 2,031 / 1,533 |
+| **With `d0r` (now)** | **0.984** | **386 / 563 / 1,873** | 552 | 1,842 | 582 / 1,746 (32.3) | 2,046 / 1,538 |
+
+The two-tier counts that the app will use all improve a little (23 of 33 stations have a lower error) with the same levels, and at the same operating points they improve too (−3% false alerts at the same very hot days alerted). It is a small gain: most of the remaining error is still the hot-day bias (very hot station-days forecast −0.67 °C low). The one-level alert (`al`) moves along its own trade-off (level 32.4 → 32.3: 103 fewer missed, 210 more false alarms; at the same number missed the false alarms are within 1%). Tomorrow's levels, refitted on all years (7.24): one 32.4, watch 31.9, alert 32.9 °C.
+
 ## 8. Alert logic
 
 **Thresholds in use now (pipeline run of 13 December 2026).** The alert for tomorrow is on when the predicted maximum is at or above the live model's alert level (`alert = pred >= alert_at` in `forecast.js`):
@@ -776,7 +789,7 @@ Test scores and everything chosen on validation are unchanged; switching `RETRAI
 - The alert level sits below 33 °C on purpose: forecasts of hot days run low, and a miss counts as 3 false alarms (`MISS_COST`).
 - The levels are recomputed on every pipeline run from the 2021 to 2023 validation years, so they can move by 0.1 °C or so when the data changes. `alert_at` in `forecast.js` is always the one in force.
 - The 9-day outlook has its own level per day ahead (31.1 to 31.3 °C, and 30.4 °C for 7 and 8 days ahead; 7.12). Days 4 to 9 are a heads-up, not an alarm.
-- District alerts (7.16, 7.20, 7.22): one level for all districts, **32.4 °C** predicted at the district station (very hot there = 33 °C or more at that station).
+- District alerts (7.16, 7.20, 7.22, 7.25): one level for all districts, **32.3 °C** predicted at the district station (very hot there = 33 °C or more at that station).
 - Hot-night alert (7.17): tonight's predicted minimum **27.6 °C or more** (hot night = minimum of 28 °C or more at HKO headquarters).
 - The family app (Part B) shows "bad" (alert) at `pred >= alert_at` and "watch" from 2 °C below it (29.9 °C now). The watch band is a display choice, not tested like the alert.
 
@@ -878,7 +891,7 @@ window.FORECAST = {
                 p: 21.3, alert_at: 32.4, al: 0, c: 0.0,     // tomorrow's maximum there, alert level (same for all), alert (1/0), chance of 33 °C there
                 watch_at: 32.0, alert2_at: 33.0, tier: "none",  // two tiers (7.23): watch and alert levels (same for all); tomorrow "alert", "watch" or "none"
                 t_alert_hits: 245, t_false_alerts: 30, t_watch_hot: 50, t_watch_not_hot: 70, t_missed: 10,  // two-tier test counts (example values)
-                inputs: "hq,sun,s1,c1,psr,u,v,spd,gd,d0",    // inputs of the line used for tomorrow (7.20, 7.22); fewer when one is missing today
+                inputs: "hq,sun,s1,c1,psr,u,v,spd,gd,d0,d0r",    // inputs of the line used for tomorrow (7.20, 7.22, 7.25); fewer when one is missing today
                 a: 0.998, b: 0.812,                          // that line's weight on pred and its constant (it has one weight per input)
                 mae: 1.294, hits: 279, misses: 26, false_alarms: 65, hot_days: 305,              // test scores with the district line
                 hq_mae: 2.239, hq_hits: 213, hq_misses: 92, hq_false_alarms: 11,                 // the same using pred and alert_at as they are

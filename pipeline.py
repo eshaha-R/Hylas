@@ -63,6 +63,7 @@ DIST_RAIN = True                       # HKO's chance of rain (PSR) for tomorrow
 DIST_WIND = True                       # GFS's 10 m wind at 14:00 HKT tomorrow (gfs_u, gfs_v and the speed)
 DIST_TODAY = True                      # today's maximum at the station minus at headquarters (live: HKO_TODAY_MAXMIN.csv)
 DIST_GRID = True                       # GFS's maximum at the station minus at headquarters, from GFS_GRID (README 7.22)
+DIST_TODAY_RAIN = True                 # today's difference x tomorrow's chance of rain (d0r; needs DIST_TODAY, DIST_RAIN; README 7.25)
 # Two tiers per district (README 7.23): a "watch" (heads-up) and an "alert" (act now), both levels chosen on the
 # validation years: the watch is the highest level that misses at most DIST_WATCH_MISS of very hot station-days, the
 # alert the lowest level at which at most DIST_ALERT_FALSE of alerts are false. tier in forecast.js; al keeps one level.
@@ -591,9 +592,12 @@ def districts(pv, pt, latest, level, hq_obs, asof, pe=None):
             X["d0"] = st.reindex(idx).values - hq_obs.reindex(idx).values
             if "HKO" in reads and code in reads:
                 X.loc[asof, "d0"] = reads[code] - reads["HKO"]
+            if DIST_TODAY_RAIN and "psr" in X:
+                X["d0r"] = X.d0 * X.psr  # a showery day tomorrow washes out today's local difference
         y = pd.Series(st.reindex(idx + day).values, index=idx)
         isv, ist, ise = idx.isin(pv.index), idx.isin(pt.index), idx.isin(pe.index)
-        sets = [list(X.columns), [c for c in X.columns if c != "d0"], [c for c in X.columns if c not in ("d0", "gd")], ["hq"]]
+        sets = [list(X.columns), [c for c in X.columns if c not in ("d0", "d0r")],
+                [c for c in X.columns if c not in ("d0", "d0r", "gd")], ["hq"]]
         # full; without today's reading; also without the GFS grid; the headquarters forecast alone
         sets = [c for i, c in enumerate(sets) if c not in sets[:i]]
         lines, lines_all = [], []
