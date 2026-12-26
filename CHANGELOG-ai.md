@@ -2,6 +2,10 @@
 
 One entry per commit, newest first: what changed and what improved on the previous version, in one or two sentences. Each commit adds its own entry. Error figures are test-year mean absolute error (2024 to October 2026) unless stated; details in README Part A, Section 7.
 
+## 2026-12-27
+
+- **Daily experiment log, 2026-12-27 (HKO's forecast trend, not adopted).** Tried HKO's day-after-tomorrow minus tomorrow maximum from the same bulletin as an input to the headquarters and district lines: worse on validation everywhere (headquarters 0.8699 → 0.8704 °C, districts 0.9749 → 0.9756 °C or more), weight about zero at headquarters, test counts within noise; model unchanged.
+
 ## 2026-12-26
 
 - **Daily experiment log, 2026-12-26 (today's district difference × chance of rain, adopted).** Tried scaling today's station-minus-headquarters difference by tomorrow's chance of rain, sunshine or wind; the rain version, chosen on validation, was adopted (station error 0.986 → 0.984 °C, two-tier missed 391 → 386, false alerts 571 → 563, false alerts at the same very hot days alerted 571 → 552). No further model change.

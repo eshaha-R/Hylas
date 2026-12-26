@@ -2,6 +2,25 @@
 
 One entry per daily run, newest first: the idea tried, before and after numbers, and whether it was adopted. Test years 2024 to October 2026; everything fitted and every level chosen on 2021 to 2023 only. District counts are summed over the 33 stations (4,743 very hot station-days). "False at 500 missed" slides the one-level alert on the test days until 500 are missed (diagnosis only: it shows whether an idea is really better or only moves along the same trade-off).
 
+## 2026-12-27: HKO's forecast trend (day after tomorrow minus tomorrow); not adopted
+
+**Data.** Station files, HKO's forecast archive, today's readings and GFS downloaded fresh; nothing blocked (`scikit-learn`, `scipy`, `eccodes` and `joblib` installed in this environment first; the HKO archive and GFS seeded from the project's cached copy, so only new days were fetched; one GFS day, 30 November 2022, skipped as a damaged file, as before). GFS had no run yet for tomorrow, so tonight's live forecast is HKO alone, as expected at this hour; the districts use the full history. The two-tier district alert is on `ai`.
+
+**Baseline (`python pipeline.py`, unchanged code).** Same as after yesterday's change: headquarters test error 0.859 °C, 130 very hot days caught, 12 missed, 94 false alarms. Districts: station error 0.984 °C; one level 32.3 °C: 582 missed, 1,746 false alarms; two tiers 32.0 / 33.0 °C: 386 missed entirely, 563 false alerts, 1,873 watch-only days not very hot.
+
+**Idea: is HKO's forecast warming or cooling after tomorrow?** Forecasts of very hot days run low (headquarters −0.62 °C, stations −0.67 °C), and a forecaster may hold tomorrow back in a warming spell. The same bulletin gives the maximum for the day after tomorrow, so `tr` = HKO's day-2 maximum minus its day-1 maximum (and `tr3`, day 3 minus day 1) says which way the forecast is heading. Tried in the headquarters line (HKO + GFS + sunshine + `tr`, + `tr3`, + `tr` and HKO's forecast minimum), in every district line, and both. Not tried before: 2026-12-20 used HKO's *earlier* forecast for the same day (how it was revised), never the later days of the same bulletin. Available on 100% of validation and 99.3% of test days. Fitted on 2021 to 2023 (each year predicted from lines fitted on the other two), levels by the existing rules on validation, scored once on test.
+
+| | HQ validation / test error °C | HQ level: caught / missed / false | HQ false at 12 / 15 / 20 missed | Districts validation / test error °C | Two tiers (32.0 / 33.0): missed / false alerts / watch-only not hot | False alerts at 3,252 very hot alerted | Watch-only not hot at 391 missed | One level: missed / false alarms | False at 391 / 500 / 685 missed |
+|---|---|---|---|---|---|---|---|---|---|
+| **Live** | **0.8699 / 0.8593** | **31.9: 130 / 12 / 94** | **94 / 86 / 67** | **0.9749 / 0.984** | **386 / 563 / 1,873** | **552** | **1,842** | **582 / 1,746** (32.3) | **2,405 / 2,046 / 1,538** |
+| HQ + `tr` | 0.8704 / 0.8595 | 31.9: 129 / 13 / 94 | 94 / 86 / 68 | 0.9756 / 0.985 | 380 / 564 / 1,873 | 547 | 1,842 | 681 / 1,536 (32.4) | 2,406 / 2,043 / 1,519 |
+| HQ + `tr3` | 0.8705 / 0.8594 | 31.9: 130 / 12 / 94 | 94 / 87 / 68 | | | | | | |
+| HQ + `tr` + forecast minimum | 0.8719 / 0.8596 | 32.3: 119 / 23 / 62 | 94 / 86 / 67 | | | | | | |
+| Districts + `tr` | | | | 0.9761 / 0.984 | 377 / 567 / 1,886 | 555 | 1,827 | 591 / 1,760 (32.3) | 2,394 / 2,042 / 1,538 |
+| Both | 0.8704 / 0.8595 | | | 0.9767 / 0.983 | 376 / 567 / 1,891 | 554 | 1,825 | 589 / 1,758 (32.3) | 2,392 / 2,041 / 1,541 |
+
+**Not adopted.** Every variant is worse on validation, where the choice is made (headquarters 0.8699 → 0.8704 °C or more, districts 0.9749 → 0.9756 to 0.9767 °C). The headquarters line gives `tr` a weight of −0.005 (nothing), and the hot-day bias does not move (−0.62 / −0.67 °C). In the districts the test counts only shuffle within noise: two-tier misses 386 → 377 but false alerts 563 → 567 and watch-only days 1,873 → 1,886; at the same operating points the changes are under 1%. Tomorrow's maximum from HKO, GFS and sunshine already carries what the day-2 trend says. Scripts: `/mnt/project-files/daily-experiments/2026-12-27/` (scratch).
+
 ## 2026-12-26: today's district difference × tomorrow's chance of rain; adopted
 
 **Data.** Station files, HKO's forecast archive, today's readings and GFS downloaded fresh; nothing blocked (`scikit-learn`, `scipy`, `eccodes` and `joblib` installed in this environment first; the HKO archive and GFS seeded from the project's cached copy, so only new days were fetched; one GFS day, 30 November 2022, skipped as a damaged file, as before). GFS had no run yet for tomorrow, so tonight's live forecast is HKO alone, as expected at this hour; the districts use the full history. The two-tier district alert is on `ai`.
