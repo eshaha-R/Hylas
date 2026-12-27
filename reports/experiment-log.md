@@ -2,6 +2,26 @@
 
 One entry per daily run, newest first: the idea tried, before and after numbers, and whether it was adopted. Test years 2024 to October 2026; everything fitted and every level chosen on 2021 to 2023 only. District counts are summed over the 33 stations (4,743 very hot station-days). "False at 500 missed" slides the one-level alert on the test days until 500 are missed (diagnosis only: it shows whether an idea is really better or only moves along the same trade-off).
 
+## 2026-12-28: sunshine × wind in the district lines (sea breeze); not adopted
+
+**Data.** Station files, HKO's forecast archive, today's readings and GFS downloaded fresh; nothing blocked (`scikit-learn`, `scipy`, `eccodes` and `joblib` installed in this environment first; the HKO archive and GFS seeded from the project's cached copy, so only new days were fetched; one GFS day, 30 November 2022, skipped as a damaged file, as before). GFS had no run yet for tomorrow, so tonight's live forecast is HKO alone, as expected at this hour; the districts use the full history. The two-tier district alert is on `ai`.
+
+**Baseline (`python pipeline.py`, unchanged code).** Same as yesterday: headquarters test error 0.859 °C, 130 very hot days caught, 12 missed, 94 false alarms. Districts: station error 0.984 °C; one level 32.3 °C: 582 missed, 1,746 false alarms; two tiers 32.0 / 33.0 °C: 386 missed entirely, 563 false alerts, 1,873 watch-only days not very hot.
+
+**Idea: the sea breeze.** Half of a missed very hot station-day is the station-minus-headquarters difference. On a sunny day with a weak synoptic wind a sea breeze cools the coast while inland stations heat up; with a strong wind the air is mixed and the stations stay close. Each district line takes sunshine and the GFS wind (u, v, speed) only additively, so it cannot say "sunny *and* calm". Added interactions: sunshine × speed, sunshine × u and × v (sunshine with an onshore or offshore wind), sunshine × calm (max(0, 5 − speed)), speed², and u·|u|, v·|v|, u·v. Not tried before: 7.20 added wind and sunshine separately, 7.23 tried GFS-difference × sunshine and 2026-12-26 `d0` × sunshine / × wind, never sunshine × wind. Fitted on 2021 to 2023 (each year predicted from lines fitted on the other two), variant chosen on validation, levels by the existing rules on validation, scored once on test.
+
+| | Validation error °C | Validation two tiers: missed / false alerts / watch-only not hot | Test error °C | Two tiers 32.0 / 33.0: missed / false alerts / watch-only not hot | False alerts at 3,252 very hot alerted | Watch-only not hot at 391 missed | One level: missed / false alarms | False at 391 / 500 / 685 missed |
+|---|---|---|---|---|---|---|---|---|
+| **Live** | **0.9749** | **284 / 888 / 2,084** | **0.984** | **386 / 563 / 1,873** | **552** | **1,842** | **582 / 1,746** (32.3) | **2,405 / 2,046 / 1,538** |
+| Sunshine × calm (best on validation, tied) | 0.9746 | 288 / 878 / 2,090 | 0.984 | 387 / 558 / 1,883 | 540 | 1,866 | 683 / 1,536 (32.4) | 2,424 / 2,011 / 1,534 |
+| Sunshine × u, × v (tied) | 0.9746 | 288 / 892 / 2,098 | 0.983 | 376 / 572 / 1,874 | 560 | 1,811 | 677 / 1,544 (32.4) | 2,383 / 2,028 / 1,519 |
+| Speed² | 0.9749 | 288 / 886 / 2,082 | 0.984 | 388 / 557 / 1,886 | 546 | 1,866 | 681 / 1,537 (32.4) | 2,423 / 2,046 / 1,533 |
+| u·\|u\|, v·\|v\|, u·v | 0.9753 | 283 / 882 / 2,083 | 0.985 | 381 / 567 / 1,860 | 550 | 1,838 | 669 / 1,530 (32.4) | 2,405 / 2,010 / 1,502 |
+| Sunshine × speed | 0.9777 | 291 / 885 / 2,053 | 0.985 | 393 / 562 / 1,869 | 550 | 1,883 | 584 / 1,740 (32.3) | 2,445 / 2,052 / 1,504 |
+| Sunshine × u, × v, × speed | 0.9777 | 287 / 877 / 2,077 | 0.983 | 389 / 569 / 1,858 | 560 | 1,856 | 587 / 1,760 (32.3) | 2,425 / 2,054 / 1,534 |
+
+**Not adopted.** The best variants gain 0.0003 °C on validation (noise), and the hot-day bias does not move (−0.67 °C). Sunshine × calm: two-tier counts within noise (missed 386 → 387, false alerts 563 → 558, watch-only 1,873 → 1,883) and the fair watch comparison is worse (1,842 → 1,866 at 391 missed, +1.3%); its one-level alert moves up to 32.4 °C (101 more missed, 210 fewer false alarms), the same trade-off back. Sunshine × u, v cuts two-tier misses 386 → 376 but adds false alerts 563 → 572 (+1.6%, beyond the 1% allowance). The per-station lines with sunshine, wind and GFS's own station difference (`gd`) already carry the sea breeze. Scripts: `/mnt/project-files/daily-experiments/2026-12-28/` (scratch).
+
 ## 2026-12-27: HKO's forecast trend (day after tomorrow minus tomorrow); not adopted
 
 **Data.** Station files, HKO's forecast archive, today's readings and GFS downloaded fresh; nothing blocked (`scikit-learn`, `scipy`, `eccodes` and `joblib` installed in this environment first; the HKO archive and GFS seeded from the project's cached copy, so only new days were fetched; one GFS day, 30 November 2022, skipped as a damaged file, as before). GFS had no run yet for tomorrow, so tonight's live forecast is HKO alone, as expected at this hour; the districts use the full history. The two-tier district alert is on `ai`.
