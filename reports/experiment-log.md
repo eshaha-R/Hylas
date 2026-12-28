@@ -2,6 +2,28 @@
 
 One entry per daily run, newest first: the idea tried, before and after numbers, and whether it was adopted. Test years 2024 to October 2026; everything fitted and every level chosen on 2021 to 2023 only. District counts are summed over the 33 stations (4,743 very hot station-days). "False at 500 missed" slides the one-level alert on the test days until 500 are missed (diagnosis only: it shows whether an idea is really better or only moves along the same trade-off).
 
+## 2026-12-29: HKO's forecast day-night range and humidity in the district lines; not adopted
+
+**Data.** Station files, HKO's forecast archive, today's readings and GFS downloaded fresh; nothing blocked (`scikit-learn`, `scipy`, `eccodes` and `joblib` installed in this environment first; the HKO archive and GFS seeded from the project's cached copy, so only new days were fetched; one GFS day, 30 November 2022, skipped as a damaged file, as before). GFS had no run yet for tomorrow, so tonight's live forecast is HKO alone, as expected at this hour; the districts use the full history. The two-tier district alert is on `ai`.
+
+**Baseline (`python pipeline.py`, unchanged code).** Same as yesterday: headquarters test error 0.859 °C, 130 very hot days caught, 12 missed, 94 false alarms. Districts: station error 0.984 °C; one level 32.3 °C: 582 missed, 1,746 false alarms; two tiers 32.0 / 33.0 °C: 386 missed entirely, 563 false alerts, 1,873 watch-only days not very hot.
+
+**Idea: a dry, clear day spreads the districts further apart.** Half of a missed very hot station-day is the station-minus-headquarters difference. On a day with a wide day-night range or dry air, inland stations heat up much more than the coast; on a muggy, cloudy day they stay close. The district lines take HKO's maximum (through the headquarters forecast) and its chance of rain, but not the rest of the same bulletin. Added, in every district line: `rng` = HKO's forecast maximum minus its forecast minimum for tomorrow, HKO's forecast minimum alone, its forecast lowest humidity, both humidities, and combinations. Not tried before: HKO's humidity range was tried only at headquarters (7.18), HKO's forecast minimum only at headquarters (2026-12-27), GFS humidity at the station in 7.23; never HKO's range or humidity in the district lines. Available on 99.7% of days (same bulletin as `psr`). Fitted on 2021 to 2023 (each year predicted from lines fitted on the other two), variant chosen on validation, levels by the existing rules on validation, scored once on test.
+
+| | Validation error °C | Validation two tiers: missed / false alerts / watch-only not hot | Test error °C | Two tiers 32.0 / 33.0: missed / false alerts / watch-only not hot | False alerts at 3,252 very hot alerted | Watch-only not hot at 391 missed | One level: missed / false alarms | False at 391 / 500 / 685 missed |
+|---|---|---|---|---|---|---|---|---|
+| **Live** | **0.9749** | **284 / 888 / 2,084** | **0.9844** | **386 / 563 / 1,873** | **552** | **1,842** | **582 / 1,746** (32.3) | **2,405 / 2,046 / 1,538** |
+| Day-night range `rng` (best on validation) | 0.9747 | 282 / 882 / 2,090 | 0.9838 | 376 / 560 / 1,884 | 553 | 1,830 | 585 / 1,756 (32.3) | 2,390 / 2,030 / 1,528 |
+| Forecast minimum | 0.9750 | 284 / 889 / 2,068 | 0.9839 | 377 / 556 / 1,880 | 547 | 1,843 | 681 / 1,526 (32.4) | 2,399 / 2,016 / 1,519 |
+| Lowest humidity | 0.9762 | 283 / 871 / 2,087 | 0.9863 | 378 / 551 / 1,879 | 544 | 1,816 | 588 / 1,744 (32.3) | 2,367 / 2,033 / 1,519 |
+| Both humidities | 0.9773 | 286 / 881 / 2,066 | 0.9881 | 386 / 547 / 1,873 | 539 | 1,850 | 593 / 1,740 (32.3) | 2,397 / 2,035 / 1,526 |
+| Range + lowest humidity | 0.9763 | 289 / 865 / 2,096 | 0.9855 | 376 / 557 / 1,880 | 551 | 1,819 | 592 / 1,744 (32.3) | 2,376 / 2,018 / 1,526 |
+| Range + both humidities | 0.9774 | 288 / 881 / 2,065 | 0.9879 | 387 / 546 / 1,874 | 556 | 1,856 | 593 / 1,735 (32.3) | 2,402 / 2,020 / 1,515 |
+
+Test error by year, live → range: 2024 1.0066 → 1.0062, 2025 0.9760 → 0.9751, 2026 0.9663 → 0.9653 °C. Very hot station-days forecast −0.67 °C low in both.
+
+**Not adopted.** On paper `rng` passes the rule (two-tier misses 386 → 376, false alerts 563 → 560, watch-only days +0.6%, the fair comparisons equal or up to 0.7% better), but the evidence that it is real is too thin: it is chosen on a validation gain of 0.0002 °C (noise, the same size as yesterday's rejected sunshine × calm), only 11 of 33 stations get a lower test error, and a swing of ±10 in two-tier misses is what variants with no effect have shown every day this week (376 to 394). The humidity inputs are worse on validation, and the hot-day bias, the main weakness, does not move. HKO's maximum and chance of rain, GFS sunshine and wind already carry what the range says. Scripts: `/mnt/project-files/daily-experiments/2026-12-29/` (scratch).
+
 ## 2026-12-28: sunshine × wind in the district lines (sea breeze); not adopted
 
 **Data.** Station files, HKO's forecast archive, today's readings and GFS downloaded fresh; nothing blocked (`scikit-learn`, `scipy`, `eccodes` and `joblib` installed in this environment first; the HKO archive and GFS seeded from the project's cached copy, so only new days were fetched; one GFS day, 30 November 2022, skipped as a damaged file, as before). GFS had no run yet for tomorrow, so tonight's live forecast is HKO alone, as expected at this hour; the districts use the full history. The two-tier district alert is on `ai`.
