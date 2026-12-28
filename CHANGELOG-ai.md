@@ -2,6 +2,10 @@
 
 One entry per commit, newest first: what changed and what improved on the previous version, in one or two sentences. Each commit adds its own entry. Error figures are test-year mean absolute error (2024 to October 2026) unless stated; details in README Part A, Section 7.
 
+## 2026-12-29
+
+- **Daily experiment log, 2026-12-29 (HKO's day-night range and humidity in the district lines, not adopted).** Tried HKO's forecast maximum minus minimum, its forecast minimum and its humidity in the district lines: best validation gain 0.9749 → 0.9747 °C (noise), test 0.984 °C unchanged, two-tier misses 386 → 376 within the daily spread of null variants, only 11 of 33 stations better, hot-day bias unchanged at −0.67 °C; model unchanged.
+
 ## 2026-12-28
 
 - **Daily experiment log, 2026-12-28 (sunshine × wind in the district lines, not adopted).** Tried sea-breeze interactions (sunshine × wind speed, × onshore/offshore wind, × calm, and squared wind terms) in the district lines: validation error at best 0.9749 → 0.9746 °C (noise), two-tier counts within noise or false alerts up 1.6%, hot-day bias unchanged at −0.67 °C; model unchanged.
