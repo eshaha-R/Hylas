@@ -70,6 +70,7 @@ DIST_TODAY_RAIN = True                 # today's difference x tomorrow's chance 
 DIST_WATCH_MISS = 0.06
 DIST_ALERT_FALSE = 0.20
 GFS_GRID = HERE / "data" / "forecasts" / "GFS_DAY1_GRID.csv"  # GFS maximum on a grid over Hong Kong, from fetch_gfs.py
+GFS_EARLY = HERE / "data" / "forecasts" / "GFS_DAY1_EARLY.csv"  # today from an earlier GFS run while the 00 UTC run is not out (fetch_gfs.py, README 4.8)
 TODAY_FILE = HERE / "data" / "forecasts" / "HKO_TODAY_MAXMIN.csv"  # today's readings so far, written by fetch_forecasts.py
 TODAY_FROM = 16                        # use today's readings only from 16:00 HKT, when the day's maximum is normally past
 PSR = {"Low": 0, "Medium Low": 1, "Medium": 2, "Medium High": 3, "High": 4}
@@ -380,13 +381,37 @@ def apply_combine(comb, X, fallback):
     return out
 
 
+def with_early(g):
+    """g (a GFS file read by issue_date) plus the row of GFS_EARLY if its issue day is newer than all of g's: today
+    from an earlier run while the 00 UTC run is not out. Older days always keep the 00 UTC run (README 4.8)."""
+    if GFS_EARLY.is_file():
+        e = pd.read_csv(GFS_EARLY, parse_dates=["issue_date"])
+        e = e[e.issue_date > g.issue_date.max()]
+        if len(e):
+            g = pd.concat([g, e[[c for c in g.columns if c in e]]], ignore_index=True)
+    return g
+
+
+def gfs_run(day):
+    """The GFS run used for issue day day: "00Z" if GFS_FILE has it, else the earlier run named in GFS_EARLY, else None."""
+    if GFS_FILE.is_file() and (pd.read_csv(GFS_FILE, usecols=["issue_date"]).issue_date == f"{day:%Y-%m-%d}").any():
+        return "00Z"
+    if GFS_EARLY.is_file():
+        e = pd.read_csv(GFS_EARLY)
+        e = e[e.issue_date == f"{day:%Y-%m-%d}"]
+        if len(e):
+            return str(e.gfs_run.iloc[-1])
+    return None
+
+
 def gfs_forecast(index, col="gfs_tmax"):
     """NOAA GFS's forecast for tomorrow from the 00 UTC run of each day of index (README 4.8), or NaN: col is gfs_tmax
-    (maximum), gfs_sun (sunshine), gfs_tmin (minimum) or gfs_u / gfs_v (wind). None if the file or the column is missing, or USE_GFS is off."""
+    (maximum), gfs_sun (sunshine), gfs_tmin (minimum) or gfs_u / gfs_v (wind). None if the file or the column is missing, or USE_GFS is off.
+    Today, before its 00 UTC run is out, comes from the earlier run in GFS_EARLY (with_early)."""
     f = GFS_FILE if GFS_FILE.is_file() else GFS_OLD
     if not (USE_GFS and f.is_file()):
         return None
-    g = pd.read_csv(f, parse_dates=["issue_date"]).drop_duplicates("issue_date", keep="last")
+    g = with_early(pd.read_csv(f, parse_dates=["issue_date"])).drop_duplicates("issue_date", keep="last")
     return g.set_index("issue_date")[col].astype(float).reindex(index) if col in g else None
 
 
@@ -496,7 +521,7 @@ def gfs_grid(idx):
     """GFS_GRID for issue days idx, or None if the file is missing or DIST_GRID / USE_GFS is off."""
     if not (DIST_GRID and USE_GFS and GFS_GRID.is_file()):
         return None
-    g = pd.read_csv(GFS_GRID, parse_dates=["issue_date"]).drop_duplicates("issue_date", keep="last").set_index("issue_date")
+    g = with_early(pd.read_csv(GFS_GRID, parse_dates=["issue_date"])).drop_duplicates("issue_date", keep="last").set_index("issue_date")
     return g.filter(regex=r"^t_").astype(float).reindex(idx)
 
 
@@ -796,7 +821,7 @@ def main():
     h_now, g_now = (None if pd.isna(now.hko) else float(now.hko)), (None if pd.isna(now.gfs) else round(float(now.gfs), 1))
     s_now = None if pd.isna(now.sun) else round(float(now.sun))
     print(f"  {core}: {ours:.1f}°C for {last + pd.Timedelta(days=1):%Y-%m-%d} (observations end {last:%Y-%m-%d}); "
-          f"HKO's newest bulletin {issued}; for {target:%Y-%m-%d}: HKO {h_now}, GFS {g_now}, GFS sunshine {s_now} W/m²; live ({live}): {latest:.1f}°C")
+          f"HKO's newest bulletin {issued}; for {target:%Y-%m-%d}: HKO {h_now}, GFS {g_now} ({gfs_run(asof) if g_now is not None else "none"}), GFS sunshine {s_now} W/m²; live ({live}): {latest:.1f}°C")
     for r in days:
         print(f"    outlook {r['d']} (+{r['lead']}): HKO {r['hko']:.0f}, corrected {r['p']}, chance {r['c']:.0%}, alert at {r['alert_at']}, "
               f"test MAE {r['mae']:.2f}, caught {r['hits']}, missed {r['misses']}, false alarms {r['false_alarms']}")
@@ -820,7 +845,7 @@ def main():
                hko_issued=issued, outlook=days,
                alert_at=lv_now[live], very_hot_at=HOT, alert=latest >= lv_now[live], model=live, params=params[core],
                trained_to=str(trained_to.date()) if trained_to is not None else None, test_alert_at=levels[live],
-               ours=round(ours, 1) if asof == last else None, hko_forecast=h_now, gfs_forecast=g_now, gfs_sun=s_now, core=core,
+               ours=round(ours, 1) if asof == last else None, hko_forecast=h_now, gfs_forecast=g_now, gfs_sun=s_now, gfs_run=gfs_run(asof) if g_now is not None else None, core=core,
                weights=({**{c: round(float(w), 4) for c, w in zip(lines_now[live][1], lines_now[live][0].coef_)},
                          "intercept": round(float(lines_now[live][0].intercept_), 3)} if live in lines_now else None),
                miss_cost=MISS_COST, chance_very_hot=round(p_hot, 2), hot_night=night, districts=dist,

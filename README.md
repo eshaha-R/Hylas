@@ -232,6 +232,19 @@ Output: `data/forecasts/GFS_DAY1.csv` (`issue_date`, `forecast_date`, `gfs_tmax`
 
 The same run also writes `data/forecasts/GFS_DAY1_GRID.csv`: GFS's maximum (as `gfs_tmax`, hours 24 to 36) at the 16 grid points of the box 22.0 to 22.75 °N, 113.75 to 114.5 °E (`t_<lat>_<lon>`, °C), for the district forecasts (7.22). It costs no extra download (the whole field is read anyway). Days missing from either file are fetched for that file only, so an existing `GFS_DAY1.csv` is kept. Checked on 15 December 2026: 6 days fetched again matched a separate download exactly. `pipeline.py` reads it when the file exists and `USE_GFS = True` (the default). Files from the older version of the script (`GFS_DAY1_TMAX.csv`, maximum only) are still read for the maximum if the new file is missing, so the pipeline then runs as before, without sunshine. One day (2022-11-30) has a damaged file in the archive and is skipped; on such days the pipeline falls back to HKO alone.
 
+
+**Before today's 00 UTC run is out** (it is published around 11:30 HKT, so a run in the night or morning comes before it), `fetch_gfs.py` also writes `data/forecasts/GFS_DAY1_EARLY.csv`: one row for today, with the columns of both files above, read from the newest earlier run (18, 12, 06 or 00 UTC of the day before, `gfs_run`) for the same hours. The pipeline uses it only for an issue day newer than every day of `GFS_DAY1.csv`, so the history (and every fitted line and score) keeps the 00 UTC run only; the file is deleted once today's 00 UTC run is saved. Until 29 December 2026 such a run dropped GFS altogether and fell back to HKO alone (the forecast of 26 December did). Scored on the test years, with every test day's GFS swapped for the earlier run and the 2021 to 2023 lines unchanged:
+
+| GFS run used for every test day | Headquarters error °C | Caught / missed / false alarms (of 142) | District error °C | Two tiers: missed / false alerts | Hot nights error °C |
+|---|---|---|---|---|---|
+| 00 UTC of the issue day (normal) | 0.859 | 130 / 12 / 94 | 0.984 | 386 / 563 | 0.642 |
+| 18 UTC the day before (out about 05:30 HKT) | 0.867 | 130 / 12 / 99 | 0.997 | 371 / 566 | 0.650 |
+| 12 UTC the day before (out about 23:30 HKT) | 0.867 | 129 / 13 / 104 | 1.004 | 386 / 570 | 0.645 |
+| 00 UTC the day before | 0.899 | 129 / 13 / 96 | 1.040 | 472 / 615 | 0.664 |
+| None: HKO alone (before this change) | 0.914 | 134 / 8 / 135 | 1.173 | 620 / 724 | 0.672 |
+
+Every earlier run beats dropping GFS: at headquarters 3 × missed + false alarms is 135 to 143 against 159 without GFS, and the districts keep their full lines (without GFS they fall back to the headquarters forecast alone). The 06 UTC run of the day before was not scored; it lies between the 12 UTC and 00 UTC rows. `forecast.js` names the run used in `gfs_run`.
+
 ---
 
 ## 5. Pipeline, step by step
@@ -872,6 +885,7 @@ window.FORECAST = {
   hko_forecast: 23,          // HKO's forecast for target, issued on asof (null if missing)
   gfs_forecast: 23.2,        // GFS's forecast maximum for target, 00 UTC run of asof (null if missing)
   gfs_sun: 347,              // GFS's forecast sunshine for target, W/m² (null if missing; 4.8)
+  gfs_run: "00Z",           // GFS run used: "00Z" of asof, or an earlier run such as "2026-12-28 18Z" before it is out (null if no GFS; 4.8)
   weights: { hko: 0.6501, gfs: 0.3428, sun: 0.0019, intercept: 0.229 },  // the live model's line (null for core)
   test_from: "2024-01-01", test_to: "2026-10-30",   // test period (dates of the "today" side)
   persistence_mae: 1.602,    // baseline on the same test days
