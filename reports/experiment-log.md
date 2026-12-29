@@ -2,6 +2,26 @@
 
 One entry per daily run, newest first: the idea tried, before and after numbers, and whether it was adopted. Test years 2024 to October 2026; everything fitted and every level chosen on 2021 to 2023 only. District counts are summed over the 33 stations (4,743 very hot station-days). "False at 500 missed" slides the one-level alert on the test days until 500 are missed (diagnosis only: it shows whether an idea is really better or only moves along the same trade-off).
 
+## 2026-12-30: neighbouring stations' difference today in the district lines; not adopted
+
+**Data.** Station files, HKO's forecast archive, today's readings and GFS downloaded fresh; nothing blocked (`scikit-learn`, `scipy`, `eccodes` and `joblib` installed in this environment first; the HKO archive and GFS seeded from the project's cached copy, so only new days were fetched; one GFS day, 30 November 2022, skipped as a damaged file, as before). Today's 00 UTC GFS run was not out yet, so tomorrow's live forecast used the 12 UTC run of 29 December (`GFS_DAY1_EARLY.csv`, adopted yesterday) and stayed HKO + GFS + sunshine: 23.9 °C for 31 December. The two-tier district alert is on `ai`.
+
+**Baseline (`python pipeline.py`, unchanged code).** Same as yesterday: headquarters test error 0.859 °C, 130 very hot days caught, 12 missed, 94 false alarms. Districts: station error 0.984 °C; one level 32.3 °C: 582 missed, 1,746 false alarms; two tiers 32.0 / 33.0 °C: 386 missed entirely, 563 false alerts, 1,873 watch-only days not very hot.
+
+**Idea: today's difference at the neighbouring stations.** Each district line takes today's station-minus-headquarters difference `d0` at that station alone. One station's reading is noisy (a shower that hit only it today, a sea breeze that came early), while the pattern across nearby stations says more about the regional weather that may carry over to tomorrow. Added, in every district line: the mean `d0` of the 3 or 6 nearest stations, the mean `d0` over all stations (how far the whole territory ran from headquarters today) and its spread, the 3-neighbour mean × tomorrow's chance of rain, and, instead of a new input, the station's own `d0` averaged half-and-half with its 3 neighbours'. Not tried before: 7.20 to 7.25 and the daily runs only ever used the station's own readings (today's and yesterday's difference, today's minimum difference) or GFS's grid, never other stations' readings. Live it is available whenever today's readings are (`HKO_TODAY_MAXMIN.csv` covers all stations). Fitted on 2021 to 2023 (each year predicted from lines fitted on the other two), levels by the existing rules on validation, scored once on test.
+
+| | Validation error °C | Validation two tiers: missed / false alerts / watch-only not hot | Test error °C | Two tiers 32.0 / 33.0: missed / false alerts / watch-only not hot | False alerts at 3,252 very hot alerted | Watch-only not hot at 391 missed | One level: missed / false alarms | False at 391 / 500 / 685 missed |
+|---|---|---|---|---|---|---|---|---|
+| **Live** | **0.9749** | **284 / 888 / 2,084** | **0.9844** | **386 / 563 / 1,873** | **552** | **1,842** | **582 / 1,746** (32.3) | **2,405 / 2,046 / 1,538** |
+| Mean of all stations (best on validation) | 0.9752 | 282 / 882 / 2,102 | 0.9843 | 390 / 563 / 1,883 | 553 | 1,870 | 681 / 1,531 (32.4) | 2,433 / 2,050 / 1,524 |
+| 3 nearest stations | 0.9759 | 285 / 893 / 2,091 | 0.9840 | 383 / 550 / 1,863 | 549 | 1,840 | 690 / 1,532 (32.4) | 2,390 / 2,042 / 1,546 |
+| 6 nearest stations | 0.9760 | 286 / 890 / 2,106 | 0.9835 | 387 / 557 / 1,855 | 557 | 1,831 | 685 / 1,531 (32.4) | 2,388 / 2,027 / 1,529 |
+| 3 nearest + × chance of rain | 0.9767 | 292 / 885 / 2,106 | 0.9846 | 388 / 559 / 1,868 | 556 | 1,831 | 690 / 1,530 (32.4) | 2,390 / 2,040 / 1,554 |
+| Mean of all stations + spread | 0.9783 | 281 / 883 / 2,101 | 0.9851 | 391 / 566 / 1,870 | 553 | 1,855 | 682 / 1,520 (32.4) | 2,421 / 2,028 / 1,507 |
+| Own `d0` averaged with 3 nearest | 0.9817 | 292 / 899 / 2,074 | 0.9932 | 385 / 597 / 1,880 | 584 | 1,858 | 799 / 1,369 (32.5) | 2,455 / 2,072 / 1,591 |
+
+**Not adopted.** Every variant is worse on validation, where the choice is made (0.9749 → 0.9752 to 0.9817 °C), so none would be picked. On test the changes are within the noise seen all week (station error at best 0.9844 → 0.9835 °C, two-tier misses 383 to 391, false alerts 550 to 597), the fair comparisons move by under 2% in both directions, and the hot-day bias does not move (−0.67 / −0.68 °C). Replacing a station's own difference with its neighbours' is clearly worse (0.9932 °C): the local difference is real, not noise, and the regional pattern is already carried by GFS's grid (`gd`), sunshine and wind. Scripts: `/mnt/project-files/daily-experiments/2026-12-30/` (scratch).
+
 ## 2026-12-29 (second entry): an earlier GFS run when today's is not out yet; adopted
 
 **Why.** The forecast committed for 26 December was made at 03:33 HKT, before GFS's 00 UTC run of that day was published (about 11:30 HKT), so it dropped GFS and fell back to HKO alone: headquarters test error 0.914 instead of 0.859 °C, and every district line fell back to the headquarters forecast alone.
