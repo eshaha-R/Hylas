@@ -16,8 +16,13 @@ A file from an older version without some of these columns is renamed GFS_DAY1.c
 
 Also writes data/forecasts/GFS_DAY1_GRID.csv: the same maximum (gfs_tmax) at the 16 grid points of the box
 22.0-22.75 N, 113.75-114.5 E (columns t_<lat>_<lon>, degrees C), so the district forecasts can use GFS's maximum at
-each station (README 7.22). Days already in both files are skipped; a day missing from one is fetched for that one."""
-import csv, sys, time, urllib.error, urllib.request
+each station (README 7.22). Days already in both files are skipped; a day missing from one is fetched for that one.
+
+If today's 00 UTC run is not out yet (it is published around 11:30 HKT), writes data/forecasts/GFS_DAY1_EARLY.csv:
+one row for today with the same columns of both files, read from the newest earlier run (18, 12, 06 or 00 UTC of the
+day before) for the same hours, and the run used (gfs_run). The pipeline uses it only for issue days newer than
+GFS_DAY1.csv, so the history keeps the 00 UTC run only (README 4.8). Deleted once today's 00 UTC run is saved."""
+import csv, re, sys, time, urllib.error, urllib.request
 from concurrent.futures import ThreadPoolExecutor
 from datetime import date, datetime, timedelta, timezone
 from pathlib import Path
@@ -38,6 +43,8 @@ HKT = timezone(timedelta(hours=8))
 GRID_OUT = OUT.with_name("GFS_DAY1_GRID.csv")
 GRID_LATS, GRID_LONS = (22.0, 22.25, 22.5, 22.75), (113.75, 114.0, 114.25, 114.5)
 GRID_COLS = [f"t_{la}_{lo}" for la in GRID_LATS for lo in GRID_LONS]
+EARLY_OUT = OUT.with_name("GFS_DAY1_EARLY.csv")
+BACKS = (6, 12, 18, 24)  # earlier runs tried, newest first, when today's 00 UTC run is not out yet
 
 
 def get(url, rng=None):
@@ -56,10 +63,10 @@ def get(url, rng=None):
             time.sleep(5 * (attempt + 1))
 
 
-def read_idx(day, step):
-    """(file URL, lines of its .idx inventory), or None if the file is not archived."""
+def read_idx(day, step, hour=0):
+    """(file URL, lines of its .idx inventory) of the run at hour UTC on day, or None if the file is not archived."""
     for sub in ("atmos/", ""):  # the folder layout gained "atmos/" in March 2021
-        base = f"{BUCKET}/gfs.{day:%Y%m%d}/00/{sub}gfs.t00z.pgrb2.0p25.f{step}"
+        base = f"{BUCKET}/gfs.{day:%Y%m%d}/{hour:02d}/{sub}gfs.t{hour:02d}z.pgrb2.0p25.f{step}"
         try:
             return base, get(base + ".idx").decode().splitlines()
         except Exception:
@@ -91,15 +98,27 @@ def at_hko(vals):
                  + vals[y0 + 1, x0] * fy * (1 - fx) + vals[y0 + 1, x0 + 1] * fy * fx)
 
 
-def one(day, main=True, grid=True):
-    """(row for GFS_DAY1.csv or None, row for GFS_DAY1_GRID.csv or None); main / grid: which ones are wanted."""
+def shift(step, label, back):
+    """Forecast hour and .idx label of the same valid time in the run back hours before 00 UTC: hour 030 of the
+    00 UTC run is hour 042 of the 12 UTC run of the day before, and its "24-30 hour ave" is "36-42 hour ave"."""
+    if not back:
+        return step, label
+    label = re.sub(r":(\d+)-(\d+) hour", lambda m: f":{int(m[1]) + back}-{int(m[2]) + back} hour", label)
+    return f"{int(step) + back:03d}", label
+
+
+def one(day, main=True, grid=True, back=0):
+    """(row for GFS_DAY1.csv or None, row for GFS_DAY1_GRID.csv or None); main / grid: which ones are wanted.
+    back = 0 reads the 00 UTC run of day; 6, 12, 18 or 24 read the run that many hours earlier, for the same hours."""
     try:
         files, cache = {}, {}
+        run = datetime(day.year, day.month, day.day) - timedelta(hours=back)
         dates = dict(issue_date=str(day), forecast_date=str(day + timedelta(days=1)))
         def get_field(step, label):
+            step, label = shift(step, label, back)
             if (step, label) not in cache:
                 if step not in files:
-                    files[step] = read_idx(day, step)
+                    files[step] = read_idx(run.date(), step, run.hour)
                 cache[step, label] = None if files[step] is None else field(*files[step], label)
             return cache[step, label]
         row = None
@@ -163,6 +182,27 @@ def main():
             if grow:
                 gw.writerow(grow); gf.flush(); gn += 1
     print(f"wrote {OUT}: {n} new days; {GRID_OUT.name}: {gn} new days ({len(days)} tried; the rest not archived or not yet published)")
+    early(today)
+
+
+def early(today):
+    """GFS_DAY1_EARLY.csv for today from the newest earlier run, if today's 00 UTC run is not saved yet."""
+    with OUT.open() as f:
+        saved = any(r["issue_date"] == str(today) for r in csv.DictReader(f))
+    if saved:
+        EARLY_OUT.unlink(missing_ok=True)
+        return
+    for back in BACKS:
+        row, grow = one(today, back=back)
+        if row and grow:
+            run = datetime(today.year, today.month, today.day) - timedelta(hours=back)
+            with EARLY_OUT.open("w", newline="") as f:
+                w = csv.DictWriter(f, ["issue_date", "forecast_date", "gfs_run", *FIELDS, *GRID_COLS])
+                w.writeheader(); w.writerow({**row, **grow, "gfs_run": f"{run:%Y-%m-%d %H}Z"})
+            print(f"today's 00 UTC run is not out yet: wrote {EARLY_OUT.name} from the {run:%Y-%m-%d %H} UTC run")
+            return
+    EARLY_OUT.unlink(missing_ok=True)
+    print("today's 00 UTC run is not out yet and no earlier run was found")
 
 
 if __name__ == "__main__":

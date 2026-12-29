@@ -2,6 +2,22 @@
 
 One entry per daily run, newest first: the idea tried, before and after numbers, and whether it was adopted. Test years 2024 to October 2026; everything fitted and every level chosen on 2021 to 2023 only. District counts are summed over the 33 stations (4,743 very hot station-days). "False at 500 missed" slides the one-level alert on the test days until 500 are missed (diagnosis only: it shows whether an idea is really better or only moves along the same trade-off).
 
+## 2026-12-29 (second entry): an earlier GFS run when today's is not out yet; adopted
+
+**Why.** The forecast committed for 26 December was made at 03:33 HKT, before GFS's 00 UTC run of that day was published (about 11:30 HKT), so it dropped GFS and fell back to HKO alone: headquarters test error 0.914 instead of 0.859 °C, and every district line fell back to the headquarters forecast alone.
+
+**Idea.** Use the newest earlier GFS run (18, 12, 06 or 00 UTC of the day before) for the same hours, for today only. Scored by swapping every test day's GFS (maximum, sunshine, minimum, wind and the grid) for the earlier run, with the 2021 to 2023 lines and levels unchanged.
+
+| GFS run on every test day | Headquarters °C | Caught / missed / false | District °C | Two tiers missed / false alerts | Hot nights °C |
+|---|---|---|---|---|---|
+| 00 UTC (normal) | 0.859 | 130 / 12 / 94 | 0.984 | 386 / 563 | 0.642 |
+| 18 UTC day before | 0.867 | 130 / 12 / 99 | 0.997 | 371 / 566 | 0.650 |
+| 12 UTC day before | 0.867 | 129 / 13 / 104 | 1.004 | 386 / 570 | 0.645 |
+| 00 UTC day before | 0.899 | 129 / 13 / 96 | 1.040 | 472 / 615 | 0.664 |
+| none (HKO alone, the old fallback) | 0.914 | 134 / 8 / 135 | 1.173 | 620 / 724 | 0.672 |
+
+**Adopted** (README 4.8): `fetch_gfs.py` writes `GFS_DAY1_EARLY.csv` for today when the 00 UTC run is not out, and the pipeline uses it only for days newer than `GFS_DAY1.csv`. The 00 UTC history and all test scores are unchanged (checked: the pipeline with and without an early file gives the same test tables; a simulated morning run on 29 December used the 18 UTC run of 28 December and kept the full district lines). `forecast.js` names the run in `gfs_run`.
+
 ## 2026-12-29: HKO's forecast day-night range and humidity in the district lines; not adopted
 
 **Data.** Station files, HKO's forecast archive, today's readings and GFS downloaded fresh; nothing blocked (`scikit-learn`, `scipy`, `eccodes` and `joblib` installed in this environment first; the HKO archive and GFS seeded from the project's cached copy, so only new days were fetched; one GFS day, 30 November 2022, skipped as a damaged file, as before). GFS had no run yet for tomorrow, so tonight's live forecast is HKO alone, as expected at this hour; the districts use the full history. The two-tier district alert is on `ai`.
