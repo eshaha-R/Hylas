@@ -2,6 +2,10 @@
 
 One entry per commit, newest first: what changed and what improved on the previous version, in one or two sentences. Each commit adds its own entry. Error figures are test-year mean absolute error (2024 to October 2026) unless stated; details in README Part A, Section 7.
 
+## 2026-12-30
+
+- **Refresh the forecast for 31 December.** Data refetched (HKO bulletin of 30 December, GFS to the 12 UTC run of 29 December, used early because today's 00 UTC run is not out yet): live model HKO + GFS + sunshine, 23.9 °C for 31 December; test scores unchanged (0.859 °C, 130 caught / 12 missed / 94 false alarms; districts 0.984 °C).
+
 ## 2026-12-29
 
 - **Refresh the forecast for 30 December.** Data refetched (HKO bulletin of 29 December 11:30, GFS to the 00 UTC run of 29 December): live model back to HKO + GFS + sunshine (21.9 °C for 30 December) after the 26 December forecast had fallen back to HKO alone; test scores unchanged (0.859 °C, 130 caught / 12 missed / 94 false alarms; districts 0.984 °C).
