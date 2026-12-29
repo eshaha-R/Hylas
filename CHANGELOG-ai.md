@@ -4,6 +4,7 @@ One entry per commit, newest first: what changed and what improved on the previo
 
 ## 2026-12-29
 
+- **Refresh the forecast for 30 December.** Data refetched (HKO bulletin of 29 December 11:30, GFS to the 00 UTC run of 29 December): live model back to HKO + GFS + sunshine (21.9 °C for 30 December) after the 26 December forecast had fallen back to HKO alone; test scores unchanged (0.859 °C, 130 caught / 12 missed / 94 false alarms; districts 0.984 °C).
 - **Use an earlier GFS run when today's is not out yet.** A forecast made before about 11:30 HKT (like the one for 26 December) used to drop GFS and fall back to HKO alone; it now takes GFS from the newest earlier run (`GFS_DAY1_EARLY.csv`, today only). On the test years the 18 or 12 UTC run of the day before gives 0.867 °C instead of 0.914 °C at headquarters (missed 12–13 instead of 8, false alarms 99–104 instead of 135) and 1.00 instead of 1.17 °C in the districts (two tiers missed 371–386 instead of 620); the 00 UTC history and all test scores are unchanged.
 - **Daily experiment log, 2026-12-29 (HKO's day-night range and humidity in the district lines, not adopted).** Tried HKO's forecast maximum minus minimum, its forecast minimum and its humidity in the district lines: best validation gain 0.9749 → 0.9747 °C (noise), test 0.984 °C unchanged, two-tier misses 386 → 376 within the daily spread of null variants, only 11 of 33 stations better, hot-day bias unchanged at −0.67 °C; model unchanged.
 
