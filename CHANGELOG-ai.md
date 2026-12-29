@@ -4,6 +4,7 @@ One entry per commit, newest first: what changed and what improved on the previo
 
 ## 2026-12-30
 
+- **Daily experiment log, 2026-12-30 (neighbouring stations' difference today in the district lines, not adopted).** Tried the mean of today's station-minus-headquarters difference at the 3 or 6 nearest stations, the mean over all stations (and its spread), and a station's own difference averaged with its neighbours': every variant worse on validation (0.9749 → 0.9752 to 0.9817 °C), test error 0.984 °C at best 0.9835, two-tier counts within noise (missed 383–391, false alerts 550–597), hot-day bias unchanged at −0.67 °C; model unchanged.
 - **Refresh the forecast for 31 December.** Data refetched (HKO bulletin of 30 December, GFS to the 12 UTC run of 29 December, used early because today's 00 UTC run is not out yet): live model HKO + GFS + sunshine, 23.9 °C for 31 December; test scores unchanged (0.859 °C, 130 caught / 12 missed / 94 false alarms; districts 0.984 °C).
 
 ## 2026-12-29
