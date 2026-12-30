@@ -4,6 +4,7 @@ One entry per commit, newest first: what changed and what improved on the previo
 
 ## 2026-12-31
 
+- **Daily experiment log, 2026-12-31 (GFS wind in the headquarters line, not adopted).** Tried GFS's 10 m wind (u, v, speed, × sunshine, westerly part) and GFS's minimum in the HKO + GFS + sunshine line: wind × sunshine cuts headquarters error 0.859 → 0.846 °C, but the hot-day bias worsens (−0.62 → −0.67 °C), 12 → 17 very hot days missed at its level, no better at the same misses (94 → 96 false alarms), and district error rises 0.984 → 0.990 °C; other variants within noise; model unchanged.
 - **Refresh the forecast for 1 January.** Data refetched (HKO bulletin of 31 December, GFS to the 12 UTC run of 30 December, used early because today's 00 UTC run is not out yet): live model HKO + GFS + sunshine, 20.4 °C for 1 January 2027; test scores unchanged (0.859 °C, 130 caught / 12 missed / 94 false alarms; districts 0.984 °C).
 
 ## 2026-12-30
