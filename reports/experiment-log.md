@@ -2,6 +2,41 @@
 
 One entry per daily run, newest first: the idea tried, before and after numbers, and whether it was adopted. Test years 2024 to October 2026; everything fitted and every level chosen on 2021 to 2023 only. District counts are summed over the 33 stations (4,743 very hot station-days). "False at 500 missed" slides the one-level alert on the test days until 500 are missed (diagnosis only: it shows whether an idea is really better or only moves along the same trade-off).
 
+## 2027-01-01: GFS's hottest maximum over land in the headquarters line; adopted
+
+**Data.** Station files, HKO's forecast archive, today's readings and GFS downloaded fresh; nothing blocked (`scikit-learn`, `scipy`, `eccodes` and `joblib` installed in this environment first; the HKO archive and GFS seeded from the project's cached copy, so only new days were fetched; one GFS day, 30 November 2022, skipped as a damaged file, as before). Today's 00 UTC GFS run was not out yet, so tomorrow's live forecast used the 12 UTC run of 31 December (`GFS_DAY1_EARLY.csv`). The two-tier district alert is on `ai`.
+
+**Baseline (`python pipeline.py`, unchanged code).** Same as yesterday: headquarters test error 0.859 °C, 130 very hot days caught, 12 missed, 94 false alarms. Districts: station error 0.984 °C; one level 32.3 °C: 582 missed, 1,746 false alarms; two tiers 32.0 / 33.0 °C: 386 missed entirely, 563 false alerts, 1,873 watch-only days not very hot. Live forecast for 2 January: 17.3 °C.
+
+**Idea: GFS's maximum over land, not over the sea.** `gfs_tmax` is GFS's maximum interpolated at headquarters (22.302 °N), about 79% from GFS's 22.25 °N row, which is all sea in GFS's 25 km land mask (`LAND` field, downloaded on 23 December). A sea point barely warms on a hot afternoon, while headquarters is in the city. `GFS_DAY1_GRID.csv` already holds GFS's maximum at 16 points (used only for the district differences, `gd`). Added to the headquarters line, one at a time: GFS at headquarters' longitude on the first land row (22.5 °N); the mean of that row; the mean, or the highest, of the 7 land points; the mean of all 16 points; land mean minus sea mean; the sea mean; land row × sunshine; and the land row or land mean instead of `gfs_tmax`. Not tried before: the headquarters line only ever took GFS at headquarters itself or other fields (GEFS, 06 UTC, ECMWF, upper air, soil, wind, minimum), never GFS's grid. The new headquarters forecasts also feed the district lines (`hq`), so the districts were refitted on them. Lines fitted on 2021 to 2023 (each year predicted from lines fitted on the other two), levels by the existing rules on validation, scored once on test.
+
+Screen of the headquarters line (days with every input):
+
+| Added to HKO + GFS + sunshine | Validation / test error °C | Level: caught / missed / false | False at 12 / 15 / 20 missed |
+|---|---|---|---|
+| **Nothing (live)** | **0.8700 / 0.8549** | **31.9: 130 / 12 / 94** | **94 / 86 / 67** |
+| Highest land point (best on validation, adopted) | 0.8669 / 0.8416 | 32.0: 128 / 14 / 86 | 90 / 84 / 63 |
+| All 16 points, mean | 0.8687 / 0.8482 | 32.0: 126 / 16 / 86 | 91 / 86 / 63 |
+| Land points, mean | 0.8707 / 0.8476 | 32.1: 125 / 17 / 78 | 88 / 85 / 65 |
+| Land row × sunshine | 0.8707 / 0.8522 | 32.0: 126 / 16 / 87 | 98 / 88 / 71 |
+| Land minus sea | 0.8722 / 0.8490 | 32.1: 125 / 17 / 77 | 93 / 86 / 65 |
+| First land row, mean | 0.8729 / 0.8516 | 32.1: 125 / 17 / 77 | 92 / 85 / 67 |
+| First land row at headquarters' longitude | 0.8736 / 0.8519 | 32.1: 125 / 17 / 77 | 94 / 85 / 68 |
+| Sea mean | 0.8738 / 0.8535 | 32.1: 124 / 18 / 77 | 94 / 86 / 67 |
+| Land row mean instead of `gfs_tmax` | 0.8767 / 0.8546 | 32.1: 125 / 17 / 73 | 88 / 78 / 60 |
+| Land mean instead of `gfs_tmax` | 0.8835 / 0.8542 | 32.0: 129 / 13 / 77 | 85 / 67 / 59 |
+
+Full pipeline, the highest land point:
+
+| | HQ validation / test error °C | HQ level: caught / missed / false | HQ false at 12 / 15 / 20 missed | HQ hot-day bias °C | Districts validation / test error °C | Two tiers: missed / false alerts / watch-only not hot | False alerts at 3,252 very hot alerted | Watch-only not hot at 391 missed | One level: missed / false alarms | False at 391 / 500 / 685 missed |
+|---|---|---|---|---|---|---|---|---|---|---|
+| **Live** | **0.8699 / 0.8593** | **31.9: 130 / 12 / 94** | **94 / 86 / 67** | **−0.62** | **0.9749 / 0.9844** | **386 / 563 / 1,873** (32.0 / 33.0) | **552** | **1,842** | **582 / 1,746** (32.3) | **2,405 / 2,046 / 1,538** |
+| + highest land point | 0.8668 / 0.8470 | 32.0: 128 / 14 / 86 (31.9: 131 / 11 / 92) | 90 / 84 / 63 | −0.62 | 0.9711 / 0.9778 | 376 / 543 / 1,864 (32.0 / 33.0) | 538 | 1,810 | 590 / 1,723 (32.3) | 2,353 / 2,017 / 1,468 |
+
+Headquarters test error by year: 2024 0.871 → 0.863, 2025 0.884 → 0.867, 2026 0.815 → 0.804 °C; gain 0.012 °C, 95% interval 0.005 to 0.017 (paired block bootstrap, 30-day blocks); May to October 0.008 °C, other months 0.018 °C. Districts: lower error at 32 of 33 stations; very hot station-days still −0.67 °C low.
+
+**Adopted (`USE_GFS_LAND`, README 7.26).** Chosen on validation (0.8700 → 0.8668 °C) and better on test in every year, at 32 of 33 stations, and on every district count at the same levels: two-tier misses 386 → 376 (−2.6%), false alerts 563 → 543 (−3.6%), watch-only days 1,873 → 1,864; station error 0.984 → 0.978 °C. The fair comparisons all improve: false alerts at the same very hot days alerted 552 → 538, watch-only days at 391 missed 1,842 → 1,810, one level at the same misses −2 to −5%. The one count that looks worse, headquarters misses 12 → 14, comes from the validation rule moving its level up 0.1 °C to 32.0 (8 fewer false alarms); at the old 31.9 it is better on both (131 caught, 92 false alarms), and at every same number missed it has fewer false alarms, so it is a move along a better curve, as with the one-level district alert on 26 December. It does not fix the main weakness: the hot-day bias stays −0.62 °C at headquarters, and most of the gain is outside the hot season. Off gives back the previous run exactly (checked); tomorrow's forecast 17.3 → 17.1 °C. Scripts: `/mnt/project-files/daily-experiments/2027-01-01/` (scratch).
+
 ## 2026-12-31: GFS wind (and minimum) in the headquarters line; not adopted
 
 **Data.** Station files, HKO's forecast archive, today's readings and GFS downloaded fresh; nothing blocked (`scikit-learn`, `scipy`, `eccodes` and `joblib` installed in this environment first; the HKO archive and GFS seeded from the project's cached copy, so only new days were fetched; one GFS day, 30 November 2022, skipped as a damaged file, as before). Today's 00 UTC GFS run was not out yet, so tomorrow's live forecast used the 12 UTC run of 30 December (`GFS_DAY1_EARLY.csv`) and stayed HKO + GFS + sunshine: 20.4 °C for 1 January. The two-tier district alert is on `ai`.

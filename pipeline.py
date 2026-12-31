@@ -32,6 +32,8 @@ GFS_FILE = HERE / "data" / "forecasts" / "GFS_DAY1.csv"  # filled by fetch_gfs.p
 GFS_OLD = HERE / "data" / "forecasts" / "GFS_DAY1_TMAX.csv"  # older fetch_gfs.py output (maximum only), read if GFS_FILE is missing
 USE_GFS = True                         # add NOAA GFS's forecast to HKO's, if the file above exists (README 7.13)
 USE_GFS_SUN = True                     # also add GFS's forecast sunshine (README 7.15); False = HKO + GFS as before
+USE_GFS_LAND = True                    # also add GFS's highest maximum over land near Hong Kong (gland, from GFS_GRID) to that
+                                       # line (README 7.26); False = HKO + GFS + sunshine as before
 RETRAIN_ALL = True                     # live forecast: refit the HQ and district lines (and their alert levels) on every day with
                                        # observations, 2021 to the latest; test scores stay from 2021-2023 fits (README 7.24)
 HQ_NEW = STATIONS_DIR / "CLMMAXT_HKO.csv"  # HKO headquarters maximum from fetch_data.py: days newer than data/raw (README 7.24)
@@ -71,6 +73,8 @@ DIST_WATCH_MISS = 0.06
 DIST_ALERT_FALSE = 0.20
 GFS_GRID = HERE / "data" / "forecasts" / "GFS_DAY1_GRID.csv"  # GFS maximum on a grid over Hong Kong, from fetch_gfs.py
 GFS_EARLY = HERE / "data" / "forecasts" / "GFS_DAY1_EARLY.csv"  # today from an earlier GFS run while the 00 UTC run is not out (fetch_gfs.py, README 4.8)
+GFS_LAND = ["t_22.5_114.0", "t_22.5_114.25", "t_22.5_114.5", "t_22.75_113.75", "t_22.75_114.0", "t_22.75_114.25",
+            "t_22.75_114.5"]  # GFS_GRID points that are land in GFS (its 22.0 and 22.25 N rows and 22.5 N 113.75 E are sea)
 TODAY_FILE = HERE / "data" / "forecasts" / "HKO_TODAY_MAXMIN.csv"  # today's readings so far, written by fetch_forecasts.py
 TODAY_FROM = 16                        # use today's readings only from 16:00 HKT, when the day's maximum is normally past
 PSR = {"Low": 0, "Medium Low": 1, "Medium": 2, "Medium High": 3, "High": 4}
@@ -404,6 +408,16 @@ def gfs_run(day):
     return None
 
 
+def gfs_land(index):
+    """GFS's highest forecast maximum over the land points of GFS_GRID (GFS_LAND) for tomorrow, per issue day of index
+    (README 7.26). gfs_tmax is interpolated at headquarters, mostly from GFS's sea points just south of it, which barely
+    warm on a hot day. None if the grid file is missing or USE_GFS / USE_GFS_LAND is off."""
+    if not (USE_GFS and USE_GFS_LAND and GFS_GRID.is_file()):
+        return None
+    g = with_early(pd.read_csv(GFS_GRID, parse_dates=["issue_date"])).drop_duplicates("issue_date", keep="last").set_index("issue_date")
+    return g[GFS_LAND].astype(float).max(axis=1, skipna=False).reindex(index) if set(GFS_LAND) <= set(g.columns) else None
+
+
 def gfs_forecast(index, col="gfs_tmax"):
     """NOAA GFS's forecast for tomorrow from the 00 UTC run of each day of index (README 4.8), or NaN: col is gfs_tmax
     (maximum), gfs_sun (sunshine), gfs_tmin (minimum) or gfs_u / gfs_v (wind). None if the file or the column is missing, or USE_GFS is off.
@@ -729,11 +743,13 @@ def main():
     ext = pd.date_range(df.index[0], max(df.index[-1], pd.Timestamp.now(tz="Asia/Hong_Kong").tz_localize(None).normalize()))
     hko, gfs = hko_forecast(ext), gfs_forecast(ext)
     sun = gfs_forecast(ext, "gfs_sun") if USE_GFS_SUN else None
+    land = gfs_land(ext) if USE_GFS_SUN else None
     lines = {}
     def inputs(idx, ours):
         return pd.DataFrame({"ours": ours, "hko": hko.reindex(idx) if hko is not None else np.nan,
                              "gfs": gfs.reindex(idx) if gfs is not None else np.nan,
-                             "sun": sun.reindex(idx) if sun is not None else np.nan}, index=idx)
+                             "sun": sun.reindex(idx) if sun is not None else np.nan,
+                             "gland": land.reindex(idx) if land is not None else np.nan}, index=idx)
     I = inputs(t_val.index, p_val[core])
     if hko is not None and I.hko.notna().mean() > 0.9:
         p_val["hko"] = I.hko.fillna(p_val[core])
@@ -744,11 +760,13 @@ def main():
             lines["gfs_cal"], gv = combine(t_val, I[["gfs"]])
             p_val["gfs_cal"] = gv.fillna(p_val[core])
             lines["hko_gfs"], p_val["hko_gfs"] = combine(t_val, I[["hko", "gfs"]], p_val["hko_cal"])
+            # README 7.26: plus GFS's maximum over land (gland), if it exists on most validation days
+            sun_cols = ["hko", "gfs", "sun"] + (["gland"] if I.gland.notna().mean() > 0.9 else [])
             if sun is not None and I.sun.notna().mean() > 0.9:
-                lines["hko_gfs_sun"], p_val["hko_gfs_sun"] = combine(t_val, I[["hko", "gfs", "sun"]], p_val["hko_gfs"])
+                lines["hko_gfs_sun"], p_val["hko_gfs_sun"] = combine(t_val, I[sun_cols], p_val["hko_gfs"])
         lines = {n: (m, {"hko_cal": ["hko"], "gfs_cal": ["gfs"], "combo": ["ours", "hko"], "hko_gfs": ["hko", "gfs"],
-                         "hko_gfs_sun": ["hko", "gfs", "sun"]}[n]) for n, m in lines.items()}
-        print(f"HKO's forecast for {I.hko.notna().sum()}, GFS's for {I.gfs.notna().sum()} (sunshine {I.sun.notna().sum()}) of {len(I)} validation days. Lines "
+                         "hko_gfs_sun": sun_cols}[n]) for n, m in lines.items()}
+        print(f"HKO's forecast for {I.hko.notna().sum()}, GFS's for {I.gfs.notna().sum()} (sunshine {I.sun.notna().sum()}, over land {I.gland.notna().sum()}) of {len(I)} validation days. Lines "
               f"(validation scores below are from lines fitted on the other two years):")
         for n, (m, cols) in lines.items():
             print(f"  {n} = " + " + ".join(f"{w:.2f} x {c}" if abs(w) >= 0.05 else f"{w:.4f} x {c}" for c, w in zip(cols, m.coef_))
@@ -775,7 +793,7 @@ def main():
             p_test["gfs_cal"] = apply_combine(lines["gfs_cal"][0], I[["gfs"]], p_test[core])
             p_test["hko_gfs"] = apply_combine(lines["hko_gfs"][0], I[["hko", "gfs"]], p_test["hko_cal"])
         if "hko_gfs_sun" in lines:
-            p_test["hko_gfs_sun"] = apply_combine(lines["hko_gfs_sun"][0], I[["hko", "gfs", "sun"]], p_test["hko_gfs"])
+            p_test["hko_gfs_sun"] = apply_combine(lines["hko_gfs_sun"][0], I[lines["hko_gfs_sun"][1]], p_test["hko_gfs"])
         print(f"  HKO's forecast found for {I.hko.notna().sum()}, GFS's for {I.gfs.notna().sum()} (sunshine {I.sun.notna().sum()}) of {len(I)} "
               f"test days; days without them fall back (HKO + GFS + sunshine -> HKO + GFS -> HKO alone -> {core})")
     res_test = table(t_test, p_test, levels)
@@ -820,8 +838,9 @@ def main():
     latest = float(lines_now[live][0].predict([now[lines_now[live][1]].values])[0]) if live in lines_now else ours
     h_now, g_now = (None if pd.isna(now.hko) else float(now.hko)), (None if pd.isna(now.gfs) else round(float(now.gfs), 1))
     s_now = None if pd.isna(now.sun) else round(float(now.sun))
+    l_now = None if pd.isna(now.gland) else round(float(now.gland), 1)
     print(f"  {core}: {ours:.1f}°C for {last + pd.Timedelta(days=1):%Y-%m-%d} (observations end {last:%Y-%m-%d}); "
-          f"HKO's newest bulletin {issued}; for {target:%Y-%m-%d}: HKO {h_now}, GFS {g_now} ({gfs_run(asof) if g_now is not None else "none"}), GFS sunshine {s_now} W/m²; live ({live}): {latest:.1f}°C")
+          f"HKO's newest bulletin {issued}; for {target:%Y-%m-%d}: HKO {h_now}, GFS {g_now} ({gfs_run(asof) if g_now is not None else "none"}), GFS sunshine {s_now} W/m², GFS over land {l_now}; live ({live}): {latest:.1f}°C")
     for r in days:
         print(f"    outlook {r['d']} (+{r['lead']}): HKO {r['hko']:.0f}, corrected {r['p']}, chance {r['c']:.0%}, alert at {r['alert_at']}, "
               f"test MAE {r['mae']:.2f}, caught {r['hits']}, missed {r['misses']}, false alarms {r['false_alarms']}")
@@ -845,7 +864,7 @@ def main():
                hko_issued=issued, outlook=days,
                alert_at=lv_now[live], very_hot_at=HOT, alert=latest >= lv_now[live], model=live, params=params[core],
                trained_to=str(trained_to.date()) if trained_to is not None else None, test_alert_at=levels[live],
-               ours=round(ours, 1) if asof == last else None, hko_forecast=h_now, gfs_forecast=g_now, gfs_sun=s_now, gfs_run=gfs_run(asof) if g_now is not None else None, core=core,
+               ours=round(ours, 1) if asof == last else None, hko_forecast=h_now, gfs_forecast=g_now, gfs_sun=s_now, gfs_land=l_now, gfs_run=gfs_run(asof) if g_now is not None else None, core=core,
                weights=({**{c: round(float(w), 4) for c, w in zip(lines_now[live][1], lines_now[live][0].coef_)},
                          "intercept": round(float(lines_now[live][0].intercept_), 3)} if live in lines_now else None),
                miss_cost=MISS_COST, chance_very_hot=round(p_hot, 2), hot_night=night, districts=dist,
@@ -860,7 +879,7 @@ def main():
     OUT.write_text("// Generated by pipeline.py. Do not edit by hand.\nwindow.FORECAST = " + json.dumps(out) + ";\n")
     report.write(REPORT, report.build(t_test, p_test, best, res_test, res_def, tuning, params, spread, dict(core=core,
         hot=HOT, n_vars=df.shape[1], chance=[round(float(c), 3) for c in c_best], brier=brier_best, brier_clim=brier_clim,
-        margin=margins[best], alert_at=levels[best], levels=levels, miss_cost=MISS_COST, live=live, night=night, districts=dist, test_from=out["test_from"], test_to=out["test_to"],
+        margin=margins[best], alert_at=levels[best], levels=levels, miss_cost=MISS_COST, live=live, night=night, districts=dist, land="gland" in lines.get("hko_gfs_sun", (None, []))[1], test_from=out["test_from"], test_to=out["test_to"],
         train=f"{df.index[0]:%b %Y} to {val - pd.Timedelta(days=1):%Y}", val=f"{val:%Y} to {test - pd.Timedelta(days=1):%Y}")))
     print(f"wrote {REPORT}")
     print(f"forecast for {out['target']}: {out['pred']}°C, chance of {HOT:.0f}°C or more {p_hot:.0%} (alert {'ON' if out['alert'] else 'off'}). model: {live}. wrote {OUT}")
