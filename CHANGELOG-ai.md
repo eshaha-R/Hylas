@@ -4,6 +4,7 @@ One entry per commit, newest first: what changed and what improved on the previo
 
 ## 2027-01-01
 
+- **Daily experiment log, 2027-01-01 (GFS's hottest maximum over land in the headquarters line, adopted).** Screened 10 ways of adding GFS's grid over Hong Kong to the HKO + GFS + sunshine line; the highest land point was the only one better on validation (0.870 → 0.867 °C) and was adopted in the commit below: headquarters 0.859 → 0.847 °C, districts 0.984 → 0.978 °C, two tiers 386 → 376 missed, 563 → 543 false alerts.
 - **GFS's hottest maximum over land in the headquarters line.** `gfs_tmax` at headquarters comes mostly from GFS's sea points, so the HKO + GFS + sunshine line now also takes the highest GFS maximum at the 7 land points of `GFS_DAY1_GRID.csv` (`USE_GFS_LAND`, README 7.26): headquarters error 0.859 → 0.847 °C (better every year), level 31.9 → 32.0 with 128 / 14 / 86 caught / missed / false alarms (was 130 / 12 / 94; fewer false alarms at every same number missed), districts 0.984 → 0.978 °C, two tiers 386 → 376 missed, 563 → 543 false alerts, 1,873 → 1,864 watch-only days.
 
 ## 2026-12-31
