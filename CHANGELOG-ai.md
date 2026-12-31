@@ -2,6 +2,10 @@
 
 One entry per commit, newest first: what changed and what improved on the previous version, in one or two sentences. Each commit adds its own entry. Error figures are test-year mean absolute error (2024 to October 2026) unless stated; details in README Part A, Section 7.
 
+## 2027-01-01
+
+- **GFS's hottest maximum over land in the headquarters line.** `gfs_tmax` at headquarters comes mostly from GFS's sea points, so the HKO + GFS + sunshine line now also takes the highest GFS maximum at the 7 land points of `GFS_DAY1_GRID.csv` (`USE_GFS_LAND`, README 7.26): headquarters error 0.859 → 0.847 °C (better every year), level 31.9 → 32.0 with 128 / 14 / 86 caught / missed / false alarms (was 130 / 12 / 94; fewer false alarms at every same number missed), districts 0.984 → 0.978 °C, two tiers 386 → 376 missed, 563 → 543 false alerts, 1,873 → 1,864 watch-only days.
+
 ## 2026-12-31
 
 - **Daily experiment log, 2026-12-31 (GFS wind in the headquarters line, not adopted).** Tried GFS's 10 m wind (u, v, speed, × sunshine, westerly part) and GFS's minimum in the HKO + GFS + sunshine line: wind × sunshine cuts headquarters error 0.859 → 0.846 °C, but the hot-day bias worsens (−0.62 → −0.67 °C), 12 → 17 very hot days missed at its level, no better at the same misses (94 → 96 false alarms), and district error rises 0.984 → 0.990 °C; other variants within noise; model unchanged.

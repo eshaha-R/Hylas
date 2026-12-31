@@ -302,7 +302,7 @@ $("verdict").textContent = `Average error, best first: ` + rank.map(n => `${N[n]
   const s = D.spread;
   $("cmpnote").textContent = (D.ml.includes("combo") ? `${N.hko}: HKO's maximum for tomorrow as issued that day (its last bulletin, normally 16:30). ${N.combo}: a straight line through ${N[M.core]} and HKO's forecast, fitted on ${M.val}. ` : "") +
     (D.ml.includes("hko_gfs") ? `${N.hko_gfs}: a straight line through HKO's forecast and the US weather service's GFS model forecast (08:00 HKT run), fitted on ${M.val}. ` : "") +
-    (D.ml.includes("hko_gfs_sun") ? `${N.hko_gfs_sun}: the same plus GFS's forecast sunshine for tomorrow (solar radiation reaching the ground, 08:00-20:00 HKT). ` : "") +
+    (D.ml.includes("hko_gfs_sun") ? `${N.hko_gfs_sun}: the same plus GFS's forecast sunshine for tomorrow (solar radiation reaching the ground, 08:00-20:00 HKT)${M.land ? " and GFS's hottest forecast maximum over land near Hong Kong" : ""}. ` : "") +
     `Bold = best of the models. ✓ = chosen for the live forecast (lower error on ${M.val}). ` +
     `A neural network starts from random weights; retrained from ${s.length} different random starts, its test error ranged ${s.map(x => x).sort()[0].toFixed(3)} to ${Math.max(...s).toFixed(3)}°C ` +
     `(boosting ${B.mae.toFixed(3)}°C). Averaging the ${s.length} starts gives ${D.metrics.ann5.mae.toFixed(3)}°C, steadier than any single start.`;
