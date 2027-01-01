@@ -2,6 +2,11 @@
 
 One entry per commit, newest first: what changed and what improved on the previous version, in one or two sentences. Each commit adds its own entry. Error figures are test-year mean absolute error (2024 to October 2026) unless stated; details in README Part A, Section 7.
 
+## 2027-01-02
+
+- **Daily experiment log, 2027-01-02 (time of year in the headquarters line, not adopted).** Tried a hot-season flag, the time of year (one or two harmonics) and their products with GFS and HKO in the headquarters line: the best on validation (flag + GFS × flag, 0.867 → 0.860 °C) gains only 0.004 °C on test (within noise), worsens the hot-day bias (−0.62 → −0.65 °C) and is worse at the same operating points (false alerts 538 → 544, watch-only days 1,810 → 1,842); model unchanged.
+- **Refresh the forecast for 3 January.** Data refetched (HKO bulletin of 2 January, GFS to the 12 UTC run of 1 January, used early because today's 00 UTC run is not out yet): live model HKO + GFS + sunshine + GFS over land, 17.9 °C for 3 January 2027; test scores unchanged (0.847 °C, 128 caught / 14 missed / 86 false alarms; districts 0.978 °C).
+
 ## 2027-01-01
 
 - **Daily experiment log, 2027-01-01 (GFS's hottest maximum over land in the headquarters line, adopted).** Screened 10 ways of adding GFS's grid over Hong Kong to the HKO + GFS + sunshine line; the highest land point was the only one better on validation (0.870 → 0.867 °C) and was adopted in the commit below: headquarters 0.859 → 0.847 °C, districts 0.984 → 0.978 °C, two tiers 386 → 376 missed, 563 → 543 false alerts.
