@@ -4,6 +4,7 @@ One entry per commit, newest first: what changed and what improved on the previo
 
 ## 2027-01-03
 
+- **Daily experiment log, 2027-01-03 (GFS's land points for the station difference in the district lines, not adopted).** Tried GFS's district difference from the land points only (inverse-distance or nearest), the land-only difference beside `gd`, GFS's land-minus-sea contrast and contrast × `gd`: land-only is worse (0.978 → 0.990 °C); the best on validation (contrast × `gd`, 0.9711 → 0.9694 °C) cuts test error to 0.976 °C but misses 11 more very hot station-days (376 → 387); model unchanged.
 - **Refresh the forecast for 4 January.** Data refetched (HKO bulletin of 3 January, GFS to the 12 UTC run of 2 January, used early because today's 00 UTC run is not out yet): live model HKO + GFS + sunshine + GFS over land, 20.0 °C for 4 January 2027; test scores unchanged (0.847 °C, 128 caught / 14 missed / 86 false alarms; districts 0.978 °C).
 
 ## 2027-01-02
